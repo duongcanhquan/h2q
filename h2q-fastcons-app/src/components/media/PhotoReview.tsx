@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/errors";
 
@@ -9,9 +9,11 @@ export type ReviewPhoto = { id: string; url: string; note: string; caption?: str
 export function PhotoReview({
   photos,
   onDelete,
+  compact = false,
 }: {
   photos: ReviewPhoto[];
   onDelete?: (id: string) => void;
+  compact?: boolean;
 }) {
   const [index, setIndex] = useState<number | null>(null);
   const current = index == null ? null : photos[index] || null;
@@ -31,11 +33,11 @@ export function PhotoReview({
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <ul className={compact ? "flex gap-2 overflow-x-auto pb-1" : "grid grid-cols-2 gap-3 lg:grid-cols-3"}>
         {photos.map((photo, photoIndex) => (
-          <li key={photo.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <li key={photo.id} className={compact ? "w-36 shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" : "overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"}>
             <button type="button" className="block w-full text-left" onClick={() => setIndex(photoIndex)}>
-              <img src={photo.url} alt="" className="aspect-[4/3] w-full object-cover" />
+              <img src={photo.url} alt="" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
               <span className="block px-3 py-2 text-sm leading-snug text-slate-800">{photo.note || photo.caption || "Chưa có ghi chú"}</span>
             </button>
             {onDelete ? (
@@ -82,39 +84,49 @@ export function PhotoCapture({
   onNote,
   busy,
   onFiles,
+  staged = [],
 }: {
   note: string;
   onNote: (value: string) => void;
   busy: boolean;
-  onFiles: (files: File[]) => Promise<void>;
+  onFiles: (files: File[]) => Promise<void> | void;
+  staged?: File[];
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
+  const [receiving, setReceiving] = useState(false);
+  const working = busy || receiving;
 
   function take(list: FileList | null, input: HTMLInputElement | null) {
     const files = list ? Array.from(list) : [];
     if (input) input.value = "";
     if (!files.length) return;
-    void onFiles(files);
+    setReceiving(true);
+    void Promise.resolve(onFiles(files)).finally(() => setReceiving(false));
   }
 
   return (
-    <div className="space-y-3 rounded-2xl bg-slate-50 p-3">
+    <div className="space-y-2 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+      <p className="text-sm font-semibold text-slate-900">Gửi ảnh lên</p>
       <label className="block space-y-1 text-sm text-slate-700">
         Ghi chú cho ảnh
-        <textarea className="field min-h-20" value={note} onChange={(event) => onNote(event.target.value)} placeholder="Ảnh này đang cho thấy gì" />
+        <textarea className="field min-h-16" value={note} onChange={(event) => onNote(event.target.value)} placeholder="Ảnh này đang cho thấy gì" />
       </label>
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-slate-900 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={() => cameraRef.current?.click()}>
-          <Camera className="size-5" />
-          Chụp ảnh
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" data-file-trigger="" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-slate-900 px-3 text-sm font-semibold text-white" disabled={working} aria-busy={working} onClick={() => cameraRef.current?.click()}>
+          {working ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
+          {working ? "Đang nhận…" : "Chụp ảnh"}
         </button>
-        <button type="button" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-sm font-semibold text-slate-900 ring-1 ring-slate-300 disabled:opacity-50" disabled={busy} onClick={() => libraryRef.current?.click()}>
-          <ImagePlus className="size-5" />
-          Ảnh trong máy
+        <button type="button" data-file-trigger="" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-semibold text-slate-900 ring-1 ring-slate-300" disabled={working} aria-busy={working} onClick={() => libraryRef.current?.click()}>
+          {working ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+          {working ? "Đang nhận…" : "Ảnh trong máy"}
         </button>
       </div>
-      <p className="text-sm text-slate-600">Ảnh được thu nhỏ trước khi lưu. Có thể chọn nhiều ảnh cùng một ghi chú.</p>
+      {staged.length ? (
+        <p className="text-sm font-semibold text-slate-800">Đã chọn {staged.length} ảnh: {staged.map((file) => file.name).join(", ")}. Bấm thêm vấn đề để gửi lên.</p>
+      ) : (
+        <p className="text-sm text-slate-600">Chụp hoặc chọn nhiều ảnh. Ảnh được thu nhỏ rồi mới lưu.</p>
+      )}
       <input ref={cameraRef} className="hidden" type="file" accept="image/*" capture="environment" onChange={(event) => take(event.target.files, event.target)} />
       <input ref={libraryRef} className="hidden" type="file" accept="image/*" multiple onChange={(event) => take(event.target.files, event.target)} />
     </div>

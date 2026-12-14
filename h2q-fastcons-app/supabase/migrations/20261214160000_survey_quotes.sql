@@ -464,24 +464,32 @@ alter table public.survey_photos enable row level security;
 alter table public.customer_quotes enable row level security;
 alter table public.customer_quote_lines enable row level security;
 
+create or replace function public.survey_assigned(p_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.survey_assignees
+    where survey_id = p_id and user_id = auth.uid()
+  );
+$$;
+
 drop policy if exists surveys_select on public.surveys;
 create policy surveys_select on public.surveys
   for select to authenticated
   using (
     public.is_survey_manager()
-    or exists (
-      select 1 from public.survey_assignees a
-      where a.survey_id = surveys.id and a.user_id = auth.uid()
-    )
+    or public.survey_assigned(id)
     or (public.can_quote() and surveys.status in ('dang_bao_gia', 'da_bao_gia', 'trien_khai'))
   );
 
 drop policy if exists survey_assignees_select on public.survey_assignees;
 create policy survey_assignees_select on public.survey_assignees
   for select to authenticated
-  using (
-    exists (select 1 from public.surveys s where s.id = survey_assignees.survey_id)
-  );
+  using (user_id = auth.uid() or public.is_survey_manager());
 
 drop policy if exists survey_photos_select on public.survey_photos;
 create policy survey_photos_select on public.survey_photos
@@ -519,6 +527,7 @@ create policy customer_quote_lines_select on public.customer_quote_lines
 grant select on public.surveys, public.survey_assignees, public.survey_photos, public.customer_quotes, public.customer_quote_lines to authenticated;
 grant insert on public.survey_photos to authenticated;
 grant execute on function public.is_survey_manager() to authenticated;
+grant execute on function public.survey_assigned(uuid) to authenticated;
 grant execute on function public.can_quote() to authenticated;
 grant execute on function public.list_survey_staff() to authenticated;
 grant execute on function public.open_survey(jsonb) to authenticated;

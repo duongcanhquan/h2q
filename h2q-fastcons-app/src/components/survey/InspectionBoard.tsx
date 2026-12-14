@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, PhotoReview, prepareImage } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, PeoplePicker, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
 
+
 export function InspectionBoard({ id }: { id: string }) {
   const [pack, setPack] = useState<Pack | null>(null);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -43,10 +44,10 @@ export function InspectionBoard({ id }: { id: string }) {
     setError("");
     try {
       await work();
-      await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thực hiện được.");
     } finally {
+      await load().catch(() => undefined);
       setBusy(false);
     }
   }
@@ -71,8 +72,11 @@ export function InspectionBoard({ id }: { id: string }) {
       ) : null}
 
       {open ? (
+        <p className="text-sm text-slate-700">Thêm khu vực, rồi trong khu vực đó ghi vấn đề và gửi ảnh ngay ở khung vàng. Không nhập đơn giá ở màn này.</p>
+      ) : null}
+      {open ? (
         <form
-          className="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
+          className="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200"
           onSubmit={(event) => {
             event.preventDefault();
             void run(async () => {
@@ -81,14 +85,14 @@ export function InspectionBoard({ id }: { id: string }) {
             });
           }}
         >
-          <label className="min-w-0 flex-1 space-y-1 text-sm text-slate-700">Khu vực khảo sát<input className="field" placeholder="Ví dụ Tầng 1, Móng, Mái" value={areaName} onChange={(e) => setAreaName(e.target.value)} required /></label>
-          <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy}>Thêm khu vực</button>
+          <label className="min-w-0 flex-1 space-y-1 text-sm text-slate-700">Khu vực<input className="field" placeholder="Ví dụ Tầng 1, Móng, Mái" value={areaName} onChange={(e) => setAreaName(e.target.value)} required /></label>
+          <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy}>{busy ? "Đang lưu…" : "Thêm khu vực"}</button>
         </form>
       ) : null}
 
       {(pack.areas || []).map((area) => (
-        <section key={area.id} className="space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section key={area.id} className="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold text-slate-900">{area.name}</h3>
             {open ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -97,36 +101,10 @@ export function InspectionBoard({ id }: { id: string }) {
               </div>
             ) : null}
           </div>
-          {pack.findings.some((finding) => finding.areaId === area.id) ? null : <p className="text-sm font-semibold text-rose-700">Khu vực này chưa có vấn đề.</p>}
           {pack.findings.filter((finding) => finding.areaId === area.id).map((finding) => (
             <FindingCard key={finding.id} surveyId={id} finding={finding} areas={pack.areas || []} open={open} busy={busy} onRun={run} />
           ))}
-          {open ? (
-            <form
-              className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const form = event.currentTarget;
-                const data = new FormData(form);
-                void run(async () => {
-                  await sendSurvey(`/api/surveys/${id}`, {
-                    action: "finding",
-                    areaId: area.id,
-                    title: String(data.get("title") || ""),
-                    detail: String(data.get("detail") || ""),
-                    method: String(data.get("method") || ""),
-                  });
-                  form.reset();
-                });
-              }}
-            >
-              <p className="text-sm font-semibold text-slate-800">Thêm vấn đề trong {area.name}</p>
-              <label className="block space-y-1 text-sm text-slate-700">Tên vấn đề<input className="field" name="title" placeholder="Ví dụ Nứt tường biên" required /></label>
-              <label className="block space-y-1 text-sm text-slate-700">Mô tả nhìn thấy<textarea className="field min-h-20" name="detail" /></label>
-              <label className="block space-y-1 text-sm text-slate-700">Cách xử lý của kỹ sư<textarea className="field min-h-20" name="method" /></label>
-              <button className="min-h-12 rounded-2xl bg-amber-500 text-sm font-semibold text-slate-950" disabled={busy}>Thêm vấn đề</button>
-            </form>
-          ) : null}
+          {open ? <AddFinding surveyId={id} areaId={area.id} areaName={area.name} busy={busy} onRun={run} /> : null}
         </section>
       ))}
 
@@ -148,20 +126,17 @@ export function InspectionBoard({ id }: { id: string }) {
             <p className="text-sm text-slate-700">Đủ khu vực, ảnh và cách triển khai. Có thể gửi cho quản lý.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined))}>Lưu cách triển khai</button>
-            <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} onClick={() => run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); })}>Gửi kiểm tra</button>
+            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined))}>{busy ? "Đang lưu…" : "Lưu cách triển khai"}</button>
+            <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} aria-busy={busy} onClick={() => run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); })}>{busy ? "Đang gửi…" : "Gửi kiểm tra"}</button>
           </div>
         </div>
       ) : null}
       {viewer.manager && pack.survey.status === "da_gui" ? (
-        <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "forward" }).then(() => undefined))}>Chuyển gói này cho người báo giá</button>
-      ) : null}
-      {viewer.manager && pack.survey.status === "dang_bao_gia" ? (
-        <RejectQuote id={id} busy={busy} onRun={run} label="Dừng báo giá" hint="Đang lập giá mà không làm nữa thì ghi lý do. Gói kết thúc, không triển khai." />
+        <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} aria-busy={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "forward" }).then(() => undefined))}>{busy ? "Đang chuyển…" : "Chuyển gói này cho người báo giá"}</button>
       ) : null}
       {viewer.manager && pack.survey.status === "da_bao_gia" ? (
         <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <p className="text-sm font-semibold text-slate-800">Khách quyết định báo giá</p>
+          <p className="text-sm font-semibold text-slate-800">Triển khai công trình từ gói này</p>
           <DeployForm id={id} staff={staff} busy={busy} onRun={run} />
           <RejectQuote id={id} busy={busy} onRun={run} />
         </div>
@@ -199,6 +174,91 @@ function AreaRename({ id, area, busy, onRun }: { id: string; area: Pack["areas"]
   );
 }
 
+function AddFinding({
+  surveyId,
+  areaId,
+  areaName,
+  busy,
+  onRun,
+}: {
+  surveyId: string;
+  areaId: string;
+  areaName: string;
+  busy: boolean;
+  onRun: (work: () => Promise<void>) => Promise<void>;
+}) {
+  const [title, setTitle] = useState("");
+  const [detail, setDetail] = useState("");
+  const [method, setMethod] = useState("");
+  const [note, setNote] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+
+  return (
+    <form
+      className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const photoNote = note.trim() || title.trim();
+        void onRun(async () => {
+          if (files.length && !photoNote) throw new ApiError("Ảnh cần một ghi chú hoặc tên vấn đề.", 400);
+          const saved = (await sendSurvey(`/api/surveys/${surveyId}`, {
+            action: "finding",
+            areaId,
+            title,
+            detail,
+            method,
+          })) as { id?: string };
+          if (!saved.id) throw new ApiError("Không tạo được vấn đề.", 400);
+          setTitle("");
+          setDetail("");
+          setMethod("");
+          try {
+            await uploadFindingPhotos(surveyId, saved.id, files, photoNote);
+          } catch (err) {
+            const message = err instanceof ApiError ? err.message : "Không lưu được ảnh.";
+            throw new ApiError(`Vấn đề đã lưu. ${message} Gửi lại ảnh trên thẻ phía trên.`, 400);
+          }
+          setNote("");
+          setFiles([]);
+        });
+      }}
+    >
+      <p className="text-sm font-semibold text-slate-800">Thêm vấn đề trong {areaName}</p>
+      <label className="block space-y-1 text-sm text-slate-700">Tên vấn đề<input className="field" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ví dụ Nứt tường biên" required /></label>
+      <label className="block space-y-1 text-sm text-slate-700">Mô tả ngắn<input className="field" value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Nhìn thấy gì" /></label>
+      <PhotoCapture
+        note={note}
+        onNote={setNote}
+        busy={busy}
+        staged={files}
+        onFiles={(picked) => setFiles((current) => [...current, ...picked])}
+      />
+      <details className="text-sm text-slate-700">
+        <summary className="cursor-pointer font-semibold">Cách xử lý, nếu đã có</summary>
+        <textarea className="field mt-2 min-h-16" value={method} onChange={(event) => setMethod(event.target.value)} />
+      </details>
+      <button className="min-h-12 rounded-2xl bg-amber-500 text-sm font-semibold text-slate-950" disabled={busy} aria-busy={busy}>
+        {busy ? "Đang gửi…" : files.length ? `Thêm vấn đề và ${files.length} ảnh` : "Thêm vấn đề"}
+      </button>
+    </form>
+  );
+}
+
+async function uploadFindingPhotos(surveyId: string, findingId: string, files: File[], note: string) {
+  if (!files.length) return;
+  if (!note.trim()) throw new ApiError("Mỗi ảnh phải có ghi chú.", 400);
+  for (const file of files) {
+    const slim = await prepareImage(file);
+    const body = new FormData();
+    body.set("file", slim);
+    body.set("note", note.trim());
+    body.set("findingId", findingId);
+    const response = await fetch(`/api/surveys/${surveyId}/photos`, { method: "POST", credentials: "include", body });
+    const data = (await response.json().catch(() => ({}))) as { message?: string };
+    if (!response.ok) throw new ApiError(data.message || "Không lưu được ảnh.", response.status);
+  }
+}
+
 function FindingCard({
   surveyId,
   finding,
@@ -220,36 +280,27 @@ function FindingCard({
   const [method, setMethod] = useState(finding.method);
   const [areaId, setAreaId] = useState(finding.areaId);
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
+    <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           {open ? (
-            <>
-              {areas.length > 1 ? (
-                <label className="block space-y-1 text-sm text-slate-700">Khu vực
-                  <select className="field" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-                    {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              <label className="block space-y-1 text-sm text-slate-700">Tên vấn đề<input className="field" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-              <label className="block space-y-1 text-sm text-slate-700">Mô tả<input className="field" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
-              <label className="block space-y-1 text-sm text-slate-700">Cách xử lý riêng<textarea className="field min-h-20" value={method} onChange={(e) => setMethod(e.target.value)} /></label>
-              <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined))}>Lưu vấn đề</button>
-            </>
+            <input className="field" aria-label="Tên vấn đề" value={title} onChange={(e) => setTitle(e.target.value)} />
           ) : (
-            <>
-              <h3 className="font-semibold text-slate-900">{finding.title}</h3>
-              {finding.detail ? <p className="text-sm text-slate-700">{finding.detail}</p> : null}
-              {finding.method ? <p className="text-sm text-slate-600">Cách xử lý: {finding.method}</p> : null}
-            </>
+            <h3 className="font-semibold text-slate-900">{finding.title}</h3>
           )}
+          {!open && finding.detail ? <p className="text-sm text-slate-700">{finding.detail}</p> : null}
+          {!open && finding.method ? <p className="text-sm text-slate-600">Cách xử lý: {finding.method}</p> : null}
         </div>
+        <p className="shrink-0 text-xs font-semibold text-slate-600">{finding.photos.length} ảnh</p>
         {open ? (
-          <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_finding", findingId: finding.id }).then(() => undefined))}>Xóa vấn đề</button>
+          <div className="flex shrink-0 items-center gap-3">
+            <button type="button" className="text-sm font-semibold text-slate-900" disabled={busy} aria-busy={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined))}>{busy ? "Đang lưu…" : "Lưu"}</button>
+            <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_finding", findingId: finding.id }).then(() => undefined))}>Xóa</button>
+          </div>
         ) : null}
       </div>
       <PhotoReview
+        compact
         photos={finding.photos}
         onDelete={open ? (photoId) => { void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_photo", photoId }).then(() => undefined)); } : undefined}
       />
@@ -259,20 +310,27 @@ function FindingCard({
           onNote={setNote}
           busy={busy}
           onFiles={(files) => onRun(async () => {
-            if (!note.trim()) throw new ApiError("Mỗi ảnh phải có ghi chú.", 400);
-            for (const file of files) {
-              const slim = await prepareImage(file);
-              const body = new FormData();
-              body.set("file", slim);
-              body.set("note", note.trim());
-              body.set("findingId", finding.id);
-              const response = await fetch(`/api/surveys/${surveyId}/photos`, { method: "POST", credentials: "include", body });
-              const data = (await response.json().catch(() => ({}))) as { message?: string };
-              if (!response.ok) throw new ApiError(data.message || "Không lưu được ảnh.", response.status);
-            }
+            await uploadFindingPhotos(surveyId, finding.id, files, note);
             setNote("");
           })}
         />
+      ) : null}
+      {open ? (
+        <details className="text-sm text-slate-700">
+          <summary className="cursor-pointer font-semibold">Mô tả, khu vực, cách xử lý</summary>
+          <div className="mt-2 space-y-2">
+            {areas.length > 1 ? (
+              <label className="block space-y-1">Khu vực
+                <select className="field" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+                  {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+                </select>
+              </label>
+            ) : null}
+            <label className="block space-y-1">Mô tả<input className="field" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
+            <label className="block space-y-1">Cách xử lý<textarea className="field min-h-16" value={method} onChange={(e) => setMethod(e.target.value)} /></label>
+            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined))}>{busy ? "Đang lưu…" : "Lưu mô tả"}</button>
+          </div>
+        </details>
       ) : null}
     </section>
   );

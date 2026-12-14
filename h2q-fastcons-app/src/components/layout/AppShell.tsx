@@ -220,6 +220,64 @@ export function AppShell({
   }, [pathname]);
 
   useEffect(() => {
+    const original = window.fetch.bind(window);
+    const chip = document.createElement("div");
+    chip.className = "press-chip";
+    chip.setAttribute("role", "status");
+    chip.hidden = true;
+    document.body.appendChild(chip);
+    let tracked = 0;
+    let hideTimer = 0;
+    function say(text: string) {
+      chip.hidden = false;
+      chip.textContent = text;
+    }
+    function hideSoon(ms: number) {
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => {
+        if (tracked === 0) chip.hidden = true;
+      }, ms);
+    }
+    window.fetch = async (...args) => {
+      const watching = !chip.hidden;
+      if (watching) {
+        tracked += 1;
+        say("Đã nhận. Đang xử lý…");
+      }
+      try {
+        return await original(...args);
+      } finally {
+        if (watching) {
+          tracked -= 1;
+          if (tracked <= 0) {
+            tracked = 0;
+            document.querySelectorAll("button.is-working").forEach((node) => node.classList.remove("is-working"));
+            say("Đã xử lý");
+            hideSoon(700);
+          }
+        }
+      }
+    };
+    function onClick(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const button = target.closest("button");
+      if (!button || button.disabled || button.closest("nav") || button.closest(".desk-tabs") || button.closest("[role=dialog]") || button.getAttribute("aria-expanded") != null || button.hasAttribute("data-file-trigger")) return;
+      button.classList.add("is-working");
+      say("Đã nhận");
+      window.setTimeout(() => {
+        if (tracked === 0) hideSoon(400);
+      }, 0);
+    }
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.fetch = original;
+      document.removeEventListener("click", onClick, true);
+      chip.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!menuOpen) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") setMenuOpen(false);

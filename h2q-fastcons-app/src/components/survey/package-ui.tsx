@@ -29,15 +29,21 @@ export const PACKAGE_STATUS: Record<string, string> = {
   khong_lam: "Không làm",
 };
 
+export function packageStatusLabel(status: string, canQuote: boolean) {
+  if (!canQuote && (status === "dang_bao_gia" || status === "da_bao_gia")) return "Đã gửi, quản lý đang xử lý";
+  return PACKAGE_STATUS[status] || status;
+}
+
 export function packageNextStep(status: string, viewer: { canQuote: boolean; manager: boolean }, current: "inspect" | "quote" = "inspect", decision = "cho"): string {
-  if (status === "mo") return "Chia khu vực, thêm vấn đề và ảnh có ghi chú, ghi cách triển khai, rồi bấm Gửi kiểm tra.";
-  if (status === "da_gui" && viewer.manager) return "Kỹ sư đã gửi. Đọc lại hiện trường, rồi chuyển gói này cho người báo giá hoặc kết luận không làm.";
-  if (status === "da_gui") return "Đã gửi. Chờ quản lý chuyển gói cho người báo giá.";
-  if (status === "dang_bao_gia" && viewer.canQuote && current === "quote") return "Đưa vấn đề đã kiểm tra vào khung giá, nhập khối lượng và đơn giá, rồi chốt. Xuất Excel khi cần gửi khách.";
-  if (status === "dang_bao_gia" && viewer.canQuote) return "Mở Báo giá của gói, đưa vấn đề đã kiểm tra vào khung giá, nhập đơn giá rồi chốt.";
-  if (status === "dang_bao_gia") return "Gói đang được người có quyền báo giá lập khung giá.";
-  if (status === "da_bao_gia" && viewer.manager) return "Giá đã chốt. Khách đồng ý thì nhập mã công trình, ngày làm và người theo dõi rồi triển khai. Khách không nhận thì ghi lý do và hủy báo giá.";
-  if (status === "da_bao_gia") return "Báo giá đã chốt. Chờ quản lý triển khai nếu khách đồng ý.";
+  if (status === "mo") return "Ghi chú từng vấn đề, chụp ảnh hoặc chọn ảnh trong máy, ghi cách triển khai, rồi bấm Gửi kiểm tra. Màn này không có đơn giá.";
+  if (status === "da_gui" && viewer.manager) return "Thực địa đã gửi. Đọc ảnh và ghi chú, rồi chuyển cho người được phân quyền báo giá, hoặc kết luận không làm.";
+  if (status === "da_gui") return "Đã gửi. Quản lý thấy thông báo trên danh sách gói.";
+  if (status === "dang_bao_gia" && viewer.canQuote && current === "quote") return "Bên trái là ảnh và ghi chú thực địa. Bên phải chia hạng mục, thêm bớt dòng, rồi nhập đơn giá.";
+  if (status === "dang_bao_gia" && viewer.canQuote) return "Mở Báo giá của gói. Ảnh thực địa nằm cạnh khung giá.";
+  if (status === "dang_bao_gia") return "Đã gửi quản lý. Phần giá không hiện với tài khoản này.";
+  if (status === "da_bao_gia" && viewer.manager) return "Khách đồng ý thì nhập mã công trình, ngày làm và người theo dõi rồi triển khai. Khách không nhận thì ghi lý do và hủy.";
+  if (status === "da_bao_gia" && viewer.canQuote) return "Khung giá đã chốt, chỉ xem và tải Excel.";
+  if (status === "da_bao_gia") return "Quản lý đang quyết định có triển khai công trình hay không.";
   if (status === "trien_khai") return "Gói đã thành công trình. Nhật ký là báo cáo từng ngày. Nội dung tổng kết ghi trên sổ công trình. Đơn giá không nằm trên sổ đó.";
   if (status === "khong_lam" && decision === "huy") return "Khách không nhận báo giá. Gói dừng, không triển khai.";
   if (status === "khong_lam") return "Gói đã kết luận không làm.";
@@ -69,10 +75,10 @@ export function PackageBar({
   const quote = `/surveys/${survey.id}/quote`;
   return (
     <div className="space-y-3">
-      <Link href="/surveys" className="text-sm font-semibold text-amber-700">Các gói</Link>
+      <Link href="/surveys" className="text-sm font-semibold text-amber-700">Về danh sách thực địa</Link>
       <div>
         <h2 className="text-xl font-bold text-slate-900">{survey.code} · {survey.title}</h2>
-        <p className="text-sm text-slate-600">{survey.clientName}{survey.address ? ` · ${survey.address}` : ""} · {PACKAGE_STATUS[survey.status] || survey.status}</p>
+        <p className="text-sm text-slate-600">{survey.clientName}{survey.address ? ` · ${survey.address}` : ""} · {packageStatusLabel(survey.status, viewer.canQuote)}</p>
       </div>
       <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-slate-800">{packageNextStep(survey.status, viewer, current, survey.decision)}</p>
       {survey.decisionNote ? <p className="text-sm text-slate-700">{survey.decision === "huy" ? "Lý do dừng" : "Ghi chú kết luận"}: {survey.decisionNote}</p> : null}
@@ -80,9 +86,7 @@ export function PackageBar({
         <Link href={inspect} className={tabClass(current === "inspect")} aria-current={current === "inspect" ? "page" : undefined}>Kiểm tra thực địa</Link>
         {viewer.canQuote ? (
           <Link href={quote} className={tabClass(current === "quote")} aria-current={current === "quote" ? "page" : undefined}>Báo giá của gói</Link>
-        ) : (
-          <span className="inline-flex min-h-12 items-center rounded-2xl bg-slate-100 px-4 text-sm text-slate-500">Báo giá chỉ người được phân quyền</span>
-        )}
+        ) : null}
         {survey.projectCode ? (
           <Link href={`/manage/${encodeURIComponent(survey.projectCode)}`} className={tabClass(false)}>Công trình {survey.projectCode}</Link>
         ) : null}

@@ -407,8 +407,7 @@ export function UserGuide() {
         <h3>Ghi hiện trường</h3>
         <ol>
           <li>Thêm khu vực, ví dụ Móng, Tầng 1, Mái. Tên khu vực trong một gói không trùng. Đổi tên thì sửa ô rồi bấm <b>Lưu tên</b>.</li>
-          <li>Trong khu vực, thêm vấn đề: tên, mô tả nhìn thấy, cách xử lý của kỹ sư. Đặt nhầm khu vực thì chọn lại rồi bấm <b>Lưu vấn đề</b>.</li>
-          <li>Với từng vấn đề, viết ghi chú ảnh trước. Bấm <b>Chụp ảnh</b> để mở camera sau, hoặc <b>Ảnh trong máy</b> để chọn một hay nhiều ảnh có sẵn. Các ảnh vừa chọn dùng chung ghi chú đó.</li>
+          <li>Trong khu vực, khung thêm vấn đề có sẵn ô <b>Gửi ảnh lên</b>. Viết ghi chú, bấm <b>Chụp ảnh</b> hoặc <b>Ảnh trong máy</b>, rồi bấm <b>Thêm vấn đề và ảnh</b>. Ảnh đã có thì gửi thêm ngay trên thẻ vấn đề, khung vàng phía trên mô tả.</li>
           <li>Ảnh được thu nhỏ trên điện thoại, rồi thu nhỏ lần nữa khi lưu. File gốc không được giữ, để sổ mở nhanh.</li>
           <li>Bấm một ảnh để xem lớn. Trên máy tính, ảnh nằm bên trái và ghi chú nằm bên phải. Trên điện thoại, ghi chú nằm dưới ảnh. Dùng nút trước, sau hoặc phím mũi tên để chuyển ảnh. Bấm dấu đóng hoặc phím Esc để thoát.</li>
           <li>Ảnh sai, khi gói còn đang khảo sát, bấm <b>Xóa ảnh</b>.</li>
@@ -417,7 +416,7 @@ export function UserGuide() {
         <h3>Báo giá, nhận việc hoặc dừng</h3>
         <ol>
           <li>Sau khi gửi, quản lý bấm <b>Chuyển gói này cho người báo giá</b>.</li>
-          <li>Người có ô Báo giá cho khách bấm <b>Báo giá của gói</b>. Màn này đọc lại khu vực, vấn đề, ảnh và ghi chú, không sửa hiện trường. Bấm ảnh để xem lớn trước khi lên giá.</li>
+          <li>Người có ô Báo giá cho khách bấm <b>Báo giá của gói</b>. Máy tính chia hai bên: bên trái là ảnh và ghi chú thực địa, bên phải là khung giá. Điện thoại hiện ảnh trước, khung giá phía dưới. Một vấn đề có thể bấm <b>Tách dòng</b> thành nhiều hạng mục, rồi thêm hoặc bỏ dòng. Người không có ô này không thấy cửa báo giá.</li>
           <li>Bấm <b>Đưa vấn đề kiểm tra vào khung giá</b>. Điền đơn vị, khối lượng và đơn giá. Bấm <b>Lưu khung giá</b>, rồi <b>Chốt báo giá</b>. Thiếu đơn vị hoặc đơn giá thì chưa chốt được. Sau khi chốt, khung giá chỉ xem và tải Excel, không sửa.</li>
           <li>Khách đồng ý: điền mã công trình, ngày bắt đầu, ngày kết thúc, chọn ít nhất một người theo dõi, bấm <b>Triển khai dự án</b>. Hạng mục mang tên khu vực và tên việc. Địa chỉ sang sổ công trình. Đơn giá không sang, nên người theo dõi không thấy giá.</li>
           <li>Đang lập giá mà cần dừng: ghi lý do, bấm <b>Dừng báo giá</b>. Khách không nhận sau khi đã chốt: ghi lý do, bấm <b>Hủy báo giá</b>. Không có lý do thì chưa dừng được.</li>

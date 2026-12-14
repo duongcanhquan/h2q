@@ -6,7 +6,7 @@ type Props = { params: Promise<{ id: string }> };
 export default async function InspectionPage({ params }: Props) {
   const { id } = await params;
   return (
-    <AppShell title="Kiểm tra thực địa" subtitle="Ghi vấn đề, ảnh và cách triển khai của gói này." wide>
+    <AppShell title="Kiểm tra thực địa" subtitle="Ba bước: khu vực, vấn đề, rồi ảnh kèm ghi chú. Không nhập đơn giá ở đây." wide>
       <InspectionBoard id={id} />
     </AppShell>
   );

@@ -3,7 +3,7 @@ import { SurveyBoard } from "@/components/survey/SurveyBoard";
 
 export default function SurveysPage() {
   return (
-    <AppShell title="Kiểm tra thực địa" subtitle="Mỗi gói nối kiểm tra hiện trường với báo giá của chính gói đó." wide>
+    <AppShell title="Kiểm tra thực địa" subtitle="Ghi chú và ảnh hiện trường. Báo giá là cửa riêng của người được phân quyền." wide>
       <SurveyBoard />
     </AppShell>
   );

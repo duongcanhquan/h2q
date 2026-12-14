@@ -114,7 +114,59 @@ h3 {
 }
 
 .btn:active {
-  transform: scale(0.98);
+  transform: scale(0.96);
+}
+
+button:not(:disabled):active,
+a:active {
+  transform: scale(0.96);
+  filter: brightness(0.86);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+button.is-working {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.press-chip {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2rem);
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  padding: 0.7rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+}
+
+button.is-working::after {
+  content: "";
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-left: 0.55rem;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: btn-spin 0.7s linear infinite;
+  vertical-align: -0.15rem;
+  flex: none;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn:disabled {
@@ -252,8 +304,13 @@ a.text-amber-700 {
     transition: none;
   }
   .btn:active,
-  button:active {
+  button:active,
+  a:active {
     transform: none;
+    filter: brightness(0.9);
+  }
+  button.is-working::after {
+    animation: none;
   }
 }
 
