@@ -219,13 +219,7 @@ export function AppShell({
   return (
     <div className="min-h-full lg:flex">
       <aside className="hidden w-64 shrink-0 border-r border-slate-200/70 bg-white/70 px-3 py-4 backdrop-blur-xl lg:flex lg:flex-col">
-        <div className="mx-auto mb-5 w-36 overflow-hidden rounded-xl bg-black p-1.5">
-          <img
-            src="/h2q-logo.webp"
-            alt="H2Q"
-            className="h-auto w-full"
-          />
-        </div>
+        <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto mb-5 h-auto w-36" />
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
           {GROUPS.map((group) => {
@@ -291,7 +285,7 @@ export function AppShell({
         {/* Mobile top bar only — desktop uses sidebar, no duplicate horizontal menu */}
         <header className="sticky top-0 z-20 border-b border-slate-200/60 bg-white/80 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3">
-            <img src="/h2q-mark.webp" alt="" className="size-11 shrink-0 rounded-xl" />
+            <img src="/h2q-mark.webp" alt="" className="size-11 shrink-0 object-contain" />
             <h1 className="min-w-0 flex-1 truncate text-base font-bold text-slate-900">{title || activeLabel}</h1>
             <form onSubmit={onLogout}>
               <button
