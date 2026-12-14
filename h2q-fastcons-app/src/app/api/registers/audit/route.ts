@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
-import { fail, officeWrite } from "@/lib/data/registers";
+import { requireAdmin } from "@/lib/data/people";
+import { fail } from "@/lib/data/registers";
 import type { AuditLogRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ const LABEL: Record<string, string> = {
 };
 
 export async function GET() {
-  const gate = await officeWrite();
+  const gate = await requireAdmin();
   if (!gate.user || !gate.supabase) return gate.response;
   try {
     const { data, error } = await gate.supabase

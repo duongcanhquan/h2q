@@ -12,6 +12,8 @@ export type ProfileRow = {
   email: string | null;
   full_name: string | null;
   app_role: string;
+  can_quote: boolean;
+  duties?: string[];
   created_at: string;
 };
 
@@ -26,6 +28,8 @@ export type ProjectRecord = {
   expected_end_date: string | null;
   geofence: Json | null;
   contract_role: string;
+  summary_note: string;
+  site_address: string;
   created_at: string;
 };
 
@@ -473,6 +477,70 @@ export type LetterRow = {
   created_at: string;
 };
 
+export type SurveyRow = {
+  id: string;
+  code: string;
+  title: string;
+  client_name: string;
+  address: string;
+  status: string;
+  approach_note: string;
+  decision: string;
+  decision_note: string;
+  project_id: string | null;
+  opened_by: string | null;
+  created_at: string;
+};
+
+export type SurveyAreaRow = {
+  id: string;
+  survey_id: string;
+  sort_no: number;
+  name: string;
+  created_at: string;
+};
+
+export type SurveyFindingRow = {
+  id: string;
+  survey_id: string;
+  area_id: string | null;
+  sort_no: number;
+  title: string;
+  detail: string;
+  method_note: string;
+  created_at: string;
+};
+
+export type SurveyPhotoRow = {
+  id: string;
+  survey_id: string;
+  finding_id: string | null;
+  file_url: string;
+  note: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CustomerQuoteRow = {
+  id: string;
+  survey_id: string;
+  note: string;
+  created_at: string;
+};
+
+export type CustomerQuoteLineRow = {
+  id: string;
+  quote_id: string;
+  sort_no: number;
+  code: string;
+  description: string;
+  unit: string;
+  qty: number;
+  rate: number;
+  amount: number;
+  finding_id: string | null;
+};
+
 export type ScopeChangeRow = {
   id: string;
   project_id: string;
@@ -510,6 +578,13 @@ export type Database = {
       contract_advances: Table<{ id: string; project_id: string; amount: number; received_on: string; note: string | null; created_at: string }>;
       cash_entries: Table<CashEntryRow>;
       letters: Table<LetterRow>;
+      surveys: Table<SurveyRow>;
+      survey_assignees: Table<{ survey_id: string; user_id: string }>;
+      survey_areas: Table<SurveyAreaRow>;
+      survey_findings: Table<SurveyFindingRow>;
+      survey_photos: Table<SurveyPhotoRow>;
+      customer_quotes: Table<CustomerQuoteRow>;
+      customer_quote_lines: Table<CustomerQuoteLineRow>;
       suppliers: Table<SupplierRow>;
       material_prices: Table<MaterialPriceRow>;
       material_uses: Table<MaterialUseRow>;
@@ -568,6 +643,18 @@ export type Database = {
         Args: { p_body: Json };
         Returns: string;
       };
+      list_survey_staff: { Args: Record<string, never>; Returns: Json };
+      survey_roster: { Args: { p_id: string }; Returns: Json };
+      open_survey: { Args: { p_body: Json }; Returns: Json };
+      assign_survey: { Args: { p_body: Json }; Returns: Json };
+      save_survey_note: { Args: { p_body: Json }; Returns: Json };
+      submit_survey: { Args: { p_id: string }; Returns: Json };
+      forward_survey: { Args: { p_id: string }; Returns: Json };
+      decline_survey: { Args: { p_id: string }; Returns: Json };
+      save_customer_quote: { Args: { p_body: Json }; Returns: Json };
+      deploy_survey: { Args: { p_body: Json }; Returns: Json };
+      reject_customer_quote: { Args: { p_body: Json }; Returns: Json };
+      set_project_summary: { Args: { p_code: string; p_note: string }; Returns: undefined };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

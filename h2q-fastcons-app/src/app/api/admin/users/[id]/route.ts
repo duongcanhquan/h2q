@@ -4,11 +4,15 @@ import {
   adminCount,
   asRole,
   authFailure,
+  loadAccess,
   loadDirectory,
   parseAssignments,
   replaceAssignments,
   requireAdmin,
+  requirePeopleDesk,
+  saveDuties,
 } from "@/lib/data/people";
+import { cleanDuties } from "@/lib/construction/duties";
 import type { ProfileRow } from "@/lib/supabase/database.types";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -17,7 +21,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requirePeopleDesk();
   if (!gate.user || !gate.supabase) return gate.response;
   const { id } = await params;
 
@@ -26,12 +30,17 @@ export async function PATCH(request: Request, { params }: Params) {
     password?: unknown;
     full_name?: unknown;
     app_role?: unknown;
+    can_quote?: unknown;
+    duties?: unknown;
     assignments?: unknown;
   } | null;
   const email = String(body?.email || "").trim().toLowerCase();
   const password = String(body?.password || "");
   const fullName = String(body?.full_name || "").trim();
   const role = asRole(body?.app_role);
+  const actor = await loadAccess(gate.supabase, gate.user.id);
+  if (actor.role !== "admin" && id === gate.user.id) return jsonError("Không tự sửa quyền của chính mình.", 403);
+  if (actor.role !== "admin" && role === "admin") return jsonError("Chỉ admin mới gán được quyền admin.", 403);
   if (!email.includes("@") || !fullName || !role) {
     return jsonError("Nhập họ tên, email và vai trò.", 400);
   }
@@ -42,6 +51,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (existing.error) return jsonError(existing.error.message, 400);
     const row = existing.data as Pick<ProfileRow, "id" | "app_role"> | null;
     if (!row) return jsonError("Không tìm thấy người dùng.", 404);
+    if (actor.role !== "admin" && row.app_role === "admin") return jsonError("Không sửa được tài khoản admin.", 403);
     if (row.app_role === "admin" && role !== "admin" && (await adminCount(gate.supabase)) <= 1) {
       return jsonError("Phải còn ít nhất một admin.", 400);
     }
@@ -64,6 +74,7 @@ export async function PATCH(request: Request, { params }: Params) {
       .update({ email, full_name: fullName, app_role: role })
       .eq("id", id);
     if (profile.error) return jsonError(profile.error.message, 400);
+    await saveDuties(gate.supabase, id, role, cleanDuties(body?.duties));
     await replaceAssignments(gate.supabase, id, assignments);
     return NextResponse.json({ id, email, full_name: fullName, app_role: role });
   } catch (err) {

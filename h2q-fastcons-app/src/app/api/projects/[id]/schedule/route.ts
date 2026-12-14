@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
@@ -63,7 +63,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const ref = decodeURIComponent((await params).id);
   const found = await projectByRef(gate.supabase, ref);

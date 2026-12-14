@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import type { PaymentCertificateRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
   const id = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as { action?: string } | null;

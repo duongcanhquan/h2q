@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
-import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
+import { requireDuty } from "@/lib/data/people";
+import { fail, officeRead, projectByCode } from "@/lib/data/registers";
 import type { CrewJobRow, CrewRow, EquipmentRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -73,7 +74,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.kind === "attendance") return markAttendance(body);
-  const gate = await officeWrite();
+  const gate = await requireDuty("kiem_soat");
   if (!gate.user || !gate.supabase) return gate.response;
   try {
     if (body?.kind === "role") {

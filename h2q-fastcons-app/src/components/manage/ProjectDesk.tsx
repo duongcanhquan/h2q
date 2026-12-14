@@ -20,6 +20,8 @@ type ProjectInfo = {
   customer: string | null;
   expected_start_date: string | null;
   expected_end_date: string | null;
+  summary_note?: string;
+  site_address?: string;
 };
 
 function money(value: number) {
@@ -44,6 +46,7 @@ export function ProjectDesk({ code }: { code: string }) {
   const [error, setError] = useState("");
   const [task, setTask] = useState({ id: "", code: "", subject: "" });
   const [boq, setBoq] = useState({ id: "", code: "", description: "", unit: "", planned_qty: "", rate: "", task_id: "" });
+  const [summary, setSummary] = useState("");
 
   async function reload(force = false) {
     const projectUrl = `/api/projects/${encodeURIComponent(code)}`;
@@ -59,6 +62,7 @@ export function ProjectDesk({ code }: { code: string }) {
     if (!wbsRes.ok) throw new ApiError(book.message || "Không tải được khối lượng.", wbsRes.status);
     const session = (sessionRes.body || {}) as { app_role?: string };
     setInfo(project);
+    setSummary(project.summary_note || "");
     setWbs(book);
     setAdmin(session.app_role === "admin");
   }
@@ -196,10 +200,40 @@ export function ProjectDesk({ code }: { code: string }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">{info.name}</h2>
-          <p className="text-sm text-slate-600">{info.code}</p>
+          <p className="text-sm text-slate-600">{info.code}{info.site_address ? ` · ${info.site_address}` : ""}</p>
         </div>
         <ProjectLinks code={info.code} />
       </div>
+
+      <form
+        className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setError("");
+          const response = await fetch(`/api/projects/${encodeURIComponent(info.code)}/summary`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ note: summary }),
+          });
+          const data = (await response.json().catch(() => ({}))) as { message?: string };
+          if (!response.ok) {
+            setError(data.message || "Không lưu được tổng kết.");
+            return;
+          }
+          try {
+            await reload(true);
+          } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Đã lưu tổng kết nhưng chưa tải lại được sổ.");
+          }
+        }}
+      >
+        <label className="block space-y-2">
+          <span className="text-sm font-semibold text-slate-800">Nội dung tổng kết</span>
+          <textarea className={`${fieldClass} min-h-24`} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Ghi phần đã xong, phần còn lại, việc cần xử lý." />
+        </label>
+        <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">Lưu tổng kết</button>
+      </form>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Khối lượng kế hoạch" value={qty(totals.planned)} />

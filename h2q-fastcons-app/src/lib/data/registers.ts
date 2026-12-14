@@ -1,5 +1,5 @@
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireAdmin, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export async function projectByCode(supabase: Db, code: string) {
@@ -13,8 +13,10 @@ export async function officeRead() {
 }
 
 export async function officeWrite() {
-  return requireAdmin();
+  return requireDuty("quan_ly");
 }
+
+export { requireAdmin };
 
 export function fail(err: unknown, fallback: string) {
   return jsonError(err instanceof Error ? err.message : fallback, 400);

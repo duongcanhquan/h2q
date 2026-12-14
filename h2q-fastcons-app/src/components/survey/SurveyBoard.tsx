@@ -1,0 +1,102 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { ApiError } from "@/lib/api/errors";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { PACKAGE_STATUS, PeoplePicker, sendSurvey, type Staff, type Viewer } from "@/components/survey/package-ui";
+
+type SurveyCard = { id: string; code: string; title: string; clientName: string; address: string; status: string };
+
+export function SurveyBoard() {
+  const router = useRouter();
+  const [surveys, setSurveys] = useState<SurveyCard[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [viewer, setViewer] = useState<Viewer>({ role: "engineer", canQuote: false, manager: false });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState({ title: "", clientName: "", address: "", assignees: [] as string[] });
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      fetch("/api/surveys", { credentials: "include" })
+        .then(async (response) => {
+          const data = (await response.json().catch(() => ({}))) as { message?: string; surveys?: SurveyCard[]; staff?: Staff[]; viewer?: Viewer };
+          if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
+          setSurveys(data.surveys || []);
+          setStaff(data.staff || []);
+          if (data.viewer) setViewer(data.viewer);
+        })
+        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
+        .finally(() => setLoading(false));
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  async function onCreate(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const saved = (await sendSurvey("/api/surveys", draft)) as { id?: string };
+      if (saved.id) router.push(`/surveys/${saved.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không mở được gói.");
+      setBusy(false);
+    }
+  }
+
+  function toggle(id: string) {
+    setDraft((current) => ({
+      ...current,
+      assignees: current.assignees.includes(id) ? current.assignees.filter((item) => item !== id) : [...current.assignees, id],
+    }));
+  }
+
+  return (
+    <div className="space-y-4">
+      {error ? <ErrorBanner message={error} /> : null}
+      <p className="text-sm leading-6 text-slate-600">
+        Mỗi gói gồm kiểm tra thực địa và báo giá của chính gói đó. Mở kiểm tra để ghi vấn đề và ảnh. Người được phân quyền mở báo giá của cùng gói để lên giá.
+      </p>
+      {viewer.manager ? (
+        <button type="button" onClick={() => setCreating((value) => !value)} className="min-h-12 rounded-2xl bg-slate-900 px-4 text-base font-semibold text-white">
+          Mở gói
+        </button>
+      ) : null}
+      {creating ? (
+        <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <input className="field" placeholder="Tên gói, ví dụ Nhà anh Minh" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
+          <input className="field" placeholder="Khách hàng" value={draft.clientName} onChange={(e) => setDraft({ ...draft, clientName: e.target.value })} required />
+          <input className="field" placeholder="Địa chỉ hiện trường" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} />
+          <PeoplePicker staff={staff} selected={draft.assignees} onToggle={toggle} label="Giao kỹ sư kiểm tra thực địa" />
+          <button className="min-h-12 rounded-2xl bg-amber-500 text-base font-semibold text-slate-950" disabled={busy}>Tạo gói</button>
+        </form>
+      ) : null}
+      {loading ? (
+        <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang tải các gói…</p>
+      ) : (
+        <ul className="grid gap-2">
+          {surveys.length === 0 ? <li className="text-sm text-slate-500">Chưa có gói nào.</li> : null}
+          {surveys.map((row) => (
+            <li key={row.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
+              <p className="font-semibold text-slate-900">{row.code} · {row.title}</p>
+              <p className="text-sm text-slate-600">{row.clientName}{row.address ? ` · ${row.address}` : ""}</p>
+              <p className="mt-1 text-xs font-semibold text-slate-700">{PACKAGE_STATUS[row.status] || row.status}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/surveys/${row.id}`} className="inline-flex min-h-12 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">Kiểm tra thực địa</Link>
+                {viewer.canQuote ? (
+                  <Link href={`/surveys/${row.id}/quote`} className="inline-flex min-h-12 items-center rounded-2xl bg-white px-4 text-sm font-semibold text-slate-900 ring-1 ring-slate-300">Báo giá của gói</Link>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

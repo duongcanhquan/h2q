@@ -8,10 +8,19 @@ import {
   assertBoqMove,
   assertChangeMove,
   assertQuoteMove,
+  assertAreaName,
+  assertQuoteReady,
+  assertQuoteRejection,
+  quoteLinesFromFindings,
   assertScheduleSave,
+  assertSurveyDeploy,
+  assertSurveyForward,
+  assertSurveyPhoto,
+  assertSurveySubmit,
   assertWorkOrderMove,
   boqRowsFromSheet,
   canBillChange,
+  canSeeQuote,
   cashAmount,
   cashBalance,
   cashCode,
@@ -26,7 +35,9 @@ import {
   isCalendarDay,
   onHand,
   paymentSettlement,
+  parseQuantity,
   presentToday,
+  quoteLineAmount,
   remainingAdvance,
   retentionPercentFor,
   scheduleMark,
@@ -276,6 +287,64 @@ test("phát sinh phải có lý do khi trình và khi từ chối", () => {
   assert.doesNotThrow(() => assertChangeMove("Draft", "Submitted", { reason: "Chủ đầu tư yêu cầu", decisionNote: "" }));
   assert.throws(() => assertChangeMove("Submitted", "Rejected", { reason: "Có", decisionNote: "" }), /ghi lý do/);
   assert.doesNotThrow(() => assertChangeMove("Submitted", "Approved", { reason: "Có", decisionNote: "" }));
+});
+
+test("khảo sát phải chia khu vực, mỗi vấn đề có ảnh và cách triển khai", () => {
+  const areas = [{ name: "Tầng 1" }];
+  const ready = [{ title: "Nứt tường", photoCount: 1, areaName: "Tầng 1" }];
+  assert.throws(() => assertSurveyPhoto("  "), /ghi chú/);
+  assert.throws(() => assertAreaName("  ", []), /tên khu vực/);
+  assert.throws(() => assertAreaName("Tầng 1", ["tầng 1"]), /đã có/);
+  assert.doesNotThrow(() => assertAreaName("Mái", ["Tầng 1"]));
+  assert.throws(() => assertSurveySubmit({ approach: "", areas, findings: ready }), /cách thức triển khai/);
+  assert.throws(() => assertSurveySubmit({ approach: "Làm từ móng", areas: [], findings: [] }), /khu vực/);
+  assert.throws(() => assertSurveySubmit({ approach: "Làm từ móng", areas, findings: [] }), /vấn đề kiểm tra/);
+  assert.throws(() => assertSurveySubmit({ approach: "Làm từ móng", areas: [{ name: "Mái" }], findings: ready }), /Mái chưa có vấn đề/);
+  assert.throws(() => assertSurveySubmit({ approach: "Làm từ móng", areas, findings: [{ title: "Nứt", photoCount: 0, areaName: "Tầng 1" }] }), /ít nhất một ảnh/);
+  assert.doesNotThrow(() => assertSurveySubmit({ approach: "Làm từ móng", areas, findings: ready }));
+  assert.throws(() => assertQuoteRejection("mo", "Khách hủy"), /đang báo giá hoặc đã chốt/);
+  assert.throws(() => assertQuoteRejection("da_bao_gia", " "), /ghi lý do/);
+  assert.doesNotThrow(() => assertQuoteRejection("dang_bao_gia", "Khách bảo dừng"));
+  assert.doesNotThrow(() => assertQuoteRejection("da_bao_gia", "Khách không nhận giá"));
+});
+
+test("số lượng nhận dấu phẩy thập phân và không nhận chữ", () => {
+  assert.equal(parseQuantity("12,5"), 12.5);
+  assert.equal(parseQuantity("1.500.000"), 1500000);
+  assert.equal(parseQuantity("1.500,5"), 1500.5);
+  assert.equal(Number.isFinite(parseQuantity("abc")), false);
+});
+
+test("đưa vấn đề kiểm tra vào khung giá không tạo trùng dòng", () => {
+  const lines = quoteLinesFromFindings(
+    [{ id: "a", title: "Móng" }, { id: "b", title: "Tường" }],
+    [{ findingId: "a", description: "Móng", qty: 3, rate: 1000 }],
+  );
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].description, "Tường");
+  assert.throws(() => assertQuoteReady([{ description: "Móng", qty: 1, rate: 50000, unit: "" }], true), /đơn vị/);
+  assert.throws(() => assertQuoteReady([{ description: "Móng", qty: 1, rate: 0, unit: "m2" }], true), /đơn giá/);
+  assert.doesNotThrow(() => assertQuoteReady([{ description: "Móng", qty: 1, rate: 50000, unit: "m2" }], true));
+});
+
+test("chỉ chuyển báo giá sau khi đã gửi, chỉ triển khai sau khi chốt giá", () => {
+  assert.throws(() => assertSurveyForward("mo"), /đã gửi/);
+  assert.doesNotThrow(() => assertSurveyForward("da_gui"));
+  assert.throws(() => assertQuoteReady([]), /chưa có hạng mục/);
+  assert.throws(() => assertQuoteReady([{ description: "Móng", qty: 0 }]), /lớn hơn 0/);
+  assert.doesNotThrow(() => assertQuoteReady([{ description: "Móng", qty: 12 }]));
+  assert.throws(() => assertSurveyDeploy("dang_bao_gia", "CT-01"), /chốt báo giá/);
+  assert.throws(() => assertSurveyDeploy("da_bao_gia", " "), /mã công trình/);
+  assert.throws(() => assertSurveyDeploy("da_bao_gia", "CT-01", 0), /người theo dõi/);
+  assert.doesNotThrow(() => assertSurveyDeploy("da_bao_gia", "CT-01", 1));
+});
+
+test("kỹ sư không thấy đơn giá, admin và người được cấp quyền mới thấy", () => {
+  assert.equal(canSeeQuote("engineer", false), false);
+  assert.equal(canSeeQuote("approver", false), false);
+  assert.equal(canSeeQuote("approver", true), true);
+  assert.equal(canSeeQuote("admin", false), true);
+  assert.equal(quoteLineAmount(12.5, 1000), 12500);
 });
 
 test("ngày lịch phải là ngày có thật", () => {

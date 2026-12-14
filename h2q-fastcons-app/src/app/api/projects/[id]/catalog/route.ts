@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, type Db } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ async function projectId(supabase: Db, code: string) {
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -103,7 +103,7 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const url = new URL(request.url);

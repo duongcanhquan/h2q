@@ -299,6 +299,108 @@ export function assertChangeMove(from: string, to: string, facts: { reason: stri
   throw new Error("Chỉ được trình từ nháp, rồi duyệt hoặc từ chối.");
 }
 
+export function parseQuantity(value: unknown): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : Number.NaN;
+  const text = String(value ?? "").trim().replace(/\s/g, "");
+  if (!text) return Number.NaN;
+  const commas = text.split(",").length - 1;
+  const dots = text.split(".").length - 1;
+  let normal = text;
+  if (commas > 0 && dots > 0) {
+    const decimal = text.lastIndexOf(",") > text.lastIndexOf(".") ? "," : ".";
+    const thousands = decimal === "," ? "." : ",";
+    normal = text.split(thousands).join("").replace(decimal, ".");
+  } else if (commas > 1) {
+    normal = text.replace(/,/g, "");
+  } else if (dots > 1) {
+    normal = text.replace(/\./g, "");
+  } else if (commas === 1) {
+    normal = text.replace(",", ".");
+  }
+  const n = Number(normal);
+  return Number.isFinite(n) ? n : Number.NaN;
+}
+
+export function quoteLineAmount(qty: number, rate: number): number {
+  return Math.round(qty * rate);
+}
+
+export function canSeeQuote(role: string, quoteFlag: boolean): boolean {
+  return role === "admin" || quoteFlag;
+}
+
+export function assertSurveyPhoto(note: string): void {
+  if (!note.trim()) throw new Error("Mỗi ảnh phải có ghi chú.");
+}
+
+export function assertAreaName(name: string, existing: string[]): void {
+  const next = name.trim().toLowerCase();
+  if (!next) throw new Error("Nhập tên khu vực.");
+  if (existing.some((item) => item.trim().toLowerCase() === next)) throw new Error("Khu vực này đã có trong gói.");
+}
+
+export function assertSurveySubmit(facts: { approach: string; areas: { name: string }[]; findings: { title: string; photoCount: number; areaName: string }[] }): void {
+  if (!facts.approach.trim()) throw new Error("Chưa ghi cách thức triển khai.");
+  if (!facts.areas.length) throw new Error("Chưa chia khu vực khảo sát.");
+  if (!facts.findings.length) throw new Error("Chưa có vấn đề kiểm tra thực địa.");
+  for (const area of facts.areas) {
+    if (!facts.findings.some((finding) => finding.areaName.trim() === area.name.trim())) {
+      throw new Error(`Khu vực ${area.name} chưa có vấn đề.`);
+    }
+  }
+  for (const finding of facts.findings) {
+    if (!finding.areaName.trim()) throw new Error("Mỗi vấn đề phải thuộc một khu vực.");
+    if (!finding.title.trim()) throw new Error("Mỗi vấn đề phải có tên.");
+    if (finding.photoCount < 1) throw new Error("Mỗi vấn đề phải có ít nhất một ảnh.");
+  }
+}
+
+export function assertQuoteRejection(status: string, note: string): void {
+  if (status !== "dang_bao_gia" && status !== "da_bao_gia") throw new Error("Chỉ dừng được khi đang báo giá hoặc đã chốt.");
+  if (!note.trim()) throw new Error("Dừng hoặc hủy báo giá phải ghi lý do.");
+}
+
+export function quoteLinesFromFindings<T extends { findingId: string }>(
+  findings: { id: string; title: string }[],
+  existing: T[],
+): (T | { findingId: string; code: string; description: string; unit: string; qty: number; rate: number })[] {
+  const covered = new Set(existing.map((line) => line.findingId).filter(Boolean));
+  const added = findings
+    .filter((finding) => finding.title.trim() && !covered.has(finding.id))
+    .map((finding) => ({
+      findingId: finding.id,
+      code: "",
+      description: finding.title.trim(),
+      unit: "",
+      qty: 1,
+      rate: 0,
+    }));
+  return [...existing, ...added];
+}
+
+export function assertSurveyForward(status: string): void {
+  if (status !== "da_gui") throw new Error("Chỉ chuyển tiếp gói kỹ sư đã gửi.");
+}
+
+export function assertQuoteReady(lines: { description: string; qty: number; rate?: number; unit?: string }[], finish = false): void {
+  if (!lines.length) throw new Error("Khung báo giá chưa có hạng mục.");
+  for (const line of lines) {
+    if (!line.description.trim()) throw new Error("Hạng mục báo giá phải có tên.");
+    if (!Number.isFinite(Number(line.qty))) throw new Error("Khối lượng không hợp lệ.");
+    if (!(Number(line.qty) > 0)) throw new Error("Khối lượng báo giá phải lớn hơn 0.");
+    if (finish && !String(line.unit || "").trim()) throw new Error("Chốt báo giá thì mỗi hạng mục phải có đơn vị.");
+    if (finish && !Number.isFinite(Number(line.rate))) throw new Error("Đơn giá không hợp lệ.");
+    if (Number.isFinite(Number(line.rate)) && Number(line.rate) < 0) throw new Error("Đơn giá không âm.");
+    if (finish && !(Number(line.rate) > 0)) throw new Error("Chốt báo giá thì mỗi hạng mục phải có đơn giá.");
+  }
+}
+
+export function assertSurveyDeploy(status: string, projectCode: string, followerCount = 0): void {
+  if (status !== "da_bao_gia") throw new Error("Chỉ triển khai khi đã chốt báo giá.");
+  if (!projectCode.trim()) throw new Error("Nhập mã công trình khi triển khai.");
+  if (followerCount < 1) throw new Error("Chọn ít nhất một người theo dõi công trình.");
+}
+
 export function letterLabel(direction: "den" | "di", seq: number, symbol: string): string {
   const mark = symbol.trim();
   if (direction === "di") return mark ? `${seq}/${mark}` : String(seq);

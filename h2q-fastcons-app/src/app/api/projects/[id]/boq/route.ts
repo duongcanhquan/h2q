@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { boqRowsFromSheet } from "@/lib/construction/rules";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -54,7 +54,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const form = await request.formData().catch(() => null);

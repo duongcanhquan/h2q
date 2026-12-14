@@ -1,4 +1,5 @@
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
+import { cleanDuties, dutiesFromRole, type Duty } from "@/lib/construction/duties";
 import type { MembershipRow, ProfileRow, ProjectRecord } from "@/lib/supabase/database.types";
 
 export const APP_ROLES = ["engineer", "approver", "admin"] as const;
@@ -40,6 +41,60 @@ export function authFailure(message: string) {
   return message;
 }
 
+export async function loadAccess(supabase: Db, userId: string) {
+  const found = await supabase.from("profiles").select("app_role, can_quote, duties").eq("id", userId).maybeSingle();
+  const row = found.error && /can_quote|duties|schema cache|column/i.test(found.error.message)
+    ? await supabase.from("profiles").select("app_role, can_quote").eq("id", userId).maybeSingle()
+    : found;
+  if (row.error && /can_quote|schema cache|column/i.test(row.error.message)) {
+    const roleOnly = await supabase.from("profiles").select("app_role").eq("id", userId).maybeSingle();
+    if (roleOnly.error) throw new Error(roleOnly.error.message);
+    const role = (roleOnly.data as { app_role?: string } | null)?.app_role || "engineer";
+    return { role, duties: dutiesFromRole(role, false), stored: false };
+  }
+  if (row.error) throw new Error(row.error.message);
+  const data = row.data as { app_role?: string; can_quote?: boolean; duties?: string[] | null } | null;
+  const role = data?.app_role || "engineer";
+  const canQuote = Boolean(data?.can_quote);
+  const stored = Array.isArray(data?.duties);
+  const duties = role === "admin" ? dutiesFromRole("admin", true) : stored ? cleanDuties(data?.duties) : dutiesFromRole(role, canQuote);
+  return { role, duties, stored };
+}
+
+export async function requireDuty(duty: Duty) {
+  const gate = await requireUser();
+  if (!gate.user || !gate.supabase) return gate;
+  try {
+    const access = await loadAccess(gate.supabase, gate.user.id);
+    if (access.role !== "admin" && !access.duties.includes(duty)) {
+      return { supabase: null, user: null, response: jsonError("Bạn không có quyền cho việc này.", 403) };
+    }
+  } catch (err) {
+    return { supabase: null, user: null, response: jsonError(err instanceof Error ? err.message : "Không kiểm được quyền.", 400) };
+  }
+  return gate;
+}
+
+export async function requirePeopleDesk() {
+  const gate = await requireUser();
+  if (!gate.user || !gate.supabase) return gate;
+  try {
+    const access = await loadAccess(gate.supabase, gate.user.id);
+    if (access.role !== "admin" && !access.duties.includes("nhan_su")) {
+      return { supabase: null, user: null, response: jsonError("Chỉ admin hoặc nhân sự mới vào phần này.", 403) };
+    }
+    return { ...gate, access };
+  } catch (err) {
+    return { supabase: null, user: null, response: jsonError(err instanceof Error ? err.message : "Không kiểm được quyền.", 400) };
+  }
+}
+
+export async function saveQuoteFlag(supabase: Db, userId: string, enabled: boolean) {
+  const saved = await supabase.from("profiles").update({ can_quote: enabled }).eq("id", userId);
+  if (saved.error && /can_quote|schema cache|column/i.test(saved.error.message)) return;
+  if (saved.error) throw new Error(saved.error.message);
+}
+
 export async function adminCount(supabase: Db) {
   const { count, error } = await supabase
     .from("profiles")
@@ -49,13 +104,29 @@ export async function adminCount(supabase: Db) {
   return count || 0;
 }
 
+export async function saveDuties(supabase: Db, userId: string, role: string, duties: Duty[]) {
+  const next = role === "admin" ? dutiesFromRole("admin", true) : cleanDuties(duties);
+  const saved = await supabase.from("profiles").update({ duties: next, can_quote: next.includes("bao_gia") }).eq("id", userId);
+  if (saved.error && /duties|schema cache|column/i.test(saved.error.message)) {
+    await saveQuoteFlag(supabase, userId, next.includes("bao_gia"));
+    return;
+  }
+  if (saved.error) throw new Error(saved.error.message);
+}
+
 export async function loadDirectory(supabase: Db) {
-  const [profiles, members, projects] = await Promise.all([
-    supabase.from("profiles").select("id, email, full_name, app_role").order("full_name"),
+  const listed = await supabase.from("profiles").select("id, email, full_name, app_role, can_quote, duties").order("full_name");
+  const profiles = listed.error && /can_quote|duties|schema cache|column/i.test(listed.error.message)
+    ? await supabase.from("profiles").select("id, email, full_name, app_role, can_quote").order("full_name")
+    : listed;
+  const resolved = profiles.error && /can_quote|schema cache|column/i.test(profiles.error.message)
+    ? await supabase.from("profiles").select("id, email, full_name, app_role").order("full_name")
+    : profiles;
+  const [members, projects] = await Promise.all([
     supabase.from("project_members").select("project_id, user_id, member_role"),
     supabase.from("projects").select("id, code, name").order("code"),
   ]);
-  if (profiles.error) throw new Error(profiles.error.message);
+  if (resolved.error) throw new Error(resolved.error.message);
   if (members.error) throw new Error(members.error.message);
   if (projects.error) throw new Error(projects.error.message);
 
@@ -68,14 +139,21 @@ export async function loadDirectory(supabase: Db) {
     byUser.set(row.user_id, list);
   }
 
-  const users = ((profiles.data || []) as Pick<ProfileRow, "id" | "email" | "full_name" | "app_role">[]).map(
-    (row) => ({
-      id: row.id,
-      email: row.email || "",
-      full_name: row.full_name || row.email || "",
-      app_role: asRole(row.app_role) || "engineer",
-      assignments: byUser.get(row.id) || [],
-    }),
+  const users = ((resolved.data || []) as Pick<ProfileRow, "id" | "email" | "full_name" | "app_role" | "can_quote" | "duties">[]).map(
+    (row) => {
+      const role = asRole(row.app_role) || "engineer";
+      const canQuote = role === "admin" || Boolean("can_quote" in row && row.can_quote);
+      const duties = role === "admin" ? dutiesFromRole("admin", true) : Array.isArray(row.duties) ? cleanDuties(row.duties) : dutiesFromRole(role, canQuote);
+      return {
+        id: row.id,
+        email: row.email || "",
+        full_name: row.full_name || row.email || "",
+        app_role: role,
+        can_quote: duties.includes("bao_gia"),
+        duties,
+        assignments: byUser.get(row.id) || [],
+      };
+    },
   );
 
   return {

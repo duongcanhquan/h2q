@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireAdmin, requireDuty } from "@/lib/data/people";
 import { assertCashDisbursement, cashAmount, cashBalance, isCalendarDay } from "@/lib/construction/rules";
 import type { CashBookRow, CashEntryRow, Json, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -24,7 +24,7 @@ async function bookRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUs
 export async function GET(request: Request) {
   const ref = new URL(request.url).searchParams.get("book") || "";
   if (!ref) return jsonError("Chọn quỹ.", 400);
-  const gate = ref === "van_phong" ? await requireAdmin() : await requireUser();
+  const gate = ref === "van_phong" ? await requireAdmin() : await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
 
   const found = await bookRef(gate.supabase, ref);
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as {
     action?: string;
@@ -81,6 +81,10 @@ export async function POST(request: Request) {
   } | null;
   const book = String(body?.book || "").trim();
   if (!book) return jsonError("Chọn quỹ.", 400);
+  if (book === "van_phong" || String(body?.toBook || "") === "van_phong") {
+    const admin = await requireAdmin();
+    if (!admin.user || !admin.supabase) return admin.response;
+  }
 
   if (body?.action === "opening") {
     const openingOn = String(body.openingOn || "");

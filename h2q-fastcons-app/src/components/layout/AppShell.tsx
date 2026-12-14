@@ -4,32 +4,22 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import {
-  Archive,
   ArrowLeft,
   BookOpen,
-  Building2,
-  Calculator,
-  BarChart3,
-  CalendarDays,
+  Camera,
   CheckSquare,
   ChevronDown,
-  ClipboardList,
-  FileSearch,
   Home,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
-  Package,
-  Receipt,
-  Search,
-  Settings2,
   ShieldCheck,
-  Truck,
   Users,
   Wallet,
   Warehouse,
 } from "lucide-react";
+import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -37,6 +27,7 @@ import { warm, warmShell } from "@/lib/api/cache";
 
 const PREFETCH: Record<string, string[]> = {
   "/dashboard": ["/api/projects"],
+  "/surveys": ["/api/surveys"],
   "/approvals": ["/api/approvals"],
   "/manage": ["/api/projects?all=1", "/api/auth/session"],
   "/packages": ["/api/registers/packages", "/api/auth/session"],
@@ -65,42 +56,82 @@ type NavItem = { href: string; label: string; icon: typeof Home };
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Hiện trường",
+    label: "Thi công",
     items: [
       { href: "/dashboard", label: "Công trình", icon: Home },
-      { href: "/approvals", label: "Chờ duyệt", icon: CheckSquare },
+      { href: "/surveys", label: "Thực địa", icon: Camera },
     ],
   },
   {
-    label: "Văn phòng",
+    label: "Kiểm soát",
     items: [
-      { href: "/manage", label: "Quản lý công trình", icon: LayoutDashboard },
-      { href: "/estimate", label: "Dự toán", icon: Calculator },
-      { href: "/schedule", label: "Tiến độ", icon: CalendarDays },
-      { href: "/payments", label: "Thanh toán", icon: Receipt },
-      { href: "/cost", label: "Báo cáo", icon: BarChart3 },
-      { href: "/control", label: "Điều hành", icon: Settings2 },
-      { href: "/packages", label: "Gói việc", icon: Package },
-      { href: "/contracts", label: "Giao thầu", icon: ClipboardList },
-      { href: "/changes", label: "Phát sinh", icon: FileSearch },
-      { href: "/supply", label: "Nhà cung cấp", icon: Truck },
+      { href: "/approvals", label: "Chờ duyệt", icon: CheckSquare },
+      { href: "/control", label: "Điều hành", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "Quản lý",
+    items: [
+      { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/stock", label: "Kho", icon: Warehouse },
+      { href: "/letters", label: "Văn thư", icon: Mail },
+    ],
+  },
+  {
+    label: "Kế toán",
+    items: [
+      { href: "/payments", label: "Thanh toán", icon: Wallet },
       { href: "/cash", label: "Sổ quỹ", icon: Wallet },
-      { href: "/letters", label: "Công văn", icon: Mail },
-      { href: "/archive", label: "Hồ sơ", icon: Archive },
-      { href: "/search", label: "Tìm kiếm", icon: Search },
-      { href: "/quotes", label: "Báo giá", icon: Building2 },
+    ],
+  },
+  {
+    label: "Nhân sự",
+    items: [{ href: "/users", label: "Người dùng", icon: Users }],
+  },
+  {
+    label: "Chung",
+    items: [
+      { href: "/guide", label: "Hướng dẫn", icon: BookOpen },
       { href: "/audit", label: "Kiểm toán", icon: ShieldCheck },
     ],
   },
+];
+
+const SECTIONS: { roots: string[]; links: { href: string; label: string }[] }[] = [
   {
-    label: "Hệ thống",
-    items: [
-      { href: "/users", label: "Người dùng", icon: Users },
-      { href: "/guide", label: "Hướng dẫn", icon: BookOpen },
+    roots: ["/manage", "/estimate", "/schedule", "/cost", "/changes", "/contracts", "/packages"],
+    links: [
+      { href: "/manage", label: "Sổ công trình" },
+      { href: "/estimate", label: "Dự toán" },
+      { href: "/schedule", label: "Tiến độ" },
+      { href: "/cost", label: "Báo cáo" },
+      { href: "/changes", label: "Phát sinh" },
+      { href: "/contracts", label: "Giao thầu" },
+      { href: "/packages", label: "Gói việc" },
+    ],
+  },
+  {
+    roots: ["/stock", "/supply", "/quotes"],
+    links: [
+      { href: "/stock", label: "Kho" },
+      { href: "/supply", label: "Nhà cung cấp" },
+      { href: "/quotes", label: "Báo giá mua" },
+    ],
+  },
+  {
+    roots: ["/letters", "/archive", "/search"],
+    links: [
+      { href: "/letters", label: "Công văn" },
+      { href: "/archive", label: "Hồ sơ" },
+      { href: "/search", label: "Tìm kiếm" },
     ],
   },
 ];
+
+function sectionFor(pathname: string) {
+  if (pathname.startsWith("/surveys") || pathname.startsWith("/project")) return null;
+  return SECTIONS.find((section) => section.roots.some((href) => pathActive(pathname, href))) || null;
+}
 
 const PHONE_TABS: NavItem[] = [
   { href: "/dashboard", label: "Công trình", icon: Home },
@@ -141,20 +172,48 @@ export function AppShell({
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [role, setRole] = useState("");
+  const [duties, setDuties] = useState<Duty[]>([]);
+  const [accessReady, setAccessReady] = useState(false);
+  const groups = useMemo(
+    () => GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !accessReady || canOpenPath(role, duties, item.href)),
+    })).filter((group) => group.items.length > 0),
+    [accessReady, duties, role],
+  );
+  const section = sectionFor(pathname);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { credentials: "include" })
+      .then((response) => response.json())
+      .then((data: { app_role?: string; duties?: Duty[] }) => {
+        if (!cancelled) {
+          setRole(data.app_role || "");
+          setDuties(Array.isArray(data.duties) ? data.duties : []);
+          setAccessReady(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       setOpenGroups((prev) => {
         const next = { ...prev };
-        for (const g of GROUPS) {
+        for (const g of groups) {
           if (groupHasActive(pathname, g.items)) next[g.label] = true;
-          else if (next[g.label] === undefined) next[g.label] = g.label === "Hiện trường";
+          else if (next[g.label] === undefined) next[g.label] = g.label === "Thi công";
         }
         return next;
       });
     }, 0);
     return () => window.clearTimeout(t);
-  }, [pathname]);
+  }, [pathname, groups]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -191,12 +250,12 @@ export function AppShell({
   }, []);
 
   const activeLabel = useMemo(() => {
-    for (const g of GROUPS) {
+    for (const g of groups) {
       const hit = g.items.find((item) => pathActive(pathname, item.href));
       if (hit) return hit.label;
     }
     return title;
-  }, [pathname, title]);
+  }, [groups, pathname, title]);
 
   function toggleGroup(label: string) {
     setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
@@ -222,7 +281,7 @@ export function AppShell({
         <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto mb-5 h-auto w-36" />
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
-          {GROUPS.map((group) => {
+          {groups.map((group) => {
             const open = openGroups[group.label] ?? false;
             const active = groupHasActive(pathname, group.items);
             return (
@@ -327,12 +386,38 @@ export function AppShell({
             </header>
           )}
 
-          {children}
+          {accessReady && !canOpenPath(role, duties, pathname) ? (
+            <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800">Bạn không có quyền vào phần này. Menu chỉ hiện việc được giao.</p>
+          ) : (
+            <>
+              {section ? (
+                <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
+                  {section.links.map((link) => {
+                    const on = link.href === "/manage" ? pathname === "/manage" : pathActive(pathname, link.href);
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onMouseEnter={() => prefetchRoute(link.href)}
+                        onFocus={() => prefetchRoute(link.href)}
+                        className={`inline-flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-sm font-semibold ${
+                          on ? "bg-slate-900 text-white" : "bg-white text-slate-800 ring-1 ring-slate-200"
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              ) : null}
+              {children}
+            </>
+          )}
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/70 bg-white/90 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
           <div className="mx-auto flex max-w-lg items-stretch justify-between gap-1">
-            {PHONE_TABS.map((item) => {
+            {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
               return (
@@ -375,7 +460,7 @@ export function AppShell({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              {GROUPS.map((group) => (
+              {groups.map((group) => (
                 <section key={group.label} className="mb-4">
                   <p className="px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-500">{group.label}</p>
                   <div className="mt-1 space-y-1">

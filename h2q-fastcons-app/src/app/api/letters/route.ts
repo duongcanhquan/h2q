@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import { assertLetterDue, isCalendarDay, letterIsOverdue, letterLabel, letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { Json, LetterRow, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.action === "progress") {

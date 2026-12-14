@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ function text(value: unknown) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
