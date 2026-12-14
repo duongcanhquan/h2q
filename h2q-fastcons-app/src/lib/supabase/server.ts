@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { JWK } from "@supabase/auth-js";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
@@ -11,6 +12,40 @@ export function supabaseEnv() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
     "";
   return { url, key, configured: Boolean(url && key) };
+}
+
+const JWKS_TTL_MS = 10 * 60 * 1000;
+let jwksCache: { at: number; keys: JWK[] } | null = null;
+
+async function loadJwks(url: string) {
+  const now = Date.now();
+  if (jwksCache && now - jwksCache.at < JWKS_TTL_MS) return jwksCache.keys;
+  const response = await fetch(`${url.replace(/\/$/, "")}/auth/v1/.well-known/jwks.json`);
+  if (!response.ok) return jwksCache?.keys ?? [];
+  const body = (await response.json()) as { keys?: JWK[] };
+  const keys = Array.isArray(body.keys) ? body.keys : [];
+  if (keys.length) jwksCache = { at: now, keys };
+  return keys.length ? keys : (jwksCache?.keys ?? []);
+}
+
+type ClaimsClient = {
+  auth: {
+    getClaims: (
+      jwt?: string,
+      options?: { jwks?: { keys: JWK[] } },
+    ) => Promise<{ data: { claims?: { sub?: string; email?: string } } | null; error: unknown }>;
+  };
+};
+
+/** Verify the session cookie locally. getUser() calls the Auth origin on every request. */
+export async function verifySession(supabase: ClaimsClient) {
+  const { url } = supabaseEnv();
+  const keys = url ? await loadJwks(url) : [];
+  const { data, error } = await supabase.auth.getClaims(undefined, keys.length ? { jwks: { keys } } : undefined);
+  const id = data?.claims?.sub || "";
+  if (error || !id) return null;
+  const email = data?.claims?.email;
+  return { id, email: typeof email === "string" ? email : undefined };
 }
 
 export async function createSupabaseServer() {

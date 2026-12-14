@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { createSupabaseServer } from "@/lib/supabase/server";
+import { createSupabaseServer, verifySession } from "@/lib/supabase/server";
 import type {
   AppSettingsRow,
   Database,
@@ -41,11 +41,11 @@ export async function requireUser(): Promise<
 > {
   try {
     const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    const session = await verifySession(supabase);
+    if (!session) {
       return { supabase: null, user: null, response: jsonError("Phiên đăng nhập đã hết.", 401) };
     }
-    return { supabase, user: data.user };
+    return { supabase, user: { id: session.id, email: session.email } as User };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Chưa cấu hình Supabase.";
     return { supabase: null, user: null, response: jsonError(message, 503) };

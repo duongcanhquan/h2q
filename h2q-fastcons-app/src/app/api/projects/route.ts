@@ -20,10 +20,10 @@ export async function GET(request: Request) {
     .select("id, code, name, status, company, customer, expected_start_date, expected_end_date")
     .order("name");
   if (!all) query = query.eq("status", "Open");
-  const { data: projects, error } = await query;
-  if (error) return jsonError(error.message, 400);
+  const [projectRes, settings] = await Promise.all([query, loadSettings(supabase).catch(() => null)]);
+  if (projectRes.error) return jsonError(projectRes.error.message, 400);
 
-  const rows = (projects || []) as Pick<
+  const rows = (projectRes.data || []) as Pick<
     ProjectRecord,
     "id" | "code" | "name" | "status" | "company" | "customer" | "expected_start_date" | "expected_end_date"
   >[];
@@ -47,7 +47,6 @@ export async function GET(request: Request) {
   }
 
   const ids = rows.map((row) => row.id);
-  const settings = await loadSettings(supabase).catch(() => null);
   const source = settings?.dashboard_progress_source || "BOQ Qty";
 
   const plannedQty = new Map<string, number>();

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonError } from "@/lib/data/field";
+import { jsonError, requireUser } from "@/lib/data/field";
 import {
   adminCount,
   asRole,
@@ -14,10 +14,15 @@ import { createSupabaseAdmin } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const gate = await requireAdmin();
+  const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   try {
-    const directory = await loadDirectory(gate.supabase);
+    const [role, directory] = await Promise.all([
+      gate.supabase.from("profiles").select("app_role").eq("id", gate.user.id).maybeSingle(),
+      loadDirectory(gate.supabase),
+    ]);
+    if (role.error) return jsonError(role.error.message, 400);
+    if (role.data?.app_role !== "admin") return jsonError("Chỉ admin mới được thao tác này.", 403);
     return NextResponse.json({ ...directory, me: gate.user.id });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được danh sách người dùng.", 400);

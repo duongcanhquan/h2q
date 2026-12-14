@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "crypto";
-import { createSupabaseServer } from "@/lib/supabase/server";
+import { createSupabaseServer, verifySession } from "@/lib/supabase/server";
 
 const FOLDERS = ["vat-lieu", "cong-nhan", "cong-trinh", "tien-do", "hoa-don", "tep", "hien-truong"] as const;
 export type FileFolder = (typeof FOLDERS)[number];
@@ -84,8 +84,8 @@ export async function storeFile(folder: FileFolder, fileName: string, bytes: Uin
   const slim = await slimImage(bytes, contentType || "application/octet-stream", fileName);
   const safe = slim.fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "tep";
   const supabase = await createSupabaseServer();
-  const { data: auth } = await supabase.auth.getUser();
-  const owner = auth.user?.id || "shared";
+  const session = await verifySession(supabase);
+  const owner = session?.id || "shared";
   const key = `${owner}/${folder}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${safe}`;
   const remote = await putR2(key, slim.bytes, slim.contentType);
   if (remote) return remote;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { createSupabaseProxy, supabaseEnv } from "@/lib/supabase/server";
+import { createSupabaseProxy, supabaseEnv, verifySession } from "@/lib/supabase/server";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -25,11 +25,13 @@ export async function proxy(request: NextRequest) {
     return redirectToLogin(request);
   }
 
+  if (pathname.startsWith("/api/")) return response;
+
   const supabase = createSupabaseProxy(request, response);
   let userId = "";
   try {
-    const { data } = await supabase.auth.getUser();
-    userId = data.user?.id || "";
+    const session = await verifySession(supabase);
+    userId = session?.id || "";
   } catch {
     userId = "";
   }
