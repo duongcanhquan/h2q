@@ -11,6 +11,7 @@ type Rating = { supplier_id: string; supplier_name: string; average: number; cou
 type Option = { id: string; name?: string; code?: string };
 const field = "field text-sm";
 const money = (n: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n || 0);
+const QUOTE_STATUS: Record<string, string> = { Draft: "Nháp", Sent: "Đã gửi", Accepted: "Đã chọn", Rejected: "Đã loại" };
 
 export function QuoteBoard() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -22,6 +23,7 @@ export function QuoteBoard() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ project_code: "", supplier_id: "", code: "", title: "", amount: "" });
   const [scores, setScores] = useState<Record<string, string>>({});
+  const [reviews, setReviews] = useState<Record<string, string>>({});
 
   async function reload(force = false) {
     const [res, session] = await Promise.all([
@@ -61,14 +63,13 @@ export function QuoteBoard() {
     await reload(true);
   }
 
-  async function review(id: string, status: string, score?: string) {
+  async function review(id: string, status: string, extra: { score?: string; review?: string } = {}) {
     setError("");
-    if (!score) return setError("Chọn điểm từ 1 đến 5 trước khi chọn hoặc loại.");
     const res = await fetch("/api/registers/quotes", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status, score: score ? Number(score) : undefined }),
+      body: JSON.stringify({ id, status, score: extra.score ? Number(extra.score) : undefined, review: extra.review }),
     });
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     if (!res.ok) return setError(data.message || "Không lưu được đánh giá.");
@@ -81,6 +82,7 @@ export function QuoteBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
+      <p className="text-sm text-slate-600">Báo giá mới ở Nháp. Bấm Gửi so sánh trước khi chọn hoặc loại. Chọn phải chấm điểm từ 1 đến 5. Loại phải ghi lý do. Chọn báo giá không tự nhập hàng vào kho.</p>
       {admin ? (
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl p-4 md:grid-cols-5">
           <select className={field} required value={form.project_code} onChange={(e) => setForm({ ...form, project_code: e.target.value })}>
@@ -115,15 +117,19 @@ export function QuoteBoard() {
                   <td className="px-3 py-3">{row.supplier_name || "—"}</td>
                   <td className="px-3 py-3 text-right">{money(Number(row.amount))}</td>
                   <td className="px-3 py-3">
-                    {row.status}{row.score ? ` · ${row.score}/5` : ""}
-                    {admin ? (
-                      <span className="ml-3 inline-flex flex-wrap items-center gap-2">
+                    {QUOTE_STATUS[row.status] || row.status}{row.score ? ` · ${row.score}/5` : ""}{row.review ? ` · ${row.review}` : ""}
+                    {admin && row.status === "Draft" ? (
+                      <button type="button" className="ml-3 font-medium text-amber-800" onClick={() => void review(row.id, "Sent")}>Gửi so sánh</button>
+                    ) : null}
+                    {admin && row.status === "Sent" ? (
+                      <span className="mt-2 flex flex-wrap items-center gap-2">
                         <select className="rounded-lg border border-slate-200 px-2 py-1" value={scores[row.id] || ""} onChange={(event) => setScores({ ...scores, [row.id]: event.target.value })}>
                           <option value="">Điểm</option>
                           {["1", "2", "3", "4", "5"].map((score) => <option key={score} value={score}>{score}</option>)}
                         </select>
-                        <button type="button" className="font-medium text-amber-800" onClick={() => void review(row.id, "Accepted", scores[row.id])}>Chọn</button>
-                        <button type="button" className="font-medium text-stone-700" onClick={() => void review(row.id, "Rejected", scores[row.id])}>Loại</button>
+                        <button type="button" className="font-medium text-amber-800" onClick={() => void review(row.id, "Accepted", { score: scores[row.id] })}>Chọn</button>
+                        <input className="min-h-9 rounded-lg border px-2 text-xs" placeholder="Lý do loại" value={reviews[row.id] || ""} onChange={(event) => setReviews({ ...reviews, [row.id]: event.target.value })} />
+                        <button type="button" className="font-medium text-stone-700" onClick={() => void review(row.id, "Rejected", { review: reviews[row.id] || "" })}>Loại</button>
                       </span>
                     ) : null}
                   </td>

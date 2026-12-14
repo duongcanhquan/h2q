@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -22,8 +23,9 @@ type Row = {
 };
 const field = "field text-sm";
 const money = (n: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n || 0);
+const ORDER_STATUS: Record<string, string> = { Draft: "Nháp", Active: "Đang thực hiện", Closed: "Đã kết thúc" };
 
-export function ContractBoard() {
+export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [parties, setParties] = useState<Party[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -31,7 +33,7 @@ export function ContractBoard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [party, setParty] = useState({ name: "", tax_code: "", phone: "" });
-  const [order, setOrder] = useState({ project_code: "", subcontractor_id: "", code: "", title: "", retention_percent: "5", description: "", unit: "", qty: "", rate: "" });
+  const [order, setOrder] = useState({ project_code: projectCode, subcontractor_id: "", code: "", title: "", retention_percent: "5", description: "", unit: "", qty: "", rate: "" });
 
   async function reload(force = false) {
     const [res, session] = await Promise.all([
@@ -78,6 +80,20 @@ export function ContractBoard() {
     }
   }
 
+  async function move(id: string, status: "Active" | "Closed") {
+    setError("");
+    const res = await fetch("/api/registers/contracts", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    if (!res.ok) return setError(data.message || "Không chuyển được trạng thái hợp đồng.");
+    invalidate("/api/registers/contracts");
+    await reload(true);
+  }
+
   async function onOrder(event: FormEvent) {
     event.preventDefault();
     setError("");
@@ -95,7 +111,12 @@ export function ContractBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p className="text-sm text-slate-600">Hợp đồng giao thầu có bảng khối lượng và tỷ lệ giữ lại. Giá trị hợp đồng là tổng dòng. Giữ lại trừ trước khi ra số được thanh toán theo hợp đồng, chưa phải hóa đơn.</p>
+      <p className="text-sm text-slate-600">Hợp đồng mới ở Nháp và chưa đưa vào thanh toán. Có khối lượng, tỷ lệ giữ lại từ 0 đến 100, thì bấm Kích hoạt. Hồ sơ thanh toán thầu phụ chỉ thấy hợp đồng đang thực hiện và lấy đúng tỷ lệ này. Xong việc thì bấm Kết thúc. Hợp đồng đã kết thúc không lập hồ sơ mới.</p>
+      {projectCode ? (
+        <p className="text-sm text-slate-700">
+          Đang xem công trình <b>{projectCode}</b>. <Link className="font-semibold text-blue-700" href="/contracts">Xem mọi công trình</Link>
+        </p>
+      ) : null}
       {admin ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <form onSubmit={onParty} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
@@ -109,7 +130,7 @@ export function ContractBoard() {
             <h3 className="font-semibold md:col-span-2">Hợp đồng giao thầu</h3>
             <select className={field} required value={order.project_code} onChange={(e) => setOrder({ ...order, project_code: e.target.value })}>
               <option value="">Công trình</option>
-              {projects.map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
+              {(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
             </select>
             <select className={field} required value={order.subcontractor_id} onChange={(e) => setOrder({ ...order, subcontractor_id: e.target.value })}>
               <option value="">Thầu phụ</option>
@@ -136,10 +157,11 @@ export function ContractBoard() {
               <th className="px-3 py-3 text-right">Giá trị</th>
               <th className="px-3 py-3 text-right">Giữ lại</th>
               <th className="px-3 py-3 text-right">Được thanh toán</th>
+              <th className="px-3 py-3 text-left">Trạng thái</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
                 <td className="px-3 py-3">{row.code} · {row.title}</td>
                 <td className="px-3 py-3">{row.party_name}</td>
@@ -147,9 +169,18 @@ export function ContractBoard() {
                 <td className="px-3 py-3 text-right">{money(row.contract_value)}</td>
                 <td className="px-3 py-3 text-right">{row.retention_percent}% · {money(row.retention_amount)}</td>
                 <td className="px-3 py-3 text-right">{money(row.payable)}</td>
+                <td className="px-3 py-3">
+                  {ORDER_STATUS[row.status] || row.status}
+                  {admin && row.status === "Draft" ? (
+                    <button type="button" className="ml-3 font-semibold text-amber-700" onClick={() => void move(row.id, "Active")}>Kích hoạt</button>
+                  ) : null}
+                  {admin && row.status === "Active" ? (
+                    <button type="button" className="ml-3 font-semibold text-slate-700" onClick={() => void move(row.id, "Closed")}>Kết thúc</button>
+                  ) : null}
+                </td>
               </tr>
             ))}
-            {rows.length === 0 ? <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-500">Chưa có hợp đồng giao thầu.</td></tr> : null}
+            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).length === 0 ? <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">Chưa có hợp đồng giao thầu.</td></tr> : null}
           </tbody>
         </table>
       </div>

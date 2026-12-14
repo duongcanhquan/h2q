@@ -31,6 +31,9 @@ export function DiaryForm({ projectId }: { projectId: string }) {
   const [quantity, setQuantity] = useState("");
   const [labour, setLabour] = useState("");
   const [equipment, setEquipment] = useState("");
+  const [incident, setIncident] = useState("");
+  const [instruction, setInstruction] = useState("");
+  const [remedy, setRemedy] = useState("");
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -94,6 +97,9 @@ export function DiaryForm({ projectId }: { projectId: string }) {
         site_condition: siteCondition,
         safety_status: safety,
         work_note: workNote,
+        incident_note: incident,
+        instruction_note: instruction,
+        remedy_note: remedy,
         gps_lat: fix?.lat,
         gps_lng: fix?.lng,
         gps_accuracy: fix?.accuracy,
@@ -254,6 +260,33 @@ export function DiaryForm({ projectId }: { projectId: string }) {
               value={equipment}
               onChange={(e) => setEquipment(e.target.value)}
               placeholder="Máy, số ca"
+            />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-base font-bold text-slate-800">Chỉ dẫn</span>
+            <textarea
+              className={`${inputClass} min-h-20 py-2`}
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              placeholder="Ý kiến giám sát hoặc chủ đầu tư. Để trống nếu không có."
+            />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-base font-bold text-slate-800">Sự cố</span>
+            <textarea
+              className={`${inputClass} min-h-20 py-2`}
+              value={incident}
+              onChange={(e) => setIncident(e.target.value)}
+              placeholder="Để trống nếu không có sự cố"
+            />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-base font-bold text-slate-800">Cách xử lý</span>
+            <textarea
+              className={`${inputClass} min-h-20 py-2`}
+              value={remedy}
+              onChange={(e) => setRemedy(e.target.value)}
+              placeholder="Biện pháp khắc phục, nếu có sự cố"
             />
           </label>
         </CardContent>

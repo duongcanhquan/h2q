@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { DeskTabs } from "@/components/ui/DeskTabs";
+import { ProjectLinks } from "@/components/manage/ProjectLinks";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import type { BoqItemRow, ProjectWbsData, TaskRow } from "@/lib/domain/types";
@@ -198,14 +198,7 @@ export function ProjectDesk({ code }: { code: string }) {
           <h2 className="text-2xl font-bold text-slate-900">{info.name}</h2>
           <p className="text-sm text-slate-600">{info.code}</p>
         </div>
-        <div className="flex gap-2">
-          <Link href={`/project/${encodeURIComponent(info.code)}/diary`} className="btn btn-primary text-sm">
-            Nhật ký
-          </Link>
-          <Link href={`/project/${encodeURIComponent(info.code)}/report`} className="btn btn-secondary text-sm">
-            Phiếu hiện trường
-          </Link>
-        </div>
+        <ProjectLinks code={info.code} />
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -278,7 +271,41 @@ export function ProjectDesk({ code }: { code: string }) {
       </section>,
 
       <section key="qty" className="space-y-3">
-        <h3 className="text-lg font-semibold text-slate-900">Công việc và khối lượng</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-semibold text-slate-900">Công việc và khối lượng</h3>
+          <div className="flex flex-wrap gap-2">
+            <a className="btn btn-secondary text-sm" href={`/api/projects/${encodeURIComponent(info.code)}/boq`}>
+              Tải Excel
+            </a>
+            {admin ? (
+              <label className="btn btn-secondary cursor-pointer text-sm">
+                Nhập Excel
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    const body = new FormData();
+                    body.set("file", file);
+                    setSaving(true);
+                    setError("");
+                    void fetch(`/api/projects/${encodeURIComponent(info.code)}/boq`, { method: "POST", body, credentials: "include" })
+                      .then(async (response) => {
+                        const data = (await response.json().catch(() => ({}))) as { message?: string };
+                        if (!response.ok) throw new Error(data.message || "Không nhập được file.");
+                        await reload(true);
+                      })
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không nhập được file."))
+                      .finally(() => setSaving(false));
+                  }}
+                />
+              </label>
+            ) : null}
+          </div>
+        </div>
         {admin ? (
           <form onSubmit={onSaveBoq} className="grid gap-3 md:grid-cols-6">
             <select className={fieldClass} value={boq.task_id} onChange={(e) => setBoq({ ...boq, task_id: e.target.value })}>

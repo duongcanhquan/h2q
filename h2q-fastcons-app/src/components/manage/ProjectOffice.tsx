@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import type { ProjectRow } from "@/lib/domain/types";
+import { projectStatusLabel } from "@/components/projects/ProjectCard";
 
 const fieldClass = "field text-sm";
 
@@ -126,7 +127,7 @@ export function ProjectOffice() {
                 <td className="px-4 py-3 font-medium text-slate-900">{project.name}</td>
                 <td className="px-4 py-3">{project.project_name}</td>
                 <td className="px-4 py-3 text-slate-600">{project.customer || "—"}</td>
-                <td className="px-4 py-3">{project.status || "Open"}</td>
+                <td className="px-4 py-3">{projectStatusLabel(project.status)}</td>
                 <td className="px-4 py-3 text-right">{Math.round(project.percent_complete || 0)}%</td>
                 <td className="px-4 py-3 text-right">
                   <Link href={`/manage/${encodeURIComponent(project.name)}`} className="font-semibold text-blue-700 hover:text-blue-800">

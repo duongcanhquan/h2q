@@ -33,6 +33,7 @@ export function ControlBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [attendance, setAttendance] = useState<Presence[]>([]);
+  const [presentToday, setPresentToday] = useState(0);
   const [jobProject, setJobProject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,7 @@ export function ControlBoard() {
       tasks?: Task[];
       accounts?: Account[];
       attendance?: Presence[];
+      present_today?: number;
     };
     if (!entry.ok) {
       setMessage(body.message || "Chưa có bảng điều hành. Chạy SQL mới trong Supabase.");
@@ -64,6 +66,7 @@ export function ControlBoard() {
     setTasks(body.tasks || []);
     setAccounts(body.accounts || []);
     setAttendance(body.attendance || []);
+    setPresentToday(body.present_today || 0);
     setMessage("");
   }
 
@@ -228,7 +231,7 @@ export function ControlBoard() {
 
         <WorkerForm crews={crews} accounts={accounts} workers={workers} busy={busy} onSave={send} />
       </div>,
-      <AttendanceForm key="attendance" projects={projects} tasks={tasks} crews={crews} workers={workers} rows={attendance} busy={busy} onSave={send} />,
+      <AttendanceForm key="attendance" projects={projects} tasks={tasks} crews={crews} workers={workers} rows={attendance} presentToday={presentToday} busy={busy} onSave={send} />,
       ]}
       </DeskTabs>
     </div>
@@ -287,12 +290,13 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
   );
 }
 
-function AttendanceForm({ projects, tasks, crews, workers, rows, busy, onSave }: {
+function AttendanceForm({ projects, tasks, crews, workers, rows, presentToday, busy, onSave }: {
   projects: Project[];
   tasks: Task[];
   crews: Crew[];
   workers: Worker[];
   rows: Presence[];
+  presentToday: number;
   busy: boolean;
   onSave: (payload: Record<string, unknown>) => Promise<boolean | void>;
 }) {
@@ -300,6 +304,7 @@ function AttendanceForm({ projects, tasks, crews, workers, rows, busy, onSave }:
   return (
     <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
       <h2 className="font-semibold">Có mặt theo ngày và hạng mục</h2>
+      <p className="mt-1 text-sm font-medium text-slate-800">Hôm nay có mặt: {presentToday} người</p>
       <p className="mt-1 text-sm text-slate-600">Cùng một người, một công trình, một ngày thì lần ghi sau cập nhật lần trước.</p>
       <form className="mt-3 grid gap-2 lg:grid-cols-3" onSubmit={(event) => {
         event.preventDefault();

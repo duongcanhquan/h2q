@@ -6,8 +6,12 @@ const SECTIONS = [
   ["nhat-ky", "5. Nhật ký"],
   ["khoi-luong", "6. Phiếu khối lượng"],
   ["duyet", "7. Duyệt phiếu"],
-  ["tim", "8. Tìm"],
+  ["tim", "8. Tìm kiếm"],
   ["cong-trinh", "9. Công trình"],
+  ["tien-do", "Tiến độ"],
+  ["thanh-toan", "Thanh toán"],
+  ["so-quy", "Sổ quỹ"],
+  ["cong-van", "Công văn"],
   ["du-toan", "10. Dự toán"],
   ["goi-viec", "11. Gói việc"],
   ["giao-thau", "12. Giao thầu"],
@@ -50,7 +54,7 @@ export function UserGuide() {
           <li>Ô Email nhận đúng địa chỉ được cấp, ví dụ ten@congty.com.</li>
           <li>Ô Mật khẩu là mật khẩu tạm. Mật khẩu mới khi tạo tài khoản cần ít nhất 6 ký tự.</li>
           <li>Nút hiện <b>Đang đăng nhập…</b> khi máy đang kiểm tra. Đợi nút chạy xong.</li>
-          <li>Vào được thì màn hình mở trang Hiện trường, hoặc mở lại đúng trang bạn vừa bấm trước khi bị đưa ra.</li>
+          <li>Vào được thì màn hình mở trang Công trình, hoặc mở lại đúng trang bạn vừa bấm trước khi bị đưa ra.</li>
         </ol>
         <aside>
           <p>Sai email hoặc mật khẩu: dòng đỏ hiện <b>Sai email hoặc mật khẩu.</b> Gõ lại. Không tự tạo tài khoản trên màn hình này.</p>
@@ -63,19 +67,18 @@ export function UserGuide() {
         <p>Máy tính có cột menu bên trái. Bấm tên nhóm để mở hoặc khép danh sách bên trong. Điện thoại có hàng nút dưới cùng.</p>
         <ol>
           <li>
-            Nhóm <b>Hiện trường</b> có Công trình và Duyệt. Công trình là danh sách đang thi công. Duyệt là hàng phiếu chờ.
+            Nhóm <b>Hiện trường</b> có Công trình và Chờ duyệt. Công trình là danh sách đang thi công. Chờ duyệt là hàng phiếu chờ.
           </li>
           <li>
-            Nhóm <b>Văn phòng</b> có Quản lý CT, Dự toán, Điều hành, Gói việc, Giao thầu, Phát sinh, NCC, Kho, Hồ sơ, Tìm, Báo giá và Kiểm toán.
+            Nhóm <b>Văn phòng</b> có Quản lý công trình, Dự toán, Tiến độ, Thanh toán, Báo cáo, Điều hành, Gói việc, Giao thầu, Phát sinh, Nhà cung cấp, Kho, Sổ quỹ, Công văn, Hồ sơ, Tìm kiếm, Báo giá và Kiểm toán.
           </li>
           <li>
             Nhóm <b>Hệ thống</b> có Người dùng và Hướng dẫn.
           </li>
         </ol>
-        <p>Trên các trang văn phòng có một hàng nút tròn phía trên để nhảy sang sổ cạnh bên.</p>
         <p>Nhiều sổ có tab nằm ngang. Ví dụ kho có tab Địa điểm và hàng, Phiếu kho, Tồn, Sổ phiếu. Bấm tên tab để đổi phần đang xem.</p>
         <aside>
-          <p>Điện thoại đưa năm nút xuống đáy: Hiện trường, Quản lý, Gói việc, Duyệt, User. Các sổ còn lại nằm trong menu máy tính.</p>
+          <p>Điện thoại có bốn nút dưới cùng: Công trình, Chờ duyệt, Kho và Mục khác. Bấm Mục khác để mở hết các mục còn lại.</p>
           <p>Mũi tên ở đầu trang đưa về trang trước.</p>
         </aside>
       </article>
@@ -102,7 +105,7 @@ export function UserGuide() {
 
       <article id="hien-truong" className="guide-section">
         <h2>4. Hiện trường</h2>
-        <p>Trong nhóm Hiện trường, bấm <b>Công trình</b>. Trang tên Hiện trường liệt kê công trình đang thi công mà bạn được giao.</p>
+        <p>Trong nhóm Hiện trường, bấm <b>Công trình</b>. Trang liệt kê công trình đang thi công mà bạn được giao.</p>
         <ol>
           <li>Đợi hết chữ <b>Đang tải…</b>. Danh sách hiện từng thẻ công trình.</li>
           <li>Mỗi thẻ có hai cửa: <b>Nhật ký</b> và <b>Khối lượng</b>.</li>
@@ -118,7 +121,7 @@ export function UserGuide() {
         <h2>5. Nhật ký</h2>
         <p>Nhật ký ghi việc trong một ngày. Số lượng trên nhật ký chỉ để đọc. Muốn số vào sổ sản lượng thì dùng phiếu Khối lượng, chọn Thực hiện.</p>
         <ol>
-          <li>Ở trang Hiện trường, mở đúng công trình, bấm <b>Nhật ký</b>.</li>
+          <li>Ở trang Công trình, mở đúng công trình, bấm <b>Nhật ký</b>.</li>
           <li>Chọn <b>Ngày</b>. Mặc định là hôm nay.</li>
           <li>Chọn Thời tiết: Nắng, Mưa, Mưa nhỏ, Âm u.</li>
           <li>Chọn Hiện trường và An toàn: Tốt, Trung bình, hoặc Kém.</li>
@@ -126,6 +129,7 @@ export function UserGuide() {
           <li>Chọn <b>Hạng mục</b>. Để <b>Cả công trường</b> nếu việc phủ nhiều hạng mục.</li>
           <li>Điền khối lượng ước tính trong ngày nếu có. Có thể để trống.</li>
           <li>Điền số người ở ô Nhân công. Ghi máy và số ca ở ô Máy thi công.</li>
+          <li>Nếu có ý kiến giám sát hoặc chủ đầu tư, điền <b>Chỉ dẫn</b>. Nếu có sự cố, điền <b>Sự cố</b> và <b>Cách xử lý</b>. Ngày không có thì để trống.</li>
           <li>Bấm <b>Lấy GPS</b> nếu cần gắn vị trí. Khi đã có, màn hình hiện kinh độ và vĩ độ.</li>
           <li>Thêm ảnh ở khung <b>Chụp ảnh / Tải ảnh lên</b>. Đợi hết chữ Đang lưu… rồi mới gửi.</li>
           <li>Bấm <b>Gửi nhật ký</b>. Thành công thì có dòng xác nhận. Cùng ngày, cùng hạng mục sẽ được cập nhật, không tạo thêm một bản trùng.</li>
@@ -140,9 +144,9 @@ export function UserGuide() {
         <h2>6. Phiếu khối lượng</h2>
         <p>Phiếu ghi số đã làm hoặc số nghiệm thu theo một dòng công việc. Số này, sau khi được duyệt, mới vào sổ chính thức.</p>
         <ol>
-          <li>Ở trang Hiện trường, mở công trình, bấm <b>Khối lượng</b>.</li>
+          <li>Ở trang Công trình, mở công trình, bấm <b>Khối lượng</b>.</li>
           <li>Chọn loại phiếu. <b>Thực hiện</b> ghi phần đã làm. Sau khi duyệt, số vào cột Thực hiện. <b>Nghiệm thu</b> nhận phần đã làm. Sau khi duyệt đủ cấp, số vào cột Nghiệm thu.</li>
-          <li>Mục <b>1. Hạng mục WBS</b>: chọn đúng hạng mục. Chưa có hạng mục thì nhờ văn phòng thêm ở trang Công trình.</li>
+          <li>Mục <b>1. Hạng mục WBS</b>: chọn đúng hạng mục. Chưa có hạng mục thì nhờ văn phòng thêm ở Quản lý công trình.</li>
           <li>Nếu hạng mục có nhiều dòng định mức, chọn đúng dòng ở <b>Dòng BOQ / định mức</b>. Bảng phía dưới cho biết định mức của dòng đó.</li>
           <li>Mục <b>2. Khối lượng</b>: gõ số theo đơn vị đang hiện, ví dụ m3 hoặc m2. Số âm là điều chỉnh giảm trên cột đang chọn.</li>
           <li>Ô <b>Lệnh thi công</b> để trống khi công trình chỉ có một lệnh.</li>
@@ -158,12 +162,12 @@ export function UserGuide() {
 
       <article id="duyet" className="guide-section">
         <h2>7. Duyệt phiếu</h2>
-        <p>Mục <b>Duyệt</b> là hàng phiếu đang chờ. Người duyệt xem ngày, người gửi, hạng mục, ảnh, và cờ vượt mức hoặc ngoài vùng nếu có.</p>
+        <p>Mục <b>Chờ duyệt</b> là hàng phiếu đang chờ. Người duyệt xem ngày, người gửi, hạng mục, ảnh, và cờ vượt mức hoặc ngoài vùng nếu có.</p>
         <ol>
-          <li>Mở <b>Duyệt</b>. Mỗi phiếu một thẻ.</li>
+          <li>Mở <b>Chờ duyệt</b>. Mỗi phiếu một thẻ.</li>
           <li>Đọc dòng công trình, khối lượng, cấp duyệt, hạng mục và lệnh thi công.</li>
           <li>Bấm ảnh để xem lớn.</li>
-          <li>Đồng ý: bấm <b>Duyệt</b>, rồi bấm <b>Xác nhận</b> lần nữa.</li>
+          <li>Đồng ý: bấm <b>Duyệt</b>, rồi bấm <b>Xác nhận</b> lần nữa. Phiếu nghiệm thu ở bước cuối phải ghi địa điểm, chọn có cho làm tiếp hay không, và yêu cầu sửa nếu có.</li>
           <li>Trả lại: bấm <b>Từ chối</b>. Viết lý do vào ô <b>Lý do từ chối</b>. Bấm <b>Gửi từ chối</b>. Ô lý do trống thì phiếu chưa bị từ chối. Bấm <b>Huỷ</b> nếu muốn đóng ô lý do.</li>
         </ol>
         <p>Một cấp duyệt thì phiếu xong sau một lần xác nhận. Nhiều cấp thì thẻ ghi dạng Cấp 1/2 và ghi vai trò cần duyệt tiếp.</p>
@@ -173,8 +177,8 @@ export function UserGuide() {
       </article>
 
       <article id="tim" className="guide-section">
-        <h2>8. Tìm</h2>
-        <p>Ô tìm nằm ở mục <b>Tìm</b> trong nhóm Văn phòng. Gõ ít nhất 2 chữ. Kết quả hiện ngay khi đang gõ.</p>
+        <h2>8. Tìm kiếm</h2>
+        <p>Ô tìm nằm ở mục <b>Tìm kiếm</b> trong nhóm Văn phòng. Gõ ít nhất 2 chữ. Kết quả hiện ngay khi đang gõ.</p>
         <ol>
           <li>Gõ tên hoặc mã: công trình, vật tư, nhà cung cấp, thiết bị, nhân sự, hồ sơ, hàng kho.</li>
           <li>Công trình bấm được để mở trang chi tiết công trình đó.</li>
@@ -185,13 +189,13 @@ export function UserGuide() {
 
       <article id="cong-trinh" className="guide-section">
         <h2>9. Công trình</h2>
-        <p>Mục <b>Quản lý CT</b> là nơi tạo công trình, chia hạng mục và nhập khối lượng kế hoạch. Khối lượng kế hoạch nhân đơn giá ra thành tiền. Số đã làm lấy từ phiếu đã duyệt.</p>
+        <p>Mục <b>Quản lý công trình</b> là nơi tạo công trình, chia hạng mục và nhập khối lượng kế hoạch. Khối lượng kế hoạch nhân đơn giá ra thành tiền. Số đã làm lấy từ phiếu đã duyệt.</p>
         <h3>Tạo công trình</h3>
         <ol>
           <li>Điền mã, ví dụ CT-02. Mã nên ngắn, không trùng công trình khác.</li>
           <li>Điền tên công trình, chủ đầu tư, đơn vị thi công.</li>
           <li>Chọn ngày ở ô Bắt đầu và ô Kết thúc nếu đã có.</li>
-          <li>Chọn trạng thái: Đang thi công, Tạm dừng, hoặc Hoàn thành. Muốn thấy trên trang Hiện trường thì để Đang thi công.</li>
+          <li>Chọn trạng thái: Đang thi công, Tạm dừng, hoặc Hoàn thành. Muốn thấy trên trang Công trình thì để Đang thi công.</li>
           <li>Bấm <b>Tạo công trình</b>. Công trình mới nằm trong danh sách. Bấm vào dòng đó để vào trang chi tiết.</li>
         </ol>
         <h3>Hạng mục</h3>
@@ -210,6 +214,51 @@ export function UserGuide() {
         </ol>
       </article>
 
+      <article id="tien-do" className="guide-section">
+        <h2>Tiến độ</h2>
+        <p>Mở <b>Tiến độ</b> trong nhóm Văn phòng. Mỗi hạng mục có ngày bắt đầu và ngày kết thúc kế hoạch, cùng ngày thực tế.</p>
+        <ol>
+          <li>Chọn công trình.</li>
+          <li>Nhập ngày. Hạng mục trễ phải ghi <b>Lý do trễ</b>. Có thể ghi biện pháp khắc phục. Bấm <b>Lưu tiến độ</b>.</li>
+          <li>Hạng mục quá ngày kết thúc mà chưa có ngày làm xong thì nhãn <b>Trễ</b>.</li>
+          <li>Chưa nhập ngày kết thúc thì nhãn <b>Chưa lập kế hoạch</b>. Không gọi hạng mục đó là trễ.</li>
+        </ol>
+      </article>
+
+      <article id="thanh-toan" className="guide-section">
+        <h2>Thanh toán</h2>
+        <p>Mở <b>Thanh toán</b>. Hồ sơ chỉ nhận phiếu nghiệm thu đã chấp nhận trên biên bản, và phát sinh đã duyệt. Phiếu bị từ chối hoặc phiếu thực hiện không vào đây.</p>
+        <ol>
+          <li>Ghi số tạm ứng đã nhận và ngày nhận. Phần còn lại hiện trên màn hình.</li>
+          <li>Chọn công trình, kỳ, <b>Giữ lại %</b> và số <b>Thu hồi tạm ứng</b> không vượt phần còn lại.</li>
+          <li>Chọn các dòng được phép. Bấm <b>Lập hồ sơ</b>.</li>
+          <li>Bấm <b>Trình</b>, rồi <b>Xác nhận</b>. Hồ sơ nháp có thể <b>Hủy nháp</b> để trả khối lượng về danh sách. Hồ sơ đã trình có thể <b>Trả lại</b> kèm lý do. Hồ sơ đã xác nhận không hủy.</li>
+          <li>Chọn thầu phụ thì phần giữ lại lấy theo hợp đồng, không gõ tay. Bấm <b>Tải Excel</b> để mang hồ sơ ra file.</li>
+          <li>Mở <b>Báo cáo</b> để xem kế hoạch, thực hiện đã duyệt, nghiệm thu, số hạng mục trễ và tiền đã xác nhận.</li>
+        </ol>
+      </article>
+
+      <article id="so-quy" className="guide-section">
+        <h2>Sổ quỹ</h2>
+        <p>Mở <b>Sổ quỹ</b>. Mỗi công trình một quỹ. Quỹ văn phòng chỉ admin thấy.</p>
+        <ol>
+          <li>Khi chưa có phiếu, nhập <b>Tồn đầu</b> và ngày, rồi bấm <b>Lưu tồn đầu</b>.</li>
+          <li>Chọn phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng. Nhập người nộp hoặc người nhận, số tiền, ngày ghi sổ, ngày chứng từ và diễn giải. Bấm <b>Ghi sổ</b>.</li>
+          <li>Chi hoặc tạm ứng quá số đang có thì sổ không nhận. Hoàn ứng không vượt tạm ứng còn lại của đúng người đó. Phiếu đã ghi không xóa.</li>
+          <li>Muốn chuyển tiền sang quỹ khác, chọn quỹ nhận, số tiền và bấm <b>Chuyển quỹ</b>. Sổ ghi một phiếu chi ở quỹ đi và một phiếu thu ở quỹ đến.</li>
+        </ol>
+      </article>
+
+      <article id="cong-van" className="guide-section">
+        <h2>Công văn</h2>
+        <p>Mở <b>Công văn</b>. Có sổ văn bản đến và sổ văn bản đi. Số trong một năm không trùng.</p>
+        <ol>
+          <li>Chọn đến hoặc đi, chọn năm.</li>
+          <li>Điền trích yếu và các ô bắt buộc. Văn bản đến có thể ghi hạn xử lý và người xử lý. Văn bản đi nhập ký hiệu, sổ tự cấp số thành dạng 15/H2Q-CV.</li>
+          <li>Bấm <b>Vào sổ</b>. Số đã cấp không đổi. Văn bản đến quá hạn mà chưa xong sẽ hiện Quá hạn xử lý. Xong việc thì bấm <b>Đánh dấu đã xong</b>.</li>
+        </ol>
+      </article>
+
       <article id="du-toan" className="guide-section">
         <h2>10. Dự toán</h2>
         <p>Một công trình có thể có nhiều lần dự toán. Thành tiền là khối lượng kế hoạch nhân đơn giá của các đầu việc được gán vào lần đó.</p>
@@ -218,7 +267,8 @@ export function UserGuide() {
           <li>Chọn công trình. Điền mã DT, tên dự toán, lần sửa. Lần sửa là số, ví dụ 1 rồi 2.</li>
           <li>Bấm <b>Tạo dự toán</b>.</li>
           <li>Ở cột Gán đầu việc, mở danh sách và chọn một dòng khối lượng. Chọn xong là dòng đó được gán vào lần dự toán.</li>
-          <li>Bản nháp bấm <b>Trình</b> khi đưa lên. Bấm <b>Duyệt</b> khi chốt. Khi duyệt một lần, lần đã duyệt trước chuyển thành thay thế.</li>
+          <li>Gán đầu việc khi bản còn nháp hoặc đã trình. Bản chưa có đầu việc thì không trình được.</li>
+          <li>Bấm <b>Trình</b>, rồi <b>Duyệt</b>. Không duyệt thẳng từ nháp. Khi duyệt, lần đã duyệt trước của cùng công trình chuyển thành đã thay thế. Bản đã duyệt không gán thêm.</li>
         </ol>
       </article>
 
@@ -244,7 +294,9 @@ export function UserGuide() {
           <li>Khung <b>Hợp đồng giao thầu</b>: chọn công trình và thầu phụ.</li>
           <li>Điền số hợp đồng, tên hợp đồng, phần trăm giữ lại. Mặc định gợi ý 5.</li>
           <li>Điền một dòng khối lượng: nội dung, đơn vị, khối lượng, đơn giá.</li>
-          <li>Bấm <b>Tạo hợp đồng</b>. Bảng phía dưới hiện giá trị, tiền giữ lại và số được thanh toán theo hợp đồng.</li>
+          <li>Bấm <b>Tạo hợp đồng</b>. Hợp đồng ở Nháp, chưa dùng để thanh toán.</li>
+          <li>Khi đã có khối lượng và tỷ lệ giữ lại từ 0 đến 100, bấm <b>Kích hoạt</b>. Hồ sơ thanh toán thầu phụ chỉ hiện hợp đồng đang thực hiện.</li>
+          <li>Xong việc thì bấm <b>Kết thúc</b>. Hợp đồng đã kết thúc không lập hồ sơ mới và không quay lại nháp.</li>
         </ol>
       </article>
 
@@ -253,9 +305,9 @@ export function UserGuide() {
         <p>Phát sinh ghi phần việc hoặc chi phí ngoài phạm vi đã chốt. Số tiền là giá trị thay đổi. Số này chưa tự cộng vào dự toán.</p>
         <ol>
           <li>Mở <b>Phát sinh</b>.</li>
-          <li>Chọn công trình. Điền mã PS, tên phát sinh, lý do và giá trị.</li>
-          <li>Bấm <b>Ghi phát sinh</b>.</li>
-          <li>Theo dõi cột trạng thái: Nháp, Trình, Duyệt, hoặc Từ chối. Admin chuyển trạng thái trên từng dòng khi hồ sơ đủ.</li>
+          <li>Chọn công trình. Điền mã PS, tên phát sinh, lý do và giá trị. Thiếu lý do thì không ghi được.</li>
+          <li>Bấm <b>Ghi phát sinh</b>. Bản ở Nháp.</li>
+          <li>Bấm <b>Trình</b>. Bản đã trình mới <b>Duyệt</b> hoặc <b>Từ chối</b>. Từ chối phải ghi lý do. Chỉ bản đã duyệt vào hồ sơ thanh toán.</li>
         </ol>
       </article>
 
@@ -263,7 +315,7 @@ export function UserGuide() {
         <h2>14. Nhà cung cấp</h2>
         <p>Sổ này ghi danh bạ nhà cung cấp, giá chào và định mức vật tư được phép dùng theo hạng mục. Giá chào dùng để so. Giá chào không làm hàng trong kho tăng lên.</p>
         <ol>
-          <li>Mở <b>NCC</b>, tab <b>Nhập</b>.</li>
+          <li>Mở <b>Nhà cung cấp</b>, tab <b>Nhập</b>.</li>
           <li>Khung nhà cung cấp: tên, ngành hàng, mã số thuế, điện thoại. Bấm <b>Thêm nhà cung cấp</b>.</li>
           <li>Khung giá nguyên liệu: chọn nhà cung cấp, tên nguyên liệu, đơn vị, đơn giá và ngày hiệu lực. Bấm <b>Nhập giá</b>.</li>
           <li>Khung định mức cho phép: chọn công trình, hạng mục, vật tư và số lượng được phép. Bấm <b>Ghi định mức</b>.</li>
@@ -292,6 +344,9 @@ export function UserGuide() {
           </li>
           <li>
             <b>Chuyển kho</b>: chọn kho nguồn và kho đích, mặt hàng, số lượng. Bấm <b>Ghi phiếu</b>.
+          </li>
+          <li>
+            <b>Nhập trả</b>: hàng trả về kho, chọn công trình. Phiếu lưu nháp. Bấm <b>Ghi sổ</b> để cộng tồn, hoặc <b>Hủy nháp</b> nếu ghi nhầm.
           </li>
           <li>Tab <b>Tồn</b> xem số còn theo từng địa điểm. Tab <b>Sổ phiếu</b> xem các phiếu gần đây.</li>
         </ol>
@@ -341,7 +396,7 @@ export function UserGuide() {
         <ol>
           <li>Mở <b>Báo giá</b>. Chọn công trình và nhà cung cấp.</li>
           <li>Điền số báo giá, nội dung và giá trị. Bấm <b>Tạo báo giá</b>.</li>
-          <li>Admin chấm điểm từ 1 đến 5, rồi bấm <b>Chọn</b> hoặc <b>Loại</b>.</li>
+          <li>Bấm <b>Gửi so sánh</b>. Khi đã gửi, chấm điểm từ 1 đến 5 rồi bấm <b>Chọn</b>, hoặc ghi lý do rồi bấm <b>Loại</b>. Không chọn thẳng từ nháp.</li>
           <li>Cột bên phải, Điểm nhà cung cấp, hiện điểm trung bình trên thang 5.</li>
         </ol>
       </article>
@@ -401,7 +456,7 @@ export function UserGuide() {
             <b>Đang tải rất lâu.</b> Đợi hết vòng xoay. Nếu hơn một lúc vẫn đứng im, bấm Làm mới hoặc tải lại trang. Mạng yếu vẫn gửi được nhật ký: máy giữ bản trên điện thoại và gửi khi có mạng.
           </li>
           <li>
-            <b>Chưa có dự án</b> ở Hiện trường. Nhờ admin phân công đúng công trình và để công trình ở trạng thái đang thi công.
+            <b>Chưa có dự án</b> ở trang Công trình. Nhờ admin phân công đúng công trình và để công trình ở trạng thái đang thi công.
           </li>
           <li>
             <b>Chưa có hạng mục</b> khi gửi phiếu. Văn phòng thêm hạng mục trong tab Hạng mục của công trình đó.

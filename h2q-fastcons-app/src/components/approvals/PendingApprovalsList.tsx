@@ -7,7 +7,7 @@ import {
   getPendingApprovals,
   rejectMeasurement,
 } from "@/lib/api/client";
-import type { PendingApprovalRow } from "@/lib/domain/types";
+import type { MeasurementApprovalResult, PendingApprovalRow } from "@/lib/domain/types";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,11 @@ export function PendingApprovalsList() {
   const [confirmId, setConfirmId] = useState("");
   const [rejectId, setRejectId] = useState("");
   const [reason, setReason] = useState("");
+  const [place, setPlace] = useState("");
+  const [allowNext, setAllowNext] = useState(true);
+  const [repair, setRepair] = useState("");
   const [notice, setNotice] = useState("");
+  const [act, setAct] = useState<MeasurementApprovalResult["acceptance"] | null>(null);
   const [canApprove, setCanApprove] = useState(true);
   const [truncated, setTruncated] = useState(false);
 
@@ -52,7 +56,9 @@ export function PendingApprovalsList() {
     setError("");
     setNotice("");
     try {
-      const result = await approveMeasurement(name);
+      const result = await approveMeasurement(name, { place, nextWorkAllowed: allowNext, repairRequest: repair });
+      setAct(result.acceptance || null);
+      if (result.acceptance_error) setError(`Phiếu đã duyệt nhưng biên bản chưa ghi được: ${result.acceptance_error}`);
       if (result.awaiting_next_level) {
         setNotice(`Đã duyệt ${name}. Phiếu chuyển cấp tiếp theo và vẫn nằm ở đây.`);
       } else if (result.certified === 0 || result.ledger === "executed") {
@@ -76,7 +82,9 @@ export function PendingApprovalsList() {
     setError("");
     setNotice("");
     try {
-      await rejectMeasurement(name, text);
+      const result = await rejectMeasurement(name, text, place);
+      setAct(result.acceptance || null);
+      if (result.acceptance_error) setError(`Phiếu đã từ chối nhưng biên bản chưa ghi được: ${result.acceptance_error}`);
       setNotice(`Đã từ chối ${name}. Phiếu không bị chứng nhận.`);
       setRejectId("");
       setReason("");
@@ -110,6 +118,17 @@ export function PendingApprovalsList() {
         <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
           <p>{notice}</p>
+        </div>
+      ) : null}
+      {act ? (
+        <div className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-800 ring-1 ring-slate-200">
+          <p className="font-bold">Biên bản nghiệm thu</p>
+          <p className="mt-1">{act.conclusion}</p>
+          <p className="mt-1">{act.within24h ? "Trong hạn" : "Trễ hạn 24 giờ"}</p>
+          <p className="mt-1">{act.place || ""}</p>
+          <p className="mt-1">{act.nextWorkAllowed ? "Được làm việc tiếp theo" : "Chưa cho làm tiếp"}</p>
+          <p className="mt-1">Nhà thầu: {act.signerContractor || "—"}</p>
+          <p>Giám sát: {act.signerSupervisor || "—"}</p>
         </div>
       ) : null}
 
@@ -162,8 +181,19 @@ export function PendingApprovalsList() {
                     ))}
                   </div>
                 ) : null}
+                {confirming && kind.closing ? (
+                  <div className="space-y-2">
+                    <input className="field" placeholder="Địa điểm nghiệm thu" value={place} onChange={(event) => setPlace(event.target.value)} />
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={allowNext} onChange={(event) => setAllowNext(event.target.checked)} />
+                      Cho làm việc tiếp theo
+                    </label>
+                    <textarea className="field min-h-20" placeholder="Yêu cầu sửa, nếu có" value={repair} onChange={(event) => setRepair(event.target.value)} />
+                  </div>
+                ) : null}
                 {rejecting ? (
                   <label className="block space-y-2">
+                    {kind.closing ? <input className="field" placeholder="Địa điểm nghiệm thu" value={place} onChange={(event) => setPlace(event.target.value)} /> : null}
                     <span className="text-sm font-bold text-slate-800">Lý do từ chối</span>
                     <textarea
                       className="min-h-24 w-full rounded-2xl border-2 border-slate-300 px-3 py-2 text-base text-slate-900 outline-none focus:border-amber-500"
@@ -260,6 +290,7 @@ function describeSlip(row: PendingApprovalRow) {
   return {
     label,
     effect,
+    closing: Boolean(final && nghiem),
     badge: nghiem ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-800",
   };
 }

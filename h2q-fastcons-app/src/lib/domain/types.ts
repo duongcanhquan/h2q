@@ -137,6 +137,16 @@ export type MeasurementApprovalResult = {
   entry_kind?: string | null;
   certified?: number;
   ledger?: string;
+  acceptance?: {
+    conclusion: string;
+    within24h: boolean;
+    signerContractor: string;
+    signerSupervisor: string;
+    result: "chap_nhan" | "khong_chap_nhan";
+    nextWorkAllowed?: boolean;
+    place?: string;
+  };
+  acceptance_error?: string;
 };
 
 export type SiteDiaryLine = {
@@ -154,6 +164,9 @@ export type SiteDiaryPayload = {
   site_condition?: string;
   safety_status?: string;
   work_note?: string;
+  incident_note?: string;
+  instruction_note?: string;
+  remedy_note?: string;
   gps_lat?: number;
   gps_lng?: number;
   gps_accuracy?: number;

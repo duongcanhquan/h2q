@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { HardHat, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { login } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -42,13 +42,9 @@ export function LoginForm() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center px-4 py-10">
+    <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-lg shadow-blue-500/30">
-          <HardHat className="size-8" />
-        </div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">H2Q FastCons</h1>
-        <p className="mt-2 text-base text-slate-600">Đăng nhập để ghi nhật ký hiện trường</p>
+        <img src="/h2q-logo-clear.webp" alt="H2Q" className="mx-auto h-auto w-56 sm:w-64" />
       </div>
 
       <form onSubmit={onSubmit} className="glass-card space-y-4 p-5">

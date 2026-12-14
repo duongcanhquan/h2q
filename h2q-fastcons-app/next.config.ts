@@ -13,7 +13,7 @@ const withPWA = withPWAInit({
 });
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["sharp"],
+  serverExternalPackages: ["sharp", "xlsx"],
   // Keep Turbopack CSS pipeline from create-next-app template
   turbopack: {
     rules: {

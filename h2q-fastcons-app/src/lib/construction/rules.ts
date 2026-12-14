@@ -1,0 +1,315 @@
+export type ScheduleMark = "chua_len_kh" | "dung_han" | "tre" | "xong";
+
+export function scheduleMark(
+  task: { plannedEnd: string | null; actualEnd: string | null },
+  today: string,
+): { mark: ScheduleMark; lateDays: number } {
+  if (!task.plannedEnd) return { mark: "chua_len_kh", lateDays: 0 };
+  if (task.actualEnd) {
+    return { mark: "xong", lateDays: Math.max(0, calendarDaysAfter(task.actualEnd, task.plannedEnd)) };
+  }
+  if (calendarDaysAfter(today, task.plannedEnd) > 0) {
+    return { mark: "tre", lateDays: calendarDaysAfter(today, task.plannedEnd) };
+  }
+  return { mark: "dung_han", lateDays: 0 };
+}
+
+export function withinAcceptanceWindow(requestedAt: Date, decidedAt: Date): boolean {
+  return decidedAt.getTime() - requestedAt.getTime() <= 24 * 60 * 60 * 1000;
+}
+
+export function certificateTotals(
+  amounts: number[],
+  retentionPercent: number,
+): { gross: number; retentionAmount: number; net: number } {
+  if (!Number.isFinite(retentionPercent) || retentionPercent < 0 || retentionPercent > 100) {
+    throw new Error("Tỷ lệ giữ lại từ 0 đến 100.");
+  }
+  const gross = amounts.reduce((sum, amount) => sum + amount, 0);
+  const retentionAmount = gross > 0 ? Math.round((gross * retentionPercent) / 100) : 0;
+  return { gross, retentionAmount, net: gross - retentionAmount };
+}
+
+export function canBillSlip(slip: {
+  entryKind: "thuc_hien" | "nghiem_thu";
+  certified: boolean;
+  alreadyBilled: boolean;
+}): boolean {
+  return slip.entryKind === "nghiem_thu" && slip.certified && !slip.alreadyBilled;
+}
+
+export function canBillChange(status: string, alreadyBilled: boolean): boolean {
+  return status === "Approved" && !alreadyBilled;
+}
+
+export function shouldWriteAcceptanceAct(input: {
+  entryKind: string;
+  certified: boolean;
+  approvalStatus: string;
+  awaitingNextLevel: boolean;
+}): boolean {
+  if (input.entryKind !== "nghiem_thu") return false;
+  if (input.awaitingNextLevel) return false;
+  return input.certified || input.approvalStatus === "Rejected";
+}
+
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
+}
+
+export function todayInHoChiMinh(now = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+}
+
+export function onHand(moves: { kind: string; status: string; qty: number }[]): number {
+  return moves.reduce((sum, move) => {
+    if (move.status !== "posted") return sum;
+    if (move.kind === "nhap") return sum + move.qty;
+    if (move.kind === "xuat" || move.kind === "chuyen") return sum - move.qty;
+    return sum;
+  }, 0);
+}
+
+export function retentionPercentFor(
+  party: "chu_dau_tu" | "thau_phu",
+  contractPercent: number | null,
+  typedPercent: number,
+): number {
+  if (party === "chu_dau_tu") return typedPercent;
+  if (contractPercent == null || !Number.isFinite(contractPercent)) {
+    throw new Error("Hợp đồng thầu phụ chưa có tỷ lệ giữ lại.");
+  }
+  return contractPercent;
+}
+
+export function presentToday(rows: { workDate: string; status: string }[], today: string): number {
+  return rows.filter((row) => row.workDate === today && row.status === "Có mặt").length;
+}
+
+export function boqRowsFromSheet(rows: Record<string, unknown>[]): {
+  code: string;
+  description: string;
+  unit: string | null;
+  planned_qty: number;
+  rate: number;
+}[] {
+  if (!rows.length) return [];
+  const names = Object.keys(rows[0]).map((key) => key.trim().toLowerCase());
+  if (!names.includes("code")) throw new Error("File thiếu cột code.");
+  return rows
+    .map((row) => {
+      const cell = (name: string) => {
+        const key = Object.keys(row).find((item) => item.trim().toLowerCase() === name);
+        return key == null ? "" : row[key];
+      };
+      return {
+        code: String(cell("code") ?? "").trim(),
+        description: String(cell("description") ?? "").trim(),
+        unit: String(cell("unit") ?? "").trim() || null,
+        planned_qty: Number(cell("planned_qty")) || 0,
+        rate: Number(cell("rate")) || 0,
+      };
+    })
+    .filter((row) => row.code);
+}
+
+export function cashAmount(value: number): number {
+  if (!Number.isFinite(value)) throw new Error("Số tiền không hợp lệ.");
+  const amount = Math.round(value);
+  if (amount <= 0) throw new Error("Số tiền phải lớn hơn 0.");
+  return amount;
+}
+
+export function cashSigned(kind: string): number {
+  if (kind === "thu" || kind === "hoan_ung") return 1;
+  if (kind === "chi" || kind === "tam_ung") return -1;
+  return 0;
+}
+
+export function cashBalance(opening: number, entries: { kind: string; amount: number }[]): number {
+  return entries.reduce((sum, entry) => sum + cashSigned(entry.kind) * entry.amount, opening);
+}
+
+export function advanceOutstanding(entries: { kind: string; amount: number; counterparty: string }[], person: string): number {
+  const name = person.trim();
+  return entries.reduce((sum, entry) => {
+    if (entry.counterparty.trim() !== name) return sum;
+    if (entry.kind === "tam_ung") return sum + entry.amount;
+    if (entry.kind === "hoan_ung") return sum - entry.amount;
+    return sum;
+  }, 0);
+}
+
+export function assertCashMovement(input: {
+  kind: string;
+  amount: number;
+  counterparty: string;
+  fundBalance: number;
+  outstanding: number;
+}): void {
+  if (!input.counterparty.trim()) throw new Error("Nhập người nộp hoặc người nhận.");
+  if (input.kind === "chi" || input.kind === "tam_ung") assertCashDisbursement(input.fundBalance, input.amount);
+  if (input.kind === "hoan_ung" && input.amount > input.outstanding) throw new Error("Hoàn ứng vượt tạm ứng còn lại.");
+}
+
+export function assertCashDisbursement(balance: number, amount: number): void {
+  if (amount > balance) throw new Error("Không đủ tiền trong quỹ.");
+}
+
+export function cashCode(kind: "thu" | "chi" | "tam_ung" | "hoan_ung", seq: number): string {
+  const prefix = kind === "thu" ? "PT" : kind === "chi" ? "PC" : kind === "tam_ung" ? "TU" : "HU";
+  return `${prefix}-${String(seq).padStart(5, "0")}`;
+}
+
+export function nextCashSeq(codes: string[], kind: "thu" | "chi" | "tam_ung" | "hoan_ung"): number {
+  const prefix = cashCode(kind, 1).slice(0, 3);
+  const numbers = codes
+    .filter((code) => code.startsWith(prefix))
+    .map((code) => Number(code.slice(prefix.length)))
+    .filter((value) => Number.isInteger(value) && value > 0);
+  return (numbers.length ? Math.max(...numbers) : 0) + 1;
+}
+
+export function letterYear(isoDate: string): number {
+  return Number(isoDate.slice(0, 4));
+}
+
+export function nextLetterSeq(used: number[]): number {
+  const numbers = used.filter((value) => Number.isInteger(value) && value > 0);
+  return (numbers.length ? Math.max(...numbers) : 0) + 1;
+}
+
+export function acceptanceFields(input: {
+  accepted: boolean;
+  nextWorkAllowed: boolean;
+  repairRequest: string;
+  place: string;
+}): { result: "chap_nhan" | "khong_chap_nhan"; nextWorkAllowed: boolean; repairRequest: string | null; conclusion: string; place: string } {
+  const place = input.place.trim();
+  if (!place) throw new Error("Nhập địa điểm nghiệm thu.");
+  if (!input.accepted) {
+    const reason = input.repairRequest.trim();
+    if (!reason) throw new Error("Không chấp nhận thì phải ghi lý do.");
+    return { result: "khong_chap_nhan", nextWorkAllowed: false, repairRequest: reason, conclusion: reason, place };
+  }
+  const repair = input.repairRequest.trim();
+  return {
+    result: "chap_nhan",
+    nextWorkAllowed: input.nextWorkAllowed,
+    repairRequest: repair || null,
+    conclusion: repair ? "Chấp nhận nghiệm thu, phải sửa theo yêu cầu." : "Chấp nhận nghiệm thu",
+    place,
+  };
+}
+
+export function canBillWithAct(slip: {
+  entryKind: "thuc_hien" | "nghiem_thu";
+  certified: boolean;
+  alreadyBilled: boolean;
+  actResult: string | null;
+}): boolean {
+  return canBillSlip(slip) && slip.actResult === "chap_nhan";
+}
+
+export function paymentSettlement(input: { gross: number; retentionAmount: number; advanceRecovery: number }): number {
+  if (!Number.isFinite(input.advanceRecovery) || input.advanceRecovery < 0) throw new Error("Thu hồi tạm ứng không âm.");
+  const net = input.gross - input.retentionAmount - Math.round(input.advanceRecovery);
+  if (net < 0) throw new Error("Các khoản trừ vượt thành tiền.");
+  return net;
+}
+
+export function remainingAdvance(advanced: number, recovered: number): number {
+  return Math.max(0, Math.round(advanced) - Math.round(recovered));
+}
+
+export function assertScheduleSave(
+  task: { plannedStart: string | null; plannedEnd: string | null; actualStart: string | null; actualEnd: string | null; delayReason: string },
+  today: string,
+): void {
+  if (task.plannedStart && task.plannedEnd && task.plannedEnd < task.plannedStart) {
+    throw new Error("Ngày kết thúc không trước ngày bắt đầu.");
+  }
+  if (task.actualStart && task.actualEnd && task.actualEnd < task.actualStart) {
+    throw new Error("Ngày làm xong không trước ngày bắt đầu làm.");
+  }
+  if (scheduleMark({ plannedEnd: task.plannedEnd, actualEnd: task.actualEnd }, today).mark === "tre" && !task.delayReason.trim()) {
+    throw new Error("Hạng mục trễ phải ghi lý do.");
+  }
+}
+
+export function letterIsOverdue(row: { direction: string; status: string; dueOn: string | null }, today: string): boolean {
+  return row.direction === "den" && row.status !== "da_xong" && Boolean(row.dueOn) && (row.dueOn as string) < today;
+}
+
+export function assertLetterDue(arrivedOn: string, dueOn: string): void {
+  if (dueOn && arrivedOn && dueOn < arrivedOn) throw new Error("Hạn xử lý không trước ngày đến.");
+}
+
+export function assertWorkOrderMove(
+  from: string,
+  to: string,
+  facts: { lineValue: number; retentionPercent: number },
+): void {
+  if (from === "Draft" && to === "Active") {
+    if (!(facts.lineValue > 0)) throw new Error("Hợp đồng chưa có khối lượng thì chưa kích hoạt.");
+    if (!Number.isFinite(facts.retentionPercent) || facts.retentionPercent < 0 || facts.retentionPercent > 100) {
+      throw new Error("Tỷ lệ giữ lại từ 0 đến 100.");
+    }
+    return;
+  }
+  if (from === "Active" && to === "Closed") return;
+  throw new Error("Chỉ kích hoạt từ nháp, rồi kết thúc khi đang thực hiện.");
+}
+
+export function assertBoqMove(from: string, to: string, lineCount: number): void {
+  if (from === "Draft" && to === "Submitted") {
+    if (lineCount < 1) throw new Error("Dự toán chưa có đầu việc thì chưa trình.");
+    return;
+  }
+  if (from === "Submitted" && to === "Approved") return;
+  throw new Error("Chỉ trình từ nháp, rồi duyệt bản đã trình.");
+}
+
+export function assertQuoteMove(from: string, to: string, facts: { score: number | null; review: string }): void {
+  if (from === "Draft" && to === "Sent") return;
+  if (from === "Sent" && to === "Accepted") {
+    if (facts.score == null || facts.score < 1 || facts.score > 5) throw new Error("Chọn báo giá phải chấm điểm từ 1 đến 5.");
+    return;
+  }
+  if (from === "Sent" && to === "Rejected") {
+    if (!facts.review.trim()) throw new Error("Loại báo giá phải ghi lý do.");
+    return;
+  }
+  throw new Error("Báo giá đi từ nháp sang đã gửi, rồi mới chọn hoặc loại.");
+}
+
+export function assertChangeMove(from: string, to: string, facts: { reason: string; decisionNote: string }): void {
+  if (from === "Draft" && to === "Submitted") {
+    if (!facts.reason.trim()) throw new Error("Phát sinh phải có lý do trước khi trình.");
+    return;
+  }
+  if (from === "Submitted" && to === "Approved") return;
+  if (from === "Submitted" && to === "Rejected") {
+    if (!facts.decisionNote.trim()) throw new Error("Từ chối phát sinh phải ghi lý do.");
+    return;
+  }
+  throw new Error("Chỉ được trình từ nháp, rồi duyệt hoặc từ chối.");
+}
+
+export function letterLabel(direction: "den" | "di", seq: number, symbol: string): string {
+  const mark = symbol.trim();
+  if (direction === "di") return mark ? `${seq}/${mark}` : String(seq);
+  return mark || String(seq);
+}
+
+function calendarDaysAfter(later: string, earlier: string): number {
+  return Math.round((utcDay(later) - utcDay(earlier)) / 86_400_000);
+}
+
+function utcDay(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
+}

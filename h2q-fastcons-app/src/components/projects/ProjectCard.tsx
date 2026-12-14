@@ -1,14 +1,22 @@
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import type { ProjectRow } from "@/lib/domain/types";
 import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { ProjectLinks } from "@/components/manage/ProjectLinks";
 
 function progressLabel(source?: string) {
   if (source === "BOQ Amount") return "theo giá trị";
   if (source === "Project Percent Complete") return "theo dự án";
   return "theo khối lượng";
+}
+
+export function projectStatusLabel(status?: string | null) {
+  const s = (status || "Open").toLowerCase();
+  if (s === "open" || s.includes("progress")) return "Đang thi công";
+  if (s.includes("hold")) return "Tạm dừng";
+  if (s.includes("complet")) return "Hoàn thành";
+  if (s.includes("cancel")) return "Đã hủy";
+  return status || "Đang thi công";
 }
 
 function statusTone(status?: string) {
@@ -34,7 +42,6 @@ export function ProjectCard({
         0,
     ),
   );
-  const href = `/project/${encodeURIComponent(project.name)}/report`;
   const source = progressLabel(project.progress_source);
 
   return (
@@ -47,7 +54,7 @@ export function ProjectCard({
           <CardDescription className="mt-1 truncate">{project.name}</CardDescription>
         </div>
         <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.status)}`}>
-          {project.status || "Open"}
+          {projectStatusLabel(project.status)}
         </span>
       </CardHeader>
 
@@ -66,15 +73,7 @@ export function ProjectCard({
           </p>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-2">
-          <Link href={`/project/${encodeURIComponent(project.name)}/diary`} className="btn btn-primary text-sm">
-            Nhật ký
-          </Link>
-          <Link href={href} className="btn btn-secondary text-sm">
-            <span>Khối lượng</span>
-            <ChevronRight className="size-4" aria-hidden />
-          </Link>
-        </div>
+        <ProjectLinks code={project.name} />
       </CardContent>
     </Card>
   );

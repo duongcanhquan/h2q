@@ -13,6 +13,8 @@ type Person = { id: string; full_name: string };
 type Balance = { place: string; place_name: string; item: string; item_kind: string; unit: string; qty: number; value: number };
 type Slip = {
   id: string;
+  move_id: string;
+  status: string;
   code: string;
   kind: string;
   move_date: string;
@@ -33,6 +35,7 @@ const KINDS = [
   ["nhap", "Nhập hàng"],
   ["xuat", "Xuất bàn giao"],
   ["chuyen", "Chuyển kho"],
+  ["tra", "Nhập trả"],
 ] as const;
 const money = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0));
 const field = "field text-sm";
@@ -47,7 +50,7 @@ export function StockBoard() {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [journal, setJournal] = useState<Slip[]>([]);
   const [receiptMoney, setReceiptMoney] = useState(0);
-  const [moveKind, setMoveKind] = useState<"nhap" | "xuat" | "chuyen">("nhap");
+  const [moveKind, setMoveKind] = useState<"nhap" | "xuat" | "chuyen" | "tra">("nhap");
   const [projectId, setProjectId] = useState("");
   const [lines, setLines] = useState<Line[]>([{ item_id: "", qty: "", unit_cost: "" }]);
   const [message, setMessage] = useState("");
@@ -189,10 +192,10 @@ export function StockBoard() {
           <input name="move_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className={field} />
           {moveKind === "nhap" ? <select name="supplier_id" required className={field}><option value="">Nhà cung cấp</option>{suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select> : null}
           {moveKind === "chuyen" ? <select name="to_location_id" required className={field}><option value="">Kho đích</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code}</option>)}</select> : null}
-          {moveKind === "xuat" ? (
+          {moveKind === "xuat" || moveKind === "tra" ? (
             <>
               <select name="project_id" required className={field} value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-                <option value="">Công trình nhận</option>
+                <option value="">{moveKind === "tra" ? "Công trình trả hàng" : "Công trình nhận"}</option>
                 {projects.map((project) => <option key={project.id} value={project.id}>{project.code}</option>)}
               </select>
               <select name="task_id" className={field}><option value="">Hạng mục</option>{tasks.filter((task) => task.project_code === projectCode).map((task) => <option key={task.id} value={task.id}>{task.subject}</option>)}</select>
@@ -216,7 +219,7 @@ export function StockBoard() {
         </div>
         <div className="mt-3 flex gap-2">
           <button type="button" className="rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-slate-200" onClick={() => setLines([...lines, { item_id: "", qty: "", unit_cost: "" }])}>Thêm dòng</button>
-          <button disabled={busy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Ghi phiếu</button>
+          <button disabled={busy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu nháp</button>
         </div>
       </form>,
 
@@ -248,7 +251,19 @@ export function StockBoard() {
             <tbody>
               {journal.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
-                  <td className="py-2">{row.code}</td>
+                  <td className="py-2">
+                    {row.code}
+                    {row.status === "draft" ? (
+                      <>
+                        <button type="button" className="ml-2 rounded-lg bg-slate-900 px-2 py-1 text-xs text-white" disabled={busy} onClick={() => void send({ kind: "post_move", id: row.move_id })}>
+                          Ghi sổ
+                        </button>
+                        <button type="button" className="ml-2 rounded-lg bg-white px-2 py-1 text-xs ring-1 ring-slate-300" disabled={busy} onClick={() => void send({ kind: "void_move", id: row.move_id })}>
+                          Hủy nháp
+                        </button>
+                      </>
+                    ) : null}
+                  </td>
                   <td>{row.move_date}</td>
                   <td>{KINDS.find(([value]) => value === row.kind)?.[1]}</td>
                   <td>{row.item}</td>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { CrewJobRow, CrewRow, EquipmentRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
@@ -9,7 +10,8 @@ export async function GET() {
   const gate = await officeRead();
   if (!gate.user || !gate.supabase) return gate.response;
   try {
-    const [projects, crews, jobs, equipment, workers, packages, tasks, accounts, attendance] = await Promise.all([
+    const today = todayInHoChiMinh();
+    const [projects, crews, jobs, equipment, workers, packages, tasks, accounts, attendance, headcount] = await Promise.all([
       gate.supabase.from("projects").select("id, code, name, contract_role").order("name"),
       gate.supabase.from("crews").select("*").order("name"),
       gate.supabase.from("crew_jobs").select("*").order("created_at", { ascending: false }),
@@ -19,6 +21,7 @@ export async function GET() {
       gate.supabase.from("tasks").select("id, project_id, code, subject"),
       gate.supabase.from("profiles").select("id, full_name, email"),
       gate.supabase.from("attendance").select("*").order("work_date", { ascending: false }).limit(40),
+      gate.supabase.from("attendance").select("id", { count: "exact", head: true }).eq("work_date", today).eq("status", "Có mặt"),
     ]);
     for (const result of [projects, crews, jobs, equipment, workers]) {
       if (result.error) return jsonError(result.error.message, 400);
@@ -54,6 +57,7 @@ export async function GET() {
         ...row,
         crew_name: row.crew_id ? crewOf.get(row.crew_id) || "" : "",
       })),
+      present_today: headcount.error ? 0 : headcount.count || 0,
       attendance: ((attendance.error ? [] : attendance.data || []) as { id: string; project_id: string; worker_id: string; task_id: string | null; work_date: string; status: string }[]).map((row) => ({
         ...row,
         project_code: projectOf.get(row.project_id)?.code || "",

@@ -10,7 +10,7 @@ type Signed = { location_id: string; item_id: string; qty: number; value: number
 function applyMove(rows: Signed[], move: StockMoveRow, line: StockMoveLineRow) {
   const qty = Number(line.qty) || 0;
   const value = qty * (Number(line.unit_cost) || 0);
-  if (move.kind === "nhap") rows.push({ location_id: move.location_id, item_id: line.item_id, qty, value });
+  if (move.kind === "nhap" || move.kind === "tra") rows.push({ location_id: move.location_id, item_id: line.item_id, qty, value });
   if (move.kind === "xuat") rows.push({ location_id: move.location_id, item_id: line.item_id, qty: -qty, value: -value });
   if (move.kind === "chuyen") {
     rows.push({ location_id: move.location_id, item_id: line.item_id, qty: -qty, value: -value });
@@ -42,7 +42,7 @@ export async function GET() {
     const signed: Signed[] = [];
     for (const line of (lines.data || []) as StockMoveLineRow[]) {
       const move = everyMove.get(line.move_id);
-      if (move) applyMove(signed, move, line);
+      if (move && move.status !== "draft" && move.status !== "void") applyMove(signed, move, line);
     }
     const balance = new Map<string, { qty: number; value: number }>();
     for (const row of signed) {
@@ -59,7 +59,7 @@ export async function GET() {
     let receiptMoney = 0;
     for (const line of (lines.data || []) as StockMoveLineRow[]) {
       const move = everyMove.get(line.move_id);
-      if (move?.kind === "nhap") receiptMoney += Number(line.qty) * Number(line.unit_cost);
+      if (move?.kind === "nhap" && move.status !== "draft") receiptMoney += Number(line.qty) * Number(line.unit_cost);
     }
     const journal = ((lines.data || []) as StockMoveLineRow[])
       .filter((line) => moveOf.has(line.move_id))
@@ -68,6 +68,8 @@ export async function GET() {
         const amount = Number(line.qty) * Number(line.unit_cost);
         return {
           id: line.id,
+          move_id: move.id,
+          status: move.status || "posted",
           code: move.code,
           kind: move.kind,
           move_date: move.move_date,
@@ -149,9 +151,37 @@ export async function POST(request: Request) {
       if (inserted.error) return jsonError(inserted.error.message.includes("duplicate") ? "Mã hàng đã có." : inserted.error.message, 400);
       return NextResponse.json(inserted.data);
     }
+    if (body?.kind === "void_move") {
+      const id = String(body.id || "");
+      if (!id) return jsonError("Thiếu phiếu kho.", 400);
+      const voided = await gate.supabase.rpc("void_stock_move", { p_id: id });
+      if (voided.error) return jsonError(voided.error.message, 400);
+      return NextResponse.json({ id: voided.data });
+    }
+    if (body?.kind === "post_move") {
+      const id = String(body.id || "");
+      if (!id) return jsonError("Thiếu phiếu kho.", 400);
+      const confirmed = await gate.supabase.rpc("confirm_stock_move", { p_id: id });
+      if (confirmed.error) return jsonError(confirmed.error.message, 400);
+      return NextResponse.json({ id: confirmed.data });
+    }
     const lines = Array.isArray(body?.lines) ? body.lines : [];
+    if (body?.move_kind === "tra") {
+      const returned = await gate.supabase.rpc("save_stock_return", {
+        p_body: {
+          location_id: String(body.location_id || ""),
+          project_id: String(body.project_id || ""),
+          move_date: String(body.move_date || ""),
+          note: String(body.note || ""),
+          lines,
+        } as Json,
+      });
+      if (returned.error) return jsonError(returned.error.message, 400);
+      return NextResponse.json({ id: returned.data });
+    }
     const posted = await gate.supabase.rpc("post_stock_move", {
       p_body: {
+        status: "draft",
         kind: String(body?.move_kind || ""),
         location_id: String(body?.location_id || ""),
         to_location_id: String(body?.to_location_id || ""),

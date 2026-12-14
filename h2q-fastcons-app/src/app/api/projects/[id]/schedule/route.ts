@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+import { jsonError, requireUser } from "@/lib/data/field";
+import { requireAdmin } from "@/lib/data/people";
+import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
+import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
+
+export const runtime = "nodejs";
+
+type Params = { params: Promise<{ id: string }> };
+
+function dayOrNull(value: unknown): string | null | "invalid" {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  return isCalendarDay(text) ? text : "invalid";
+}
+
+async function projectByRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>, ref: string) {
+  const byCode = await supabase.from("projects").select("id, code, name").eq("code", ref).maybeSingle();
+  if (byCode.error) return { error: byCode.error.message, project: null };
+  if (byCode.data) return { error: null, project: byCode.data as Pick<ProjectRecord, "id" | "code" | "name"> };
+  const byId = await supabase.from("projects").select("id, code, name").eq("id", ref).maybeSingle();
+  if (byId.error) return { error: byId.error.message, project: null };
+  return { error: null, project: (byId.data as Pick<ProjectRecord, "id" | "code" | "name"> | null) };
+}
+
+export async function GET(_request: Request, { params }: Params) {
+  const gate = await requireUser();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const ref = decodeURIComponent((await params).id);
+  const found = await projectByRef(gate.supabase, ref);
+  if (found.error) return jsonError(found.error, 400);
+  if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+
+  const tasks = await gate.supabase
+    .from("tasks")
+    .select("id, code, subject, planned_start, planned_end, actual_start, actual_end, delay_reason, recovery_note")
+    .eq("project_id", found.project.id)
+    .order("code");
+  if (tasks.error) return jsonError(tasks.error.message, 400);
+
+  const today = todayInHoChiMinh();
+  const rows = ((tasks.data || []) as Pick<
+    TaskRecord,
+    "id" | "code" | "subject" | "planned_start" | "planned_end" | "actual_start" | "actual_end" | "delay_reason" | "recovery_note"
+  >[]).map((task) => {
+    const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
+    return {
+      id: task.id,
+      code: task.code,
+      subject: task.subject,
+      plannedStart: task.planned_start,
+      plannedEnd: task.planned_end,
+      actualStart: task.actual_start,
+      actualEnd: task.actual_end,
+      delayReason: task.delay_reason,
+      recoveryNote: task.recovery_note,
+      mark: mark.mark,
+      lateDays: mark.lateDays,
+    };
+  });
+  return NextResponse.json({ project: found.project, tasks: rows });
+}
+
+export async function PATCH(request: Request, { params }: Params) {
+  const gate = await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const ref = decodeURIComponent((await params).id);
+  const found = await projectByRef(gate.supabase, ref);
+  if (found.error) return jsonError(found.error, 400);
+  if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const taskId = String(body?.taskId || "").trim();
+  if (!taskId) return jsonError("Thiếu hạng mục.", 400);
+
+  const dates = {
+    planned_start: dayOrNull(body?.plannedStart),
+    planned_end: dayOrNull(body?.plannedEnd),
+    actual_start: dayOrNull(body?.actualStart),
+    actual_end: dayOrNull(body?.actualEnd),
+  };
+  if (Object.values(dates).includes("invalid")) return jsonError("Ngày không hợp lệ.", 400);
+  const delayReason = String(body?.delayReason || "");
+  const recoveryNote = String(body?.recoveryNote || "");
+  try {
+    assertScheduleSave(
+      {
+        plannedStart: dates.planned_start as string | null,
+        plannedEnd: dates.planned_end as string | null,
+        actualStart: dates.actual_start as string | null,
+        actualEnd: dates.actual_end as string | null,
+        delayReason,
+      },
+      todayInHoChiMinh(),
+    );
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : "Tiến độ không hợp lệ.", 400);
+  }
+
+  const updated = await gate.supabase
+    .from("tasks")
+    .update({
+      planned_start: dates.planned_start as string | null,
+      planned_end: dates.planned_end as string | null,
+      actual_start: dates.actual_start as string | null,
+      actual_end: dates.actual_end as string | null,
+      delay_reason: delayReason.trim() || null,
+      recovery_note: recoveryNote.trim() || null,
+    })
+    .eq("id", taskId)
+    .eq("project_id", found.project.id)
+    .select("id")
+    .maybeSingle();
+  if (updated.error) return jsonError(updated.error.message, 400);
+  if (!updated.data) return jsonError("Hạng mục không thuộc công trình này.", 404);
+  return NextResponse.json({ ok: true });
+}

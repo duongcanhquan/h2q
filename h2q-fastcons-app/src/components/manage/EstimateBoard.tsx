@@ -23,6 +23,7 @@ type Row = {
 
 const field = "field text-sm";
 const money = (n: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n || 0);
+const BOQ_STATUS: Record<string, string> = { Draft: "Nháp", Submitted: "Đã trình", Approved: "Đã duyệt", Superseded: "Đã thay thế" };
 
 export function EstimateBoard() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -104,7 +105,7 @@ export function EstimateBoard() {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <p className="text-sm text-slate-600">
-        Một công trình có nhiều lần dự toán. Khi duyệt một lần, lần đã duyệt trước chuyển thành thay thế. Thành tiền là khối lượng kế hoạch nhân đơn giá của các đầu việc được gán.
+        Dự toán mới ở Nháp. Gán đầu việc rồi bấm Trình. Chỉ bản đã trình mới được Duyệt. Khi duyệt, bản đã duyệt trước của cùng công trình chuyển thành Đã thay thế. Bản đã duyệt hoặc đã thay thế không gán thêm đầu việc.
       </p>
       {admin ? (
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-5">
@@ -139,18 +140,20 @@ export function EstimateBoard() {
                   <td className="px-3 py-3">{row.project_code}</td>
                   <td className="px-3 py-3">{row.code} · {row.title}</td>
                   <td className="px-3 py-3">{row.revision}</td>
-                  <td className="px-3 py-3">{row.status}</td>
+                  <td className="px-3 py-3">{BOQ_STATUS[row.status] || row.status}</td>
                   <td className="px-3 py-3 text-right">{row.line_count}</td>
                   <td className="px-3 py-3 text-right">{money(row.planned_amount)}</td>
                   <td className="px-3 py-3">
                     {admin ? (
                       <div className="flex flex-wrap gap-2">
-                        <select className="min-h-9 rounded-lg border px-2 text-xs" defaultValue="" onChange={(e) => { if (e.target.value) void attach(row.id, e.target.value); }}>
-                          <option value="">Gán đầu việc</option>
-                          {free.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.description}</option>)}
-                        </select>
-                        {row.status !== "Approved" ? <button type="button" className="text-xs font-semibold text-amber-700" onClick={() => void setStatus(row.id, "Approved")}>Duyệt</button> : null}
+                        {row.status === "Draft" || row.status === "Submitted" ? (
+                          <select className="min-h-9 rounded-lg border px-2 text-xs" defaultValue="" onChange={(e) => { if (e.target.value) void attach(row.id, e.target.value); }}>
+                            <option value="">Gán đầu việc</option>
+                            {free.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.description}</option>)}
+                          </select>
+                        ) : null}
                         {row.status === "Draft" ? <button type="button" className="text-xs font-semibold text-slate-700" onClick={() => void setStatus(row.id, "Submitted")}>Trình</button> : null}
+                        {row.status === "Submitted" ? <button type="button" className="text-xs font-semibold text-amber-700" onClick={() => void setStatus(row.id, "Approved")}>Duyệt</button> : null}
                       </div>
                     ) : null}
                   </td>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assertChangeMove } from "@/lib/construction/rules";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, ScopeChangeRow } from "@/lib/supabase/database.types";
 
@@ -35,12 +36,14 @@ export async function POST(request: Request) {
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const code = String(body?.code || "").trim();
   const title = String(body?.title || "").trim();
+  const reason = String(body?.reason || "").trim();
   if (!code || !title) return jsonError("Nhập mã và tên phát sinh.", 400);
+  if (!reason) return jsonError("Phát sinh phải có lý do.", 400);
   const inserted = await gate.supabase.from("scope_changes").insert({
     project_id: project.id,
     code,
     title,
-    reason: String(body?.reason || "").trim() || null,
+    reason,
     amount: Number(body?.amount || 0) || 0,
     status: "Draft",
   }).select("id").single();
@@ -51,17 +54,19 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const gate = await officeWrite();
   if (!gate.user || !gate.supabase) return gate.response;
-  const body = (await request.json().catch(() => null)) as { id?: string; status?: string } | null;
+  const body = (await request.json().catch(() => null)) as { id?: string; status?: string; decisionNote?: string } | null;
   const status = String(body?.status || "");
-  if (!body?.id || !["Draft", "Submitted", "Approved", "Rejected"].includes(status)) {
-    return jsonError("Trạng thái phát sinh không hợp lệ.", 400);
-  }
-  const current = await gate.supabase.from("scope_changes").select("status").eq("id", body.id).maybeSingle();
+  if (!body?.id) return jsonError("Thiếu phát sinh.", 400);
+  const current = await gate.supabase.from("scope_changes").select("status, reason").eq("id", body.id).maybeSingle();
   if (current.error) return jsonError(current.error.message, 400);
-  const from = (current.data as { status: string } | null)?.status;
-  const allowed: Record<string, string[]> = { Draft: ["Submitted"], Submitted: ["Approved", "Rejected"] };
-  if (!from || !allowed[from]?.includes(status)) return jsonError("Chỉ được trình từ nháp, rồi duyệt hoặc từ chối.", 400);
-  const updated = await gate.supabase.from("scope_changes").update({ status }).eq("id", body.id);
+  const row = current.data as { status: string; reason: string | null } | null;
+  const note = String(body?.decisionNote || "").trim();
+  try {
+    assertChangeMove(row?.status || "", status, { reason: row?.reason || "", decisionNote: note });
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : "Không chuyển được trạng thái phát sinh.", 400);
+  }
+  const updated = await gate.supabase.from("scope_changes").update({ status, decision_note: note || null }).eq("id", body.id);
   if (updated.error) return jsonError(updated.error.message, 400);
   return NextResponse.json({ id: body.id, status });
 }

@@ -92,22 +92,26 @@ export async function getPendingApprovals(): Promise<{ items: PendingApprovalRow
   return apiSend("/api/approvals");
 }
 
-export async function approveMeasurement(slipCode: string): Promise<MeasurementApprovalResult> {
+export async function approveMeasurement(
+  slipCode: string,
+  fields?: { place?: string; nextWorkAllowed?: boolean; repairRequest?: string },
+): Promise<MeasurementApprovalResult> {
   return apiSend(`/api/approvals/${encodeURIComponent(slipCode)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "approve" }),
+    body: JSON.stringify({ action: "approve", ...fields }),
   });
 }
 
 export async function rejectMeasurement(
   slipCode: string,
   reason?: string,
+  place?: string,
 ): Promise<MeasurementApprovalResult> {
   return apiSend(`/api/approvals/${encodeURIComponent(slipCode)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "reject", reason }),
+    body: JSON.stringify({ action: "reject", reason, place }),
   });
 }
 

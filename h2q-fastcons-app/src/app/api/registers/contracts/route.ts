@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assertWorkOrderMove } from "@/lib/construction/rules";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, SubcontractorRow, WorkOrderLineRow, WorkOrderRow } from "@/lib/supabase/database.types";
 
@@ -90,4 +91,27 @@ export async function POST(request: Request) {
     }
   }
   return NextResponse.json({ id: orderId });
+}
+
+export async function PATCH(request: Request) {
+  const gate = await officeWrite();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const body = (await request.json().catch(() => null)) as { id?: string; status?: string } | null;
+  const next = String(body?.status || "");
+  if (!body?.id || (next !== "Active" && next !== "Closed")) return jsonError("Chỉ kích hoạt hoặc kết thúc hợp đồng.", 400);
+  const current = await gate.supabase.from("work_orders").select("id, status, retention_percent").eq("id", body.id).maybeSingle();
+  if (current.error) return jsonError(current.error.message, 400);
+  const order = current.data as Pick<WorkOrderRow, "id" | "status" | "retention_percent"> | null;
+  if (!order) return jsonError("Không tìm thấy hợp đồng.", 404);
+  const lines = await gate.supabase.from("work_order_lines").select("qty, rate").eq("work_order_id", order.id);
+  if (lines.error) return jsonError(lines.error.message, 400);
+  const lineValue = ((lines.data || []) as { qty: number; rate: number }[]).reduce((sum, line) => sum + Number(line.qty) * Number(line.rate), 0);
+  try {
+    assertWorkOrderMove(order.status, next, { lineValue, retentionPercent: Number(order.retention_percent) });
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : "Không chuyển được trạng thái hợp đồng.", 400);
+  }
+  const updated = await gate.supabase.from("work_orders").update({ status: next }).eq("id", order.id);
+  if (updated.error) return jsonError(updated.error.message, 400);
+  return NextResponse.json({ id: order.id, status: next });
 }

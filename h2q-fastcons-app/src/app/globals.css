@@ -16,7 +16,7 @@
   --glass-dark: rgba(15, 23, 42, 0.72);
   --shadow: 0 10px 30px rgba(30, 58, 138, 0.08);
   --radius: 16px;
-  --type: 0.9375rem;
+  --type: 1rem;
 }
 
 @theme inline {
@@ -159,6 +159,7 @@ h3 {
 .field,
 .field-input {
   min-height: 44px;
+  font-size: 16px;
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);

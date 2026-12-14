@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assertQuoteMove } from "@/lib/construction/rules";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, QuotationRow, SupplierRow } from "@/lib/supabase/database.types";
 
@@ -72,15 +73,22 @@ export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as { id?: string; status?: string; score?: number; review?: string } | null;
   if (!body?.id) return jsonError("Thiếu báo giá.", 400);
   const status = String(body.status || "");
-  if (status && !["Draft", "Sent", "Accepted", "Rejected"].includes(status)) {
-    return jsonError("Trạng thái báo giá không hợp lệ.", 400);
+  const current = await gate.supabase.from("quotations").select("status").eq("id", body.id).maybeSingle();
+  if (current.error) return jsonError(current.error.message, 400);
+  const from = (current.data as { status?: string } | null)?.status || "";
+  const score = body.score == null || body.score === 0 ? null : Number(body.score);
+  const review = typeof body.review === "string" ? body.review.trim() : "";
+  if (status) {
+    try {
+      assertQuoteMove(from, status, { score, review });
+    } catch (err) {
+      return jsonError(err instanceof Error ? err.message : "Không chuyển được trạng thái báo giá.", 400);
+    }
   }
-  const score = body.score ? Number(body.score) : null;
-  if (score && (score < 1 || score > 5)) return jsonError("Điểm đánh giá từ 1 đến 5.", 400);
   const patch: { status?: string; score?: number | null; review?: string | null } = {};
   if (status) patch.status = status;
   if (score) patch.score = score;
-  if (typeof body.review === "string") patch.review = body.review.trim() || null;
+  if (review) patch.review = review;
   const updated = await gate.supabase.from("quotations").update(patch).eq("id", body.id);
   if (updated.error) return jsonError(updated.error.message, 400);
   return NextResponse.json({ id: body.id });

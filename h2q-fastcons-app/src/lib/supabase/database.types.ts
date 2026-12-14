@@ -37,6 +37,12 @@ export type TaskRecord = {
   parent_id: string | null;
   is_group: boolean;
   status: string;
+  planned_start: string | null;
+  planned_end: string | null;
+  actual_start: string | null;
+  actual_end: string | null;
+  delay_reason: string | null;
+  recovery_note: string | null;
 };
 
 export type BoqRecord = {
@@ -104,6 +110,7 @@ export type MeasurementRecord = {
   approved_at: string | null;
   created_at: string;
   updated_at: string;
+  work_order_id: string | null;
 };
 
 export type DiaryRecord = {
@@ -119,6 +126,9 @@ export type DiaryRecord = {
   quantity: number | null;
   labour_count: number | null;
   equipment_note: string | null;
+  incident_note: string | null;
+  remedy_note: string | null;
+  instruction_note: string | null;
   image_urls: string[];
   gps_lat: number | null;
   gps_lng: number | null;
@@ -331,6 +341,7 @@ export type StockMoveRow = {
   note: string | null;
   created_by: string | null;
   created_at: string;
+  status: string;
 };
 
 export type StockMoveLineRow = {
@@ -364,12 +375,111 @@ export type AuditLogRow = {
   created_at: string;
 };
 
+export type AcceptanceActRow = {
+  id: string;
+  measurement_id: string;
+  project_id: string;
+  requested_at: string;
+  decided_at: string;
+  result: string;
+  conclusion: string;
+  repair_request: string | null;
+  next_work_allowed: boolean;
+  signer_contractor: string;
+  signer_supervisor: string;
+  signer_subcontractor: string | null;
+  place_text: string;
+  within_24h: boolean;
+  created_at: string;
+};
+
+export type PaymentCertificateRow = {
+  id: string;
+  code: string;
+  project_id: string;
+  period_from: string;
+  period_to: string;
+  status: string;
+  party: string;
+  work_order_id: string | null;
+  retention_percent: number;
+  gross: number;
+  retention_amount: number;
+  net: number;
+  advance_recovery: number;
+  return_reason: string | null;
+  created_at: string;
+};
+
+export type PaymentLineRow = {
+  id: string;
+  certificate_id: string;
+  measurement_id: string | null;
+  scope_change_id: string | null;
+  source: string;
+  description: string;
+  qty: number;
+  rate: number;
+  amount: number;
+};
+
+export type CashBookRow = {
+  id: string;
+  project_id: string | null;
+  name: string;
+  opening_balance: number;
+  opening_on: string;
+  created_at: string;
+};
+
+export type CashEntryRow = {
+  id: string;
+  book_id: string;
+  kind: string;
+  code: string;
+  book_date: string;
+  voucher_date: string;
+  description: string;
+  amount: number;
+  counterparty: string;
+  transfer_group: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type LetterRow = {
+  id: string;
+  direction: string;
+  book_year: number;
+  seq: number;
+  symbol: string;
+  arrived_on: string | null;
+  issued_on: string | null;
+  document_on: string | null;
+  sender: string | null;
+  recipient: string | null;
+  signer: string | null;
+  summary: string;
+  copy_count: number | null;
+  sent_on: string | null;
+  note: string | null;
+  file_url: string | null;
+  status: string;
+  due_on: string | null;
+  assignee: string | null;
+  reply_to: string | null;
+  project_id: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
 export type ScopeChangeRow = {
   id: string;
   project_id: string;
   code: string;
   title: string;
   reason: string | null;
+  decision_note: string | null;
   amount: number;
   status: string;
   created_at: string;
@@ -393,6 +503,13 @@ export type Database = {
       work_orders: Table<WorkOrderRow>;
       work_order_lines: Table<WorkOrderLineRow>;
       scope_changes: Table<ScopeChangeRow>;
+      acceptance_acts: Table<AcceptanceActRow>;
+      payment_certificates: Table<PaymentCertificateRow>;
+      payment_lines: Table<PaymentLineRow>;
+      cash_books: Table<CashBookRow>;
+      contract_advances: Table<{ id: string; project_id: string; amount: number; received_on: string; note: string | null; created_at: string }>;
+      cash_entries: Table<CashEntryRow>;
+      letters: Table<LetterRow>;
       suppliers: Table<SupplierRow>;
       material_prices: Table<MaterialPriceRow>;
       material_uses: Table<MaterialUseRow>;
@@ -416,6 +533,38 @@ export type Database = {
         Returns: Json;
       };
       post_stock_move: {
+        Args: { p_body: Json };
+        Returns: string;
+      };
+      confirm_stock_move: {
+        Args: { p_id: string };
+        Returns: string;
+      };
+      post_cash_entry: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      set_cash_opening: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      register_letter: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      post_cash_transfer: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      set_letter_progress: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      void_stock_move: {
+        Args: { p_id: string };
+        Returns: string;
+      };
+      save_stock_return: {
         Args: { p_body: Json };
         Returns: string;
       };

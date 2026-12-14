@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   description: "Nhật ký thi công hiện trường — H2Q FastCons PWA",
   applicationName: appName,
   manifest: "/manifest.webmanifest",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -32,6 +33,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
