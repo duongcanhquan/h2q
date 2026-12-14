@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { jsonError } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
+import { shrinkImage } from "@/lib/media/shrink";
 import { fileFolder, storeFile } from "@/lib/storage/files";
 
 export const runtime = "nodejs";
@@ -8,7 +10,7 @@ export const runtime = "nodejs";
 const KINDS = ["vat_lieu", "cong_nhan", "cong_trinh", "tien_do", "hoa_don", "tep"] as const;
 
 export async function GET(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind");
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const form = await request.formData();
   const file = form.get("file");
@@ -49,7 +51,10 @@ export async function POST(request: Request) {
       if (!task.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
     }
     const folder = kind === "vat_lieu" ? "vat-lieu" : kind === "cong_nhan" ? "cong-nhan" : kind === "tien_do" ? "tien-do" : kind === "hoa_don" ? "hoa-don" : kind === "cong_trinh" ? "cong-trinh" : "tep";
-    const stored = await storeFile(fileFolder(folder), file.name, new Uint8Array(await file.arrayBuffer()), file.type || "application/octet-stream");
+    const raw = new Uint8Array(await file.arrayBuffer());
+    const image = file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+    const slim = image ? await shrinkImage(raw, file.name, file.type || "image/jpeg") : { bytes: raw, name: file.name, type: file.type || "application/octet-stream" };
+    const stored = await storeFile(fileFolder(folder), slim.name, slim.bytes, slim.type);
     const row = {
       project_id: project?.id || null,
       task_id: String(form.get("task_id") || "") || null,

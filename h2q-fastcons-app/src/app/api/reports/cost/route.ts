@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { jsonError } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 import { scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -10,7 +11,7 @@ function lineMoney(quantity: number, rate: number) {
 }
 
 export async function GET(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const ref = new URL(request.url).searchParams.get("projectId") || "";
   if (!ref) return jsonError("Chọn công trình.", 400);

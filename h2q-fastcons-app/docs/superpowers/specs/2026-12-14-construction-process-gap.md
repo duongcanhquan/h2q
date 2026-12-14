@@ -13,7 +13,7 @@ Căn cứ đã đọc:
 
 | Bước quy trình | Chỗ trong app |
 | --- | --- |
-| Danh sách công trình, phân công kỹ sư / chỉ huy / admin | `projects`, `project_members`, `profiles` |
+| Danh sách công trình, phân công được vào / phụ trách. Quyền làm việc là ô chức năng, xem `2026-12-14-duties.md` | `projects`, `project_members`, `profiles` |
 | Hạng mục WBS và dự toán (mã, đơn vị, khối lượng, đơn giá) | `tasks`, `boq_items`, `boq_headers` |
 | Nhật ký: thời tiết, hiện trường, an toàn, nhân công, máy, ảnh, GPS | `diaries` |
 | Phiếu thực hiện và phiếu nghiệm thu, chặn khai vượt mức ở mức cảnh báo | `measurements.entry_kind`, `over_limit` |

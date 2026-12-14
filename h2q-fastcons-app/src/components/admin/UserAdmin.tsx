@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { DUTY_GROUPS, type Duty } from "@/lib/construction/duties";
+import { DUTY_GROUPS, dutyLabel, type Duty } from "@/lib/construction/duties";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -19,12 +19,6 @@ type Person = {
 };
 
 type Project = { id: string; code: string; name: string };
-
-const ROLE_LABEL: Record<Role, string> = {
-  engineer: "Kỹ sư",
-  approver: "Chỉ huy",
-  admin: "Admin",
-};
 
 const fieldClass =
   "min-h-12 w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 text-base outline-none ring-amber-500 focus:border-amber-500 focus:ring-2";
@@ -98,7 +92,7 @@ export function UserAdmin() {
       email: form.email.trim(),
       password: form.password,
       full_name: form.full_name.trim(),
-      app_role: form.app_role,
+      app_role: form.app_role === "admin" ? "admin" : "engineer",
       duties: form.app_role === "admin" ? DUTY_GROUPS.flatMap((group) => group.items.map((item) => item.id)) : form.duties,
       assignments,
     };
@@ -175,8 +169,7 @@ export function UserAdmin() {
                 <span className="block text-sm text-slate-500">{person.email}</span>
               </span>
               <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                {ROLE_LABEL[person.app_role]}
-                {person.app_role !== "admin" && person.duties?.length ? ` · ${person.duties.length} quyền` : ""}
+                {person.app_role === "admin" ? "Admin" : (person.duties || []).map((duty) => dutyLabel(duty)).join(", ") || "Chưa giao quyền"}
                 {person.id === me ? " · bạn" : ""}
               </span>
             </button>
@@ -206,16 +199,21 @@ export function UserAdmin() {
               placeholder={editing === "new" ? "Ít nhất 6 ký tự" : "Để trống nếu giữ mật khẩu cũ"}
             />
           </label>
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Vai trò hệ thống</span>
-            <select className={fieldClass} value={form.app_role} onChange={(e) => {
-              const app_role = e.target.value as Role;
-              setForm({ ...form, app_role, duties: app_role === "admin" ? DUTY_GROUPS.flatMap((group) => group.items.map((item) => item.id)) : form.duties });
-            }}>
-              <option value="engineer">Kỹ sư</option>
-              <option value="approver">Chỉ huy</option>
-              <option value="admin">Admin</option>
-            </select>
+          <label className="flex items-start gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              checked={form.app_role === "admin"}
+              onChange={(e) => {
+                const admin = e.target.checked;
+                setForm({
+                  ...form,
+                  app_role: admin ? "admin" : "engineer",
+                  duties: admin ? DUTY_GROUPS.flatMap((group) => group.items.map((item) => item.id)) : form.duties,
+                });
+              }}
+            />
+            <span>Admin hệ thống. Thấy mọi phần, kể cả kiểm toán và quỹ văn phòng. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
           </label>
           <fieldset className="space-y-3">
             <legend className="text-sm font-medium text-slate-700">Chức năng được làm</legend>
@@ -234,14 +232,19 @@ export function UserAdmin() {
                         duties: e.target.checked ? [...form.duties, item.id] : form.duties.filter((duty) => duty !== item.id),
                       })}
                     />
-                    <span><span className="font-medium text-slate-900">{item.label}.</span> {item.detail}</span>
+                    <span>
+                      <span className="font-medium text-slate-900">{item.label}.</span> {item.detail}
+                      <span className="mt-1 block">Mở được: {item.opens}</span>
+                      <span className="block">Không làm: {item.closed}</span>
+                    </span>
                   </label>
                 ))}
               </div>
             ))}
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700">Phân công công trình</legend>
+            <legend className="text-sm font-medium text-slate-700">Công trình được vào</legend>
+            <p className="text-sm text-slate-500">Phân công chỉ chọn công trình. Duyệt phiếu cần ô Kiểm soát và người đó phải được vào công trình đó.</p>
             {projects.length === 0 ? <p className="text-sm text-slate-500">Chưa có công trình.</p> : null}
             {projects.map((project) => (
               <label key={project.id} className="flex items-center gap-3">
@@ -253,10 +256,10 @@ export function UserAdmin() {
                   value={form.assigned[project.id] || ""}
                   onChange={(e) => setForm({ ...form, assigned: { ...form.assigned, [project.id]: e.target.value as Role | "" } })}
                 >
-                  <option value="">Không giao</option>
-                  <option value="engineer">Kỹ sư</option>
-                  <option value="approver">Chỉ huy</option>
-                  <option value="admin">Phụ trách</option>
+                  <option value="">Không vào</option>
+                  <option value="engineer">Được vào</option>
+                  <option value="approver">Phụ trách hiện trường</option>
+                  <option value="admin">Phụ trách sổ</option>
                 </select>
               </label>
             ))}

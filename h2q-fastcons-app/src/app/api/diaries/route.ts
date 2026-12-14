@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireDuty } from "@/lib/data/people";
 import {
   geofenceRing,
   jsonError,
@@ -13,7 +14,7 @@ import type { SiteDiaryPayload } from "@/lib/domain/types";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("thi_cong");
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase, user } = gate;
 

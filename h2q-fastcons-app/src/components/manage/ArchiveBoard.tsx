@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PhotoReview } from "@/components/media/PhotoReview";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
 
@@ -153,7 +154,29 @@ export function ArchiveBoard() {
           <input name="taken_on" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="rounded-xl border border-slate-200 px-3 py-2" />
           <input name="title" required placeholder="Tiêu đề, ví dụ ảnh đổ bê tông sáng" className="rounded-xl border border-slate-200 px-3 py-2 lg:col-span-2" />
           <input name="note" placeholder="Ghi chú" className="rounded-xl border border-slate-200 px-3 py-2 lg:col-span-2" />
-          <input name="file" type="file" required accept="image/*,.pdf" className="text-sm" />
+          <div className="grid grid-cols-2 gap-3 lg:col-span-3">
+            <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl bg-slate-900 px-3 text-sm font-semibold text-white">
+              Chụp ảnh
+              <input name="camera" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => {
+                const picked = event.target.files?.[0];
+                const target = event.currentTarget.form?.elements.namedItem("file");
+                if (picked && target instanceof HTMLInputElement) {
+                  const data = new DataTransfer();
+                  data.items.add(picked);
+                  target.files = data.files;
+                  setMessage(`Đã chọn ${picked.name}. Bấm Lưu hồ sơ.`);
+                }
+              }} />
+            </label>
+            <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl bg-white px-3 text-sm font-semibold text-slate-900 ring-1 ring-slate-300">
+              Ảnh hoặc PDF trong máy
+              <input name="file" type="file" required accept="image/*,.pdf" className="sr-only" onChange={(event) => {
+                const picked = event.target.files?.[0];
+                setMessage(picked ? `Đã chọn ${picked.name}. Bấm Lưu hồ sơ.` : "");
+              }} />
+            </label>
+          </div>
+          <p className="text-sm text-slate-600 lg:col-span-3">Ảnh được thu nhỏ trước khi lưu. PDF giữ nguyên.</p>
         </div>
         <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu hồ sơ</button>
       </form>,
@@ -162,18 +185,18 @@ export function ArchiveBoard() {
       {[...byDay.entries()].map(([day, items]) => (
         <section key={day} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="font-semibold">{day}</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {items.map((item) => {
-              const task = tasks.find((row) => row.id === item.task_id);
-              const image = /\.(png|jpe?g|webp|gif)$/i.test(item.file_url);
-              return (
-                <a key={item.id} href={item.file_url} target="_blank" rel="noreferrer" className="rounded-xl bg-slate-50 p-2">
-                  {image ? <img src={item.file_url} alt={item.title} className="h-36 w-full rounded-lg object-cover" /> : <div className="flex h-36 items-center justify-center rounded-lg bg-slate-200 text-sm">Tệp</div>}
-                  <b className="mt-2 block text-sm">{item.title}</b>
-                  <span className="text-sm text-slate-600">{KINDS.find(([value]) => value === item.kind)?.[1]}{task ? ` · ${task.subject}` : ""}</span>
-                </a>
-              );
-            })}
+          <div className="mt-3 space-y-3">
+            {items.some((item) => /\.(png|jpe?g|webp|gif)$/i.test(item.file_url)) ? (
+              <PhotoReview
+                photos={items.filter((item) => /\.(png|jpe?g|webp|gif)$/i.test(item.file_url)).map((item) => {
+                  const task = tasks.find((row) => row.id === item.task_id);
+                  return { id: item.id, url: item.file_url, note: item.note || item.title, caption: [KINDS.find(([value]) => value === item.kind)?.[1], task?.subject].filter(Boolean).join(" · ") };
+                })}
+              />
+            ) : null}
+            {items.filter((item) => !/\.(png|jpe?g|webp|gif)$/i.test(item.file_url)).map((item) => (
+              <a key={item.id} href={item.file_url} target="_blank" rel="noreferrer" className="block rounded-2xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-800 ring-1 ring-slate-200">{item.title}</a>
+            ))}
           </div>
         </section>
       ))}

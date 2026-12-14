@@ -1,31 +1,71 @@
 export const DUTY_IDS = ["thi_cong", "kiem_soat", "quan_ly", "bao_gia", "ke_toan", "nhan_su"] as const;
 export type Duty = (typeof DUTY_IDS)[number];
 
-export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; detail: string }[] }[] = [
+export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; detail: string; opens: string; closed: string }[] }[] = [
   {
     group: "Thi công",
-    items: [{ id: "thi_cong", label: "Thi công hiện trường", detail: "Công trình được giao, khảo sát, nhật ký và phiếu khối lượng." }],
+    items: [{
+      id: "thi_cong",
+      label: "Thi công hiện trường",
+      detail: "Làm việc trên công trình được phân công.",
+      opens: "Công trình, nhật ký, phiếu khối lượng, khảo sát khi được giao.",
+      closed: "Không duyệt phiếu, không thấy đơn giá, không vào sổ quỹ.",
+    }],
   },
   {
     group: "Kiểm soát",
-    items: [{ id: "kiem_soat", label: "Kiểm soát và điều hành", detail: "Duyệt phiếu của công trình được giao, đội, thiết bị và nhân công." }],
+    items: [{
+      id: "kiem_soat",
+      label: "Kiểm soát và điều hành",
+      detail: "Duyệt và điều hành công trình mình được vào.",
+      opens: "Chờ duyệt và điều hành đội, thiết bị, nhân công.",
+      closed: "Không duyệt công trình chưa được phân công. Không thấy đơn giá.",
+    }],
   },
   {
     group: "Quản lý",
     items: [
-      { id: "quan_ly", label: "Quản lý công trình", detail: "Sổ công trình, kho, văn thư, mở gói khảo sát và triển khai." },
-      { id: "bao_gia", label: "Báo giá cho khách", detail: "Xem đơn giá và lập khung giá. Không mặc định theo ô quản lý." },
+      {
+        id: "quan_ly",
+        label: "Quản lý công trình",
+        detail: "Sổ văn phòng và quyết định gói khảo sát.",
+        opens: "Sổ công trình, kho, văn thư, mở gói, chuyển báo giá, triển khai hoặc dừng gói.",
+        closed: "Không tự thấy đơn giá nếu chưa tích báo giá.",
+      },
+      {
+        id: "bao_gia",
+        label: "Báo giá cho khách",
+        detail: "Ô riêng, không đi kèm ô quản lý.",
+        opens: "Xem ảnh khảo sát, lập khung giá, chốt và xuất Excel.",
+        closed: "Không triển khai dự án nếu chưa có ô quản lý.",
+      },
     ],
   },
   {
     group: "Kế toán",
-    items: [{ id: "ke_toan", label: "Kế toán công trình", detail: "Thanh toán và sổ quỹ công trình. Quỹ văn phòng chỉ admin." }],
+    items: [{
+      id: "ke_toan",
+      label: "Kế toán công trình",
+      detail: "Tiền của công trình, sau nghiệm thu.",
+      opens: "Thanh toán và sổ quỹ từng công trình.",
+      closed: "Không ghi quỹ văn phòng. Không sửa nhật ký.",
+    }],
   },
   {
     group: "Nhân sự",
-    items: [{ id: "nhan_su", label: "Nhân sự", detail: "Tạo tài khoản thường, phân công công trình và tích quyền. Không sửa admin, không tự tích cho mình." }],
+    items: [{
+      id: "nhan_su",
+      label: "Nhân sự",
+      detail: "Cấp tài khoản và giao việc, không tự nâng quyền.",
+      opens: "Tạo tài khoản thường, phân công công trình, tích các ô cho người khác.",
+      closed: "Không sửa admin, không tự tích cho chính mình, không xóa tài khoản.",
+    }],
   },
 ];
+
+export function dutyLabel(id: Duty): string {
+  return DUTY_GROUPS.flatMap((group) => group.items).find((item) => item.id === id)?.label || id;
+}
 
 const ALL: Duty[] = [...DUTY_IDS];
 
@@ -41,6 +81,12 @@ export function cleanDuties(value: unknown): Duty[] {
     if (isDuty(id)) seen.add(id);
   }
   return ALL.filter((id) => seen.has(id));
+}
+
+export function accessDuties(role: string, duties: unknown, canQuote: boolean): Duty[] {
+  if (role === "admin") return dutiesFromRole("admin", true);
+  if (Array.isArray(duties)) return cleanDuties(duties);
+  return dutiesFromRole(role, canQuote);
 }
 
 export function dutiesFromRole(role: string, canQuote: boolean): Duty[] {

@@ -1,5 +1,5 @@
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
-import { cleanDuties, dutiesFromRole, type Duty } from "@/lib/construction/duties";
+import { accessDuties, cleanDuties, dutyLabel, dutiesFromRole, type Duty } from "@/lib/construction/duties";
 import type { MembershipRow, ProfileRow, ProjectRecord } from "@/lib/supabase/database.types";
 
 export const APP_ROLES = ["engineer", "approver", "admin"] as const;
@@ -50,29 +50,30 @@ export async function loadAccess(supabase: Db, userId: string) {
     const roleOnly = await supabase.from("profiles").select("app_role").eq("id", userId).maybeSingle();
     if (roleOnly.error) throw new Error(roleOnly.error.message);
     const role = (roleOnly.data as { app_role?: string } | null)?.app_role || "engineer";
-    return { role, duties: dutiesFromRole(role, false), stored: false };
+    return { role, duties: accessDuties(role, null, false) };
   }
   if (row.error) throw new Error(row.error.message);
   const data = row.data as { app_role?: string; can_quote?: boolean; duties?: string[] | null } | null;
   const role = data?.app_role || "engineer";
-  const canQuote = Boolean(data?.can_quote);
-  const stored = Array.isArray(data?.duties);
-  const duties = role === "admin" ? dutiesFromRole("admin", true) : stored ? cleanDuties(data?.duties) : dutiesFromRole(role, canQuote);
-  return { role, duties, stored };
+  return { role, duties: accessDuties(role, data?.duties, Boolean(data?.can_quote)) };
 }
 
-export async function requireDuty(duty: Duty) {
+export async function requireAnyDuty(duties: Duty[]) {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate;
   try {
     const access = await loadAccess(gate.supabase, gate.user.id);
-    if (access.role !== "admin" && !access.duties.includes(duty)) {
-      return { supabase: null, user: null, response: jsonError("Bạn không có quyền cho việc này.", 403) };
+    if (access.role !== "admin" && !duties.some((duty) => access.duties.includes(duty))) {
+      return { supabase: null, user: null, response: jsonError(`Bạn không có quyền ${duties.map(dutyLabel).join(" hoặc ")}.`, 403) };
     }
+    return { ...gate, access };
   } catch (err) {
     return { supabase: null, user: null, response: jsonError(err instanceof Error ? err.message : "Không kiểm được quyền.", 400) };
   }
-  return gate;
+}
+
+export function requireDuty(duty: Duty) {
+  return requireAnyDuty([duty]);
 }
 
 export async function requirePeopleDesk() {
@@ -142,8 +143,7 @@ export async function loadDirectory(supabase: Db) {
   const users = ((resolved.data || []) as Pick<ProfileRow, "id" | "email" | "full_name" | "app_role" | "can_quote" | "duties">[]).map(
     (row) => {
       const role = asRole(row.app_role) || "engineer";
-      const canQuote = role === "admin" || Boolean("can_quote" in row && row.can_quote);
-      const duties = role === "admin" ? dutiesFromRole("admin", true) : Array.isArray(row.duties) ? cleanDuties(row.duties) : dutiesFromRole(role, canQuote);
+      const duties = accessDuties(role, row.duties, Boolean("can_quote" in row && row.can_quote));
       return {
         id: row.id,
         email: row.email || "",

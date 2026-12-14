@@ -4,11 +4,14 @@ Một việc đi theo một gói, từ khảo sát đến khi kế toán nhận 
 
 ## Quyền xem
 
-- Kỹ sư được giao khảo sát: thấy khu vực, vấn đề, ảnh, ghi chú và cách triển khai của gói mình. Không thấy đơn giá, không xuất Excel, không bấm chấp thuận.
-- Quản lý (admin hoặc chỉ huy): mở gói, giao người, chia khu vực, chuyển sang bóc tách, chấp thuận hoặc hủy. Thấy đơn giá chỉ khi được cấp quyền báo giá. Admin luôn thấy đơn giá.
-- Người được tích quyền báo giá: thấy ảnh và ghi chú để bóc tách, nhập khối lượng và đơn giá, xuất Excel. Không tự triển khai nếu không phải quản lý.
-- Kỹ sư theo dõi sau triển khai: thấy hạng mục, nhật ký, tổng kết. Không thấy khung giá.
-- Kế toán dùng thanh toán và sổ quỹ. Phiếu thanh toán chỉ lấy khối lượng đã nghiệm thu và biên bản chấp nhận. Sổ quỹ văn phòng chỉ admin ghi.
+Quyền là ô được tích, ghi trong `2026-12-14-duties.md`. Vai trò Kỹ sư hoặc Chỉ huy không tự mở thêm việc.
+
+- Thi công, và được giao vào gói: thấy khu vực, vấn đề, ảnh, ghi chú và cách triển khai. Không thấy đơn giá, không xuất Excel, không bấm chấp thuận.
+- Quản lý: mở gói, giao người, chia khu vực, chuyển sang bóc tách, triển khai hoặc dừng. Thấy đơn giá chỉ khi có thêm ô Báo giá cho khách. Admin luôn thấy đơn giá.
+- Báo giá cho khách: thấy ảnh và ghi chú để bóc tách, nhập khối lượng và đơn giá, xuất Excel. Không tự triển khai nếu chưa có ô Quản lý.
+- Người theo dõi sau triển khai: thấy hạng mục, nhật ký, tổng kết. Không thấy khung giá.
+- Kế toán dùng Thanh toán và Sổ quỹ trong nhóm Kế toán. Phiếu thanh toán chỉ lấy khối lượng đã nghiệm thu và biên bản chấp nhận. Sổ quỹ văn phòng chỉ admin ghi.
+- Ảnh khảo sát và ảnh hồ sơ được thu nhỏ trước khi lưu. File gốc không được giữ.
 
 ## 1. Khảo sát theo khu vực
 
@@ -49,14 +52,18 @@ Phiếu nghiệm thu chốt thì mới có biên bản. Biên bản cần địa
 
 ## Danh mục
 
-Hiện trường: Công trình, Thực địa, Chờ duyệt.
+Thi công: Công trình, Thực địa.
 
-Văn phòng: Sổ công trình, Kho, Sổ quỹ, Văn thư.
+Kiểm soát: Chờ duyệt, Điều hành.
 
-Trong sổ công trình: dự toán, tiến độ, thanh toán, báo cáo, phát sinh, giao thầu, gói việc, điều hành.
+Quản lý: Sổ công trình, Kho, Văn thư. Trong sổ công trình có dự toán, tiến độ, báo cáo, phát sinh, giao thầu và gói việc. Thanh toán không nằm trong sổ này.
+
+Kế toán: Thanh toán, Sổ quỹ.
+
+Nhân sự: Người dùng.
+
+Chung: Hướng dẫn cho mọi người. Kiểm toán chỉ admin.
 
 Trong kho: phiếu kho, nhà cung cấp, báo giá mua. Báo giá mua không phải báo giá gửi khách.
 
 Trong văn thư: công văn, hồ sơ, tìm kiếm.
-
-Hệ thống: Người dùng, Hướng dẫn. Kiểm toán chỉ admin.

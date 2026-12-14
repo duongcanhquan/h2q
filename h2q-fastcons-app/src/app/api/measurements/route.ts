@@ -7,8 +7,8 @@ import {
   jsonError,
   loadSettings,
   num,
-  requireUser,
 } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 import { notifyTelegram } from "@/lib/notify/telegram";
 import { cleanRemarks, previewQuantitySlip } from "@/lib/quantity/slip";
 import { evaluateGeofence } from "@/lib/geo/geofence";
@@ -18,7 +18,7 @@ import type { SubmitMeasurementPayload } from "@/lib/domain/types";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("thi_cong");
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase, user } = gate;
 

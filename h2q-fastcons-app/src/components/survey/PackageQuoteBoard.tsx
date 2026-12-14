@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { parseQuantity, quoteLineAmount } from "@/lib/construction/rules";
+import { PhotoReview } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, RejectQuote, sendSurvey, type Pack, type QuoteLine, type Staff } from "@/components/survey/package-ui";
 
 const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
@@ -88,15 +89,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
               <p className="font-semibold">{finding.title}</p>
               {finding.detail ? <p>{finding.detail}</p> : null}
               {finding.method ? <p>Cách xử lý: {finding.method}</p> : null}
-              {finding.photos.length === 0 ? <p>Chưa có ảnh</p> : null}
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {finding.photos.map((photo) => (
-                  <li key={photo.id} className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
-                    <img src={photo.url} alt={photo.note} className="h-32 w-full object-cover" />
-                    <p className="px-2 py-1">{photo.note}</p>
-                  </li>
-                ))}
-              </ul>
+              <PhotoReview photos={finding.photos.map((photo) => ({ ...photo, caption: finding.title }))} />
             </article>
           ))}
           {pack.survey.approach ? <p className="text-sm text-slate-700">Cách triển khai chung: {pack.survey.approach}</p> : null}

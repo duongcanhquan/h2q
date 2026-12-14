@@ -5,7 +5,7 @@ export default function GuidePage() {
   return (
     <AppShell
       title="Hướng dẫn"
-      subtitle="Làm lần lượt từ trên xuống. Không thấy một mục nghĩa là tài khoản chưa được giao quyền đó."
+      subtitle="Đọc mục lục theo nhóm menu. Không thấy một mục nghĩa là ô chức năng đó chưa được tích."
       wide
     >
       <UserGuide />

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { PhotoCapture, PhotoReview, prepareImage } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, PeoplePicker, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
 
 export function InspectionBoard({ id }: { id: string }) {
@@ -248,44 +249,30 @@ function FindingCard({
           <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_finding", findingId: finding.id }).then(() => undefined))}>Xóa vấn đề</button>
         ) : null}
       </div>
-      <p className={`text-sm ${finding.photos.length ? "text-slate-600" : "font-semibold text-rose-700"}`}>{finding.photos.length ? `${finding.photos.length} ảnh` : "Chưa có ảnh"}</p>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {finding.photos.map((photo) => (
-          <li key={photo.id} className="overflow-hidden rounded-2xl ring-1 ring-slate-200">
-            <img src={photo.url} alt={photo.note} className="h-40 w-full object-cover" />
-            <div className="flex items-start justify-between gap-2 px-3 py-2">
-              <p className="text-sm text-slate-800">{photo.note}</p>
-              {open ? <button type="button" className="shrink-0 text-sm font-semibold text-rose-700" disabled={busy} onClick={() => onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_photo", photoId: photo.id }).then(() => undefined))}>Xóa ảnh</button> : null}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <PhotoReview
+        photos={finding.photos}
+        onDelete={open ? (photoId) => { void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_photo", photoId }).then(() => undefined)); } : undefined}
+      />
       {open ? (
-        <form
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const file = new FormData(form).get("file");
-            void onRun(async () => {
-              if (!(file instanceof File) || file.size <= 0) throw new ApiError("Chưa chọn ảnh.", 400);
-              if (!note.trim()) throw new ApiError("Mỗi ảnh phải có ghi chú.", 400);
+        <PhotoCapture
+          note={note}
+          onNote={setNote}
+          busy={busy}
+          onFiles={(files) => onRun(async () => {
+            if (!note.trim()) throw new ApiError("Mỗi ảnh phải có ghi chú.", 400);
+            for (const file of files) {
+              const slim = await prepareImage(file);
               const body = new FormData();
-              body.set("file", file);
+              body.set("file", slim);
               body.set("note", note.trim());
               body.set("findingId", finding.id);
               const response = await fetch(`/api/surveys/${surveyId}/photos`, { method: "POST", credentials: "include", body });
               const data = (await response.json().catch(() => ({}))) as { message?: string };
               if (!response.ok) throw new ApiError(data.message || "Không lưu được ảnh.", response.status);
-              setNote("");
-              form.reset();
-            });
-          }}
-        >
-          <input className="field" name="file" type="file" accept="image/*" capture="environment" />
-          <textarea className="field min-h-20" placeholder="Ghi chú cho ảnh của vấn đề này" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy}>Thêm ảnh vào vấn đề</button>
-        </form>
+            }
+            setNote("");
+          })}
+        />
       ) : null}
     </section>
   );

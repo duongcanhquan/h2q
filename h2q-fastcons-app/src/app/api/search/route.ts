@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { jsonError } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const q = new URL(request.url).searchParams.get("q")?.trim() || "";
   if (q.length < 2) return NextResponse.json({ projects: [], materials: [], suppliers: [], workers: [], equipment: [], documents: [], stock: [] });

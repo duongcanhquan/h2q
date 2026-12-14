@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { jsonError, loadSettings, requireUser } from "@/lib/data/field";
+import { jsonError, loadSettings } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 import type {
   BoqRecord,
   MeasurementRecord,
@@ -16,24 +17,20 @@ const SLIP_COLS =
   "id, slip_code, project_id, task_id, boq_item_id, created_by, measurement_date, quantity, entry_kind, work_order, over_limit, approval_status, approval_level, geofence_outside, image_urls, updated_at";
 
 export async function GET() {
-  const gate = await requireUser();
+  const gate = await requireDuty("kiem_soat");
   if (!gate.user || !gate.supabase) return gate.response;
-  const { supabase, user } = gate;
+  const { supabase, user, access } = gate;
 
-  const [profileRes, memberRes, settings] = await Promise.all([
-    supabase.from("profiles").select("app_role").eq("id", user.id).maybeSingle(),
+  const [memberRes, settings] = await Promise.all([
     supabase.from("project_members").select("project_id, member_role").eq("user_id", user.id),
     loadSettings(supabase),
   ]);
-  if (profileRes.error) return jsonError(profileRes.error.message, 400);
   if (memberRes.error) return jsonError(memberRes.error.message, 400);
 
-  const isAdmin = (profileRes.data as Pick<ProfileRow, "app_role"> | null)?.app_role === "admin";
+  const isAdmin = access.role === "admin";
   const approverProjects = (
     (memberRes.data || []) as Pick<MembershipRow, "project_id" | "member_role">[]
-  )
-    .filter((row) => row.member_role === "approver" || row.member_role === "admin")
-    .map((row) => row.project_id);
+  ).map((row) => row.project_id);
 
   if (!isAdmin && approverProjects.length === 0) {
     return NextResponse.json({

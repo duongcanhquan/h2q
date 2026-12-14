@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, loadSettings, requireUser } from "@/lib/data/field";
+import { requireDuty } from "@/lib/data/people";
 import { acceptanceFields, shouldWriteAcceptanceAct, withinAcceptanceWindow } from "@/lib/construction/rules";
 import { notifyTelegram } from "@/lib/notify/telegram";
 import type { Json, MeasurementRecord } from "@/lib/supabase/database.types";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireUser();
+  const gate = await requireDuty("kiem_soat");
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase } = gate;
   const { id } = await params;

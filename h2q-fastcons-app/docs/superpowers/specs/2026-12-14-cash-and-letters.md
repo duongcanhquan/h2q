@@ -20,7 +20,7 @@ Chi khi số tiền lớn hơn tồn thì từ chối: `Không đủ tiền tron
 
 Tồn đầu chỉ sửa khi quỹ chưa có phiếu. Tồn đầu là số nguyên không âm.
 
-Chỉ admin ghi sổ và sửa tồn đầu. Thành viên công trình được xem quỹ công trình đó. Quỹ văn phòng chỉ admin xem.
+Người có ô Kế toán ghi sổ quỹ công trình và sửa tồn đầu. Quỹ văn phòng chỉ admin xem và ghi. Quyền ghi lấy theo `2026-12-14-duties.md`.
 
 ## Sổ công văn
 
@@ -32,4 +32,4 @@ Văn bản đến: ngày đến, số đến, nơi gửi, số ký hiệu của 
 
 Văn bản đi: số đi và ký hiệu ghép thành `15/H2Q-CV`, ngày ban hành, trích yếu, người ký, nơi nhận, số bản, ngày chuyển, ghi chú, tệp, công trình nếu có. Số bản ít nhất là 1. Ký hiệu do người dùng nhập, số đi do sổ cấp.
 
-Đã cấp số thì không xóa và không đổi số. Chỉ admin ghi. Người đã đăng nhập được xem.
+Đã cấp số thì không xóa và không đổi số. Người có ô Quản lý ghi sổ công văn. Người đã đăng nhập và có ô đó được xem.
