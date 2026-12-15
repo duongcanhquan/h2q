@@ -197,10 +197,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
         <input className="min-h-11 w-full bg-transparent text-sm outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm khách hoặc công trình" aria-label="Tìm công trình" />
       </label>
       <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2">
-        {customer ? (
-          <button type="button" className="btn btn-secondary min-h-11 w-full text-sm lg:hidden" onClick={() => { setCustomer(""); setProject(""); }}>← Khách hàng</button>
-        ) : null}
-        <Column title="Khách hàng" className={`w-full min-w-0 lg:w-[16rem] lg:shrink-0 ${customer ? "max-lg:hidden" : ""}`}>
+        <Column title="Khách hàng" className="w-full min-w-0 lg:w-[16rem] lg:shrink-0">
           {customers.map(([name, list]) => (
             <button key={name} type="button" aria-pressed={customer === name} onClick={() => chooseCustomer(name)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : "text-slate-900"}`}>
               <span className="min-w-0 flex-1 break-words">{name}</span>

@@ -318,10 +318,7 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
             />
           </label>
           <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2" aria-live="polite">
-            {openCustomer ? (
-              <button type="button" className="btn btn-secondary min-h-11 w-full text-sm lg:hidden" onClick={() => { setOpenCustomer(""); setSelected(""); }}>← Khách hàng</button>
-            ) : null}
-            <TreeColumn title="Khách hàng" size="side" phone={openCustomer ? "hide" : "show"}>
+            <TreeColumn title="Khách hàng" size="side">
               {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
               {customerGroups(visible).map(([customer, rows]) => {
                 const on = openCustomer === customer;
