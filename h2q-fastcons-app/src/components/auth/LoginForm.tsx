@@ -45,6 +45,9 @@ export function LoginForm() {
     <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="mb-8 text-center">
         <img src="/h2q-logo-clear.webp" alt="H2Q" className="mx-auto h-auto w-56 sm:w-64" />
+        <p className="mt-3 text-sm font-semibold tracking-[0.14em] text-[#475569] uppercase">
+          Honesty · Hardwork · Quality
+        </p>
       </div>
 
       <form onSubmit={onSubmit} className="glass-card space-y-4 p-5">
@@ -81,9 +84,6 @@ export function LoginForm() {
           {loading ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
-      <p className="mt-4 text-center text-sm leading-6 text-slate-600">
-        Trên điện thoại, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon FastCons để mở như app.
-      </p>
     </div>
   );
 }
