@@ -352,7 +352,7 @@ export function ProjectGrid() {
               <label className="mt-2 flex items-center gap-2 rounded-xl bg-white px-2 ring-1 ring-slate-200">
                 <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
                 <input
-                  className="min-h-11 w-full bg-transparent text-base outline-none"
+                  className="min-h-11 w-full bg-transparent text-sm outline-none"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Tìm tên"
@@ -361,7 +361,7 @@ export function ProjectGrid() {
               </label>
             </div>
             <ul className="overflow-hidden rounded-xl" aria-label="Danh sách công trình">
-              {visible.length === 0 ? <li className="bg-white px-3 py-3 text-base text-slate-500">Không thấy tên này.</li> : null}
+              {visible.length === 0 ? <li className="bg-white px-3 py-3 text-sm text-slate-500">Không thấy tên này.</li> : null}
               {visible.map((project, index) => {
                 const on = project.name === selected;
                 const pending = progressById[project.name]?.pending_count || 0;
@@ -372,16 +372,16 @@ export function ProjectGrid() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => choose(project.name)}
-                      className={`flex w-full min-h-[4.5rem] items-start gap-2 px-3 py-2.5 text-left ${on ? "bg-slate-900 text-white" : `${stripe} text-slate-900`}`}
+                      className={`flex w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-slate-900 text-white" : `${stripe} text-slate-900`}`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xl leading-snug font-semibold break-words">{project.project_name || project.name}</span>
+                        <span className="block text-sm leading-5 font-semibold break-words">{project.project_name || project.name}</span>
                         {project.project_name && project.project_name !== project.name ? (
-                          <span className={`mt-0.5 block text-sm leading-snug break-words ${on ? "text-slate-300" : "text-slate-600"}`}>{project.name}</span>
+                          <span className={`mt-0.5 block text-xs leading-5 break-words ${on ? "text-slate-300" : "text-slate-600"}`}>{project.name}</span>
                         ) : null}
                       </span>
                       {pending > 0 ? (
-                        <span className={`mt-1 shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
+                        <span className={`mt-0.5 shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
                           {pending}
                         </span>
                       ) : null}
@@ -412,48 +412,53 @@ function ProjectPane({
   const groups = DOORS;
 
   return (
-    <div className="space-y-2">
-      <header className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 text-base leading-snug font-bold break-words text-slate-900">{project.project_name || project.name}</h2>
-          <span className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${statusTone(project.status)}`}>
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl leading-snug font-bold break-words text-slate-900">{project.project_name || project.name}</h2>
+            <p className="mt-1 text-sm leading-5 break-words text-slate-600">
+              {project.name}
+              {project.customer ? ` · ${project.customer}` : ""}
+              {dates.length ? ` · ${dates.join(" → ")}` : ""}
+            </p>
+          </div>
+          <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.status)}`}>
             {projectStatusLabel(project.status)}
           </span>
         </div>
-        <p className="text-xs text-slate-600">
-          {project.name}
-          {project.customer ? ` · ${project.customer}` : ""}
-          {dates.length ? ` · ${dates.join(" → ")}` : ""}
-          {` · ${pct}% ${progressLabel(project.progress_source)}`}
-        </p>
-        <Progress value={pct} className="mt-1" />
+        <div className="mt-4">
+          <Progress value={pct} label={`Tiến độ ${progressLabel(project.progress_source)}`} />
+        </div>
       </header>
       {groups.map((group) => (
-        <section key={group.title}>
-          <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
-          <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6">
+        <section key={group.title} className="space-y-2">
+          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
             {group.items.map((item) => {
               const Icon = item.icon;
               const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
-              const waiting = item.label === "Phiếu hiện trường" ? live?.pending_count || 0 : 0;
+              const stat = allowed ? item.stat?.(project, live) : "Chưa được phân quyền";
               const body = (
                 <>
-                  <span className={`relative flex size-8 items-center justify-center rounded-lg ${allowed ? item.tone : "bg-slate-200 text-slate-400"}`}>
-                    <Icon className="size-4" aria-hidden />
-                    {waiting > 0 ? <span className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-amber-400 px-1 text-[10px] leading-4 font-semibold text-slate-950">{waiting}</span> : null}
+                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${allowed ? item.tone : "bg-slate-200 text-slate-500"}`}>
+                    <Icon className="size-5" aria-hidden />
                   </span>
-                  <span className="text-xs leading-tight font-semibold">{item.label}</span>
-                  <span className={`text-[10px] leading-tight ${allowed ? "text-slate-500" : "font-semibold text-slate-500"}`}>{allowed ? item.detail : "Chưa được phân quyền"}</span>
+                  <span className="min-w-0">
+                    <span className={`block font-semibold ${allowed ? "text-slate-900" : "text-slate-600"}`}>{item.label}</span>
+                    <span className="mt-0.5 block text-sm leading-5 text-slate-600">{item.detail}</span>
+                    {stat ? <span className={`mt-1 block text-xs font-semibold ${allowed ? "text-slate-800" : "text-slate-500"}`}>{stat}</span> : null}
+                  </span>
                 </>
               );
               return (
                 <li key={item.label}>
                   {allowed ? (
-                    <Link href={item.href(code)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-white px-1 py-1.5 text-center text-slate-900 ring-1 ring-slate-200 hover:ring-slate-400">
+                    <Link href={item.href(code)} className="flex min-h-24 gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-slate-400">
                       {body}
                     </Link>
                   ) : (
-                    <div className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-slate-100 px-1 py-1.5 text-center text-slate-500" aria-disabled="true" aria-label={`${item.label}. Chưa được phân quyền`}>
+                    <div className="flex min-h-24 gap-3 rounded-2xl bg-slate-100 p-3" aria-disabled="true" aria-label={`${item.label}. Chưa được phân quyền`}>
                       {body}
                     </div>
                   )}
