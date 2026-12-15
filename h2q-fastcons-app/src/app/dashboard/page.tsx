@@ -5,7 +5,7 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="Công trình"
-      subtitle="Tên công trình nằm cột bên phải. Bấm một tên để xem nhật ký, phiếu và các sổ theo dõi."
+      subtitle="Chỉ hiện công trình tài khoản này được phân công. Bấm một tên để xem nhật ký, phiếu và các sổ."
       wide
     >
       <ProjectGrid />

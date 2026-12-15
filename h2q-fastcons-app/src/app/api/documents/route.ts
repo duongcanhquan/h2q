@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import { shrinkImage } from "@/lib/media/shrink";
 import { fileFolder, storeFile } from "@/lib/storage/files";
@@ -18,13 +18,15 @@ export async function GET(request: Request) {
   let query = gate.supabase.from("documents").select("*").order("taken_on", { ascending: false }).limit(100);
   if (kind) query = query.eq("kind", kind);
   if (project) {
-    const found = await projectByCode(gate.supabase, project);
+    const found = await projectByCode(gate.supabase, project, gate.user.id);
     if (!found) return NextResponse.json({ rows: [] });
     query = query.eq("project_id", found.id);
   }
   const { data, error } = await query;
   if (error) return jsonError(error.message, 400);
-  return NextResponse.json({ rows: data || [] });
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  const rows = ((data || []) as { project_id?: string | null }[]).filter((row) => seesProject(scope, row.project_id));
+  return NextResponse.json({ rows });
 }
 
 export async function POST(request: Request) {
@@ -41,7 +43,7 @@ export async function POST(request: Request) {
   }
   try {
     const projectCode = String(form.get("project_code") || "");
-    const project = projectCode ? await projectByCode(gate.supabase, projectCode) : null;
+    const project = projectCode ? await projectByCode(gate.supabase, projectCode, gate.user.id) : null;
     if (projectCode && !project) return jsonError("Không tìm thấy công trình.", 404);
     const taskId = String(form.get("task_id") || "");
     if (taskId) {

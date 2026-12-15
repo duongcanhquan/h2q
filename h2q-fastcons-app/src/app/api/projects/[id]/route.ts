@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -20,6 +20,11 @@ export async function PATCH(request: Request, { params }: Params) {
   const name = String(body?.name || "").trim();
   const nextCode = String(body?.code || code).trim();
   if (!name || !nextCode) return jsonError("Nhập mã và tên công trình.", 400);
+  const current = await gate.supabase.from("projects").select("id").eq("code", code).maybeSingle();
+  if (current.error) return jsonError(current.error.message, 400);
+  if (!current.data) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has((current.data as { id: string }).id)) return jsonError("Bạn không được sửa công trình này.", 403);
 
   const updated = await gate.supabase
     .from("projects")
@@ -50,5 +55,7 @@ export async function GET(_request: Request, { params }: Params) {
   const { data, error } = await gate.supabase.from("projects").select("*").eq("code", code).maybeSingle();
   if (error) return jsonError(error.message, 400);
   if (!data) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has((data as { id: string }).id)) return jsonError("Không tìm thấy công trình.", 404);
   return NextResponse.json(data);
 }

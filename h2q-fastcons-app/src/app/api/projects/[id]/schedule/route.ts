@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAnyDuty } from "@/lib/data/people";
+import { assignedIds, requireAnyDuty } from "@/lib/data/people";
 import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
@@ -31,6 +31,8 @@ export async function GET(_request: Request, { params }: Params) {
   const found = await projectByRef(gate.supabase, ref);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has(found.project.id)) return jsonError("Không tìm thấy công trình.", 404);
 
   const tasks = await gate.supabase
     .from("tasks")
@@ -69,12 +71,9 @@ export async function PATCH(request: Request, { params }: Params) {
   const found = await projectByRef(gate.supabase, ref);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has(found.project.id)) return jsonError("Bạn không được cập nhật tiến độ công trình này.", 403);
   const fieldOnly = gate.access.role !== "admin" && !gate.access.duties.includes("quan_ly");
-  if (fieldOnly) {
-    const member = await gate.supabase.from("project_members").select("project_id").eq("project_id", found.project.id).eq("user_id", gate.user.id).maybeSingle();
-    if (member.error) return jsonError(member.error.message, 400);
-    if (!member.data) return jsonError("Bạn không được cập nhật tiến độ công trình này.", 403);
-  }
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const taskId = String(body?.taskId || "").trim();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assertWorkOrderMove } from "@/lib/construction/rules";
+import { assignedIds } from "@/lib/data/people";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, SubcontractorRow, WorkOrderLineRow, WorkOrderRow } from "@/lib/supabase/database.types";
 
@@ -20,9 +21,11 @@ export async function GET() {
       if (result.error) return jsonError(result.error.message, 400);
     }
     const parties = new Map((subs.data as SubcontractorRow[]).map((row) => [row.id, row.name]));
-    const names = new Map((projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).map((row) => [row.id, row]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
+    const names = new Map(projectRows.map((row) => [row.id, row]));
     const sov = (lines.data || []) as Pick<WorkOrderLineRow, "work_order_id" | "qty" | "rate">[];
-    const rows = ((orders.data || []) as WorkOrderRow[]).map((order) => {
+    const rows = ((orders.data || []) as WorkOrderRow[]).filter((order) => !scope || scope.has(order.project_id)).map((order) => {
       const value = sov.filter((line) => line.work_order_id === order.id).reduce((sum, line) => sum + Number(line.qty) * Number(line.rate), 0);
       const project = names.get(order.project_id);
       const retention = value * (Number(order.retention_percent) || 0) / 100;
@@ -36,7 +39,7 @@ export async function GET() {
         payable: value - retention,
       };
     });
-    return NextResponse.json({ rows, parties: subs.data || [], projects: projects.data || [] });
+    return NextResponse.json({ rows, parties: subs.data || [], projects: projectRows });
   } catch (err) {
     return fail(err, "Không tải được hợp đồng giao thầu.");
   }
@@ -57,7 +60,7 @@ export async function POST(request: Request) {
     if (inserted.error) return jsonError(inserted.error.message, 400);
     return NextResponse.json({ id: (inserted.data as { id: string }).id });
   }
-  const project = await projectByCode(gate.supabase, String(body?.project_code || "")).catch((err: Error) => err);
+  const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const code = String(body?.code || "").trim();

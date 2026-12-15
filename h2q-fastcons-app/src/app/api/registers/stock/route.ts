@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assignedIds, seesProject } from "@/lib/data/people";
 import { fail, officeRead, officeWrite } from "@/lib/data/registers";
 import type { Json, StockItemRow, StockLocationRow, StockMoveLineRow, StockMoveRow } from "@/lib/supabase/database.types";
 
@@ -53,8 +54,11 @@ export async function GET() {
       balance.set(key, current);
     }
     const supplierOf = new Map(((suppliers.data || []) as { id: string; name: string }[]).map((row) => [row.id, row.name]));
-    const projectOf = new Map(((projects.data || []) as { id: string; code: string; name: string }[]).map((row) => [row.id, row]));
-    const taskOf = new Map(((tasks.data || []) as { id: string; subject: string }[]).map((row) => [row.id, row.subject]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = ((projects.data || []) as { id: string; code: string; name: string }[]).filter((row) => seesProject(scope, row.id));
+    const projectOf = new Map(projectRows.map((row) => [row.id, row]));
+    const taskRows = ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).filter((row) => seesProject(scope, row.project_id));
+    const taskOf = new Map(taskRows.map((row) => [row.id, row.subject]));
     const workerOf = new Map(((workers.data || []) as { id: string; full_name: string }[]).map((row) => [row.id, row.full_name]));
     let receiptMoney = 0;
     for (const line of (lines.data || []) as StockMoveLineRow[]) {
@@ -62,7 +66,10 @@ export async function GET() {
       if (move?.kind === "nhap" && move.status !== "draft") receiptMoney += Number(line.qty) * Number(line.unit_cost);
     }
     const journal = ((lines.data || []) as StockMoveLineRow[])
-      .filter((line) => moveOf.has(line.move_id))
+      .filter((line) => {
+        const move = moveOf.get(line.move_id);
+        return Boolean(move) && seesProject(scope, move?.project_id);
+      })
       .map((line) => {
         const move = moveOf.get(line.move_id)!;
         const amount = Number(line.qty) * Number(line.unit_cost);
@@ -90,8 +97,8 @@ export async function GET() {
       locations: locations.data || [],
       items: items.data || [],
       suppliers: suppliers.data || [],
-      projects: projects.data || [],
-      tasks: ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).map((row) => ({
+      projects: projectRows,
+      tasks: taskRows.map((row) => ({
         ...row,
         project_code: projectOf.get(row.project_id)?.code || "",
       })),
@@ -166,6 +173,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ id: confirmed.data });
     }
     const lines = Array.isArray(body?.lines) ? body.lines : [];
+    const stockProject = String(body?.project_id || "");
+    if (stockProject) {
+      const scope = await assignedIds(gate.supabase, gate.user.id);
+      if (!seesProject(scope, stockProject)) return jsonError("Bạn không được ghi kho cho công trình này.", 403);
+    }
     if (body?.move_kind === "tra") {
       const returned = await gate.supabase.rpc("save_stock_return", {
         p_body: {

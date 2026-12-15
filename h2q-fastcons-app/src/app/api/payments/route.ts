@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty } from "@/lib/data/people";
 import { canBillChange, canBillWithAct, certificateTotals, isCalendarDay, paymentSettlement, remainingAdvance, retentionPercentFor } from "@/lib/construction/rules";
 import type { MeasurementRecord, PaymentCertificateRow, PaymentLineRow, ProjectRecord, ScopeChangeRow } from "@/lib/supabase/database.types";
 
@@ -23,6 +23,8 @@ export async function GET(request: Request) {
   const found = await projectByRef(gate.supabase, ref);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has(found.project.id)) return jsonError("Không tìm thấy công trình.", 404);
   const project = found.project;
 
   const [slipsRes, changesRes, certsRes, ordersRes] = await Promise.all([
@@ -155,6 +157,8 @@ export async function POST(request: Request) {
     const foundAdvance = await projectByRef(gate.supabase, ref);
     if (foundAdvance.error) return jsonError(foundAdvance.error, 400);
     if (!foundAdvance.project) return jsonError("Không tìm thấy công trình.", 404);
+    const allowedAdvance = await assignedIds(gate.supabase, gate.user.id);
+    if (allowedAdvance && !allowedAdvance.has(foundAdvance.project.id)) return jsonError("Không tìm thấy công trình.", 404);
     const saved = await gate.supabase.from("contract_advances").insert({
       project_id: foundAdvance.project.id,
       amount,
@@ -173,6 +177,8 @@ export async function POST(request: Request) {
   const found = await projectByRef(gate.supabase, ref);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+  const allowed = await assignedIds(gate.supabase, gate.user.id);
+  if (allowed && !allowed.has(found.project.id)) return jsonError("Không tìm thấy công trình.", 404);
 
   const measurementIds = [...new Set((body?.measurementIds || []).map(String))];
   const scopeChangeIds = [...new Set((body?.scopeChangeIds || []).map(String))];

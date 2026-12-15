@@ -61,7 +61,7 @@ export function UserGuide() {
           <li><b>Quản lý</b>: Sổ công trình, Kho, Văn thư. Trong sổ có dự toán, tiến độ kế hoạch, báo cáo, phát sinh, giao thầu, gói việc. Kho gồm phiếu kho, nhà cung cấp, báo giá mua. Văn thư gồm công văn, hồ sơ, tìm kiếm. <b>Báo giá cho khách</b> là ô riêng, không đi kèm ô Quản lý.</li>
           <li><b>Kế toán</b>: Thanh toán và Sổ quỹ của công trình. Quỹ văn phòng chỉ admin.</li>
           <li><b>Nhân sự</b>: Người dùng. Tạo tài khoản thường và tích ô cho người khác. Không sửa admin, không tự tích cho mình, không xóa tài khoản.</li>
-          <li>Hướng dẫn ai cũng thấy. Kiểm toán chỉ admin.</li>
+          <li>Hướng dẫn ai cũng thấy. Kiểm toán và <b>Bảng điều khiển</b> chỉ admin. Bảng điều khiển xem toàn hệ thống. Công trình của người khác chỉ hiện công trình được phân công.</li>
         </ol>
         <p>Trong Người dùng, mục <b>Công trình được vào</b> chỉ chọn công trình: Không vào, Được vào, Phụ trách hiện trường, hoặc Phụ trách sổ. Phụ trách không thay ô Kiểm soát và không mở đơn giá.</p>
         <aside>
@@ -71,7 +71,7 @@ export function UserGuide() {
 
       <article id="cong-trinh" className="guide-section">
         <h2>3. Màn Công trình</h2>
-        <p>Nhóm Thi công, bấm <b>Công trình</b>. Đây là bàn làm việc của các công trình đang thi công mà bạn được vào.</p>
+        <p>Nhóm Thi công, bấm <b>Công trình</b>. Danh sách chỉ có công trình tài khoản đang đăng nhập được phân công. Admin thấy mọi công trình, và có thêm <b>Bảng điều khiển</b> để xem toàn hệ thống.</p>
         <ol>
           <li>Cột bên phải là tên công trình, nền xám và nền trắng xen kẽ. Tên dài xuống dòng. Dòng đang chọn nền đậm. Số vàng là số phiếu khối lượng đang chờ duyệt của công trình đó.</li>
           <li>Trên điện thoại, danh sách tên nằm phía trên.</li>

@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("project") || "";
   const month = url.searchParams.get("month") || new Date().toISOString().slice(0, 7);
   try {
-    const project = code ? await projectByCode(gate.supabase, code) : null;
+    const project = code ? await projectByCode(gate.supabase, code, gate.user.id) : null;
     if (code && !project) return jsonError("Không tìm thấy công trình.", 404);
     if (project && !(await memberOrAdmin(gate.supabase, gate.user.id, gate.access.role, project.id))) {
       return jsonError("Bạn không được xem chấm công công trình này.", 403);
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     }
   }
   try {
-    const project = await projectByCode(gate.supabase, String(body?.project_code || ""));
+    const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id);
     if (!project || !body?.worker_id) return jsonError("Chọn công trình và người.", 400);
     if (!(await memberOrAdmin(gate.supabase, gate.user.id, gate.access.role, project.id))) {
       return jsonError("Bạn không được chấm công công trình này.", 403);

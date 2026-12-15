@@ -41,6 +41,20 @@ export function authFailure(message: string) {
   return message;
 }
 
+export async function assignedIds(supabase: Db, userId: string): Promise<Set<string> | null> {
+  const access = await loadAccess(supabase, userId);
+  if (access.role === "admin") return null;
+  const mine = await supabase.from("project_members").select("project_id").eq("user_id", userId);
+  if (mine.error) throw new Error(mine.error.message);
+  return new Set(((mine.data || []) as { project_id: string }[]).map((row) => row.project_id));
+}
+
+export function seesProject(scope: Set<string> | null, projectId: string | null | undefined) {
+  if (!scope) return true;
+  if (!projectId) return true;
+  return scope.has(projectId);
+}
+
 export async function loadAccess(supabase: Db, userId: string) {
   const found = await supabase.from("profiles").select("app_role, can_quote, duties").eq("id", userId).maybeSingle();
   const row = found.error && /can_quote|duties|schema cache|column/i.test(found.error.message)

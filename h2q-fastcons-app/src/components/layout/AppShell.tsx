@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   Camera,
   CheckSquare,
@@ -56,6 +57,10 @@ function prefetchRoute(href: string) {
 type NavItem = { href: string; label: string; icon: typeof Home };
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Hệ thống",
+    items: [{ href: "/overview", label: "Bảng điều khiển", icon: BarChart3 }],
+  },
   {
     label: "Thi công",
     items: [

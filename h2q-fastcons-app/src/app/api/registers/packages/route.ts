@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assignedIds } from "@/lib/data/people";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { BoqRecord, ProjectRecord, WorkPackageRow } from "@/lib/supabase/database.types";
 
@@ -17,9 +18,11 @@ export async function GET() {
     if (packages.error) return jsonError(packages.error.message, 400);
     if (items.error) return jsonError(items.error.message, 400);
     if (projects.error) return jsonError(projects.error.message, 400);
-    const names = new Map((projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).map((row) => [row.id, row]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
+    const names = new Map(projectRows.map((row) => [row.id, row]));
     const lines = (items.data || []) as Pick<BoqRecord, "id" | "project_id" | "code" | "description" | "work_package_id" | "planned_qty" | "rate">[];
-    const rows = ((packages.data || []) as WorkPackageRow[]).map((pack) => {
+    const rows = ((packages.data || []) as WorkPackageRow[]).filter((pack) => !scope || scope.has(pack.project_id)).map((pack) => {
       const planned = lines
         .filter((line) => line.work_package_id === pack.id)
         .reduce((sum, line) => sum + Number(line.planned_qty) * Number(line.rate), 0);
@@ -28,8 +31,8 @@ export async function GET() {
     });
     return NextResponse.json({
       rows,
-      projects: projects.data || [],
-      items: lines.map((line) => ({
+      projects: projectRows,
+      items: lines.filter((line) => !scope || scope.has(line.project_id)).map((line) => ({
         ...line,
         project_code: names.get(line.project_id)?.code || "",
       })),
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
   const gate = await officeWrite();
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const project = await projectByCode(gate.supabase, String(body?.project_code || "")).catch((err: Error) => err);
+  const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const code = String(body?.code || "").trim();

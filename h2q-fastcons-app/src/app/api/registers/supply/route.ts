@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assignedIds } from "@/lib/data/people";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { MaterialPriceRow, MaterialUseRow, ProjectRecord, SupplierRow } from "@/lib/supabase/database.types";
 
@@ -21,11 +22,13 @@ export async function GET() {
     }
     const parties = (suppliers.data || []) as SupplierRow[];
     const nameOf = new Map(parties.map((row) => [row.id, row.name]));
-    const projectOf = new Map((projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).map((row) => [row.id, row]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
+    const projectOf = new Map(projectRows.map((row) => [row.id, row]));
     const taskRows = (tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[];
     const taskOf = new Map(taskRows.map((row) => [row.id, row.subject]));
     const priceOf = new Map((prices.data as MaterialPriceRow[]).map((row) => [row.id, row]));
-    const controls = ((uses.data || []) as MaterialUseRow[]).map((row) => {
+    const controls = ((uses.data || []) as MaterialUseRow[]).filter((row) => !scope || scope.has(row.project_id)).map((row) => {
       const price = priceOf.get(row.material_price_id);
       const planned = Number(row.planned_qty) || 0;
       const used = Number(row.used_qty) || 0;
@@ -49,8 +52,8 @@ export async function GET() {
         supplier_name: row.supplier_id ? nameOf.get(row.supplier_id) || "" : "",
       })),
       controls,
-      projects: projects.data || [],
-      tasks: taskRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
+      projects: projectRows,
+      tasks: taskRows.filter((row) => !scope || scope.has(row.project_id)).map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
     });
   } catch (err) {
     return fail(err, "Không tải được vật tư.");
@@ -86,7 +89,7 @@ export async function POST(request: Request) {
     if (inserted.error) return jsonError(inserted.error.message, 400);
     return NextResponse.json({ id: (inserted.data as { id: string }).id });
   }
-  const project = await projectByCode(gate.supabase, String(body?.project_code || "")).catch((err: Error) => err);
+  const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project || !body?.material_price_id) return jsonError("Chọn công trình và nguyên liệu.", 400);
   const taskId = String(body.task_id || "");

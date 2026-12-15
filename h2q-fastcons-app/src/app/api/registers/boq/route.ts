@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { assignedIds } from "@/lib/data/people";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { BoqHeaderRow, BoqRecord, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -17,9 +18,11 @@ export async function GET() {
     if (headers.error) return jsonError(headers.error.message, 400);
     if (items.error) return jsonError(items.error.message, 400);
     if (projects.error) return jsonError(projects.error.message, 400);
-    const projectById = new Map((projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).map((row) => [row.id, row]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
+    const projectById = new Map(projectRows.map((row) => [row.id, row]));
     const lines = (items.data || []) as Pick<BoqRecord, "boq_id" | "planned_qty" | "rate">[];
-    const rows = ((headers.data || []) as BoqHeaderRow[]).map((header) => {
+    const rows = ((headers.data || []) as BoqHeaderRow[]).filter((header) => !scope || scope.has(header.project_id)).map((header) => {
       const own = lines.filter((line) => line.boq_id === header.id);
       const amount = own.reduce((sum, line) => sum + Number(line.planned_qty) * Number(line.rate), 0);
       const project = projectById.get(header.project_id);
@@ -27,8 +30,8 @@ export async function GET() {
     });
     return NextResponse.json({
       rows,
-      items: items.data || [],
-      projects: (projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name">[],
+      items: ((items.data || []) as { project_id: string }[]).filter((row) => !scope || scope.has(row.project_id)),
+      projects: projectRows,
     });
   } catch (err) {
     return fail(err, "Không tải được dự toán.");
@@ -39,7 +42,7 @@ export async function POST(request: Request) {
   const gate = await officeWrite();
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const project = await projectByCode(gate.supabase, String(body?.project_code || "")).catch((err: Error) => err);
+  const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const code = String(body?.code || "").trim();

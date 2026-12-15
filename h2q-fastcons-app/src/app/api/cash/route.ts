@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireAdmin, requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
 import { assertCashDisbursement, cashAmount, cashBalance, isCalendarDay } from "@/lib/construction/rules";
 import type { CashBookRow, CashEntryRow, Json, ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
-async function bookRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>, ref: string) {
+async function bookRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>, ref: string, userId: string) {
   if (ref === "van_phong") {
     const found = await supabase.from("cash_books").select("*").is("project_id", null).maybeSingle();
     if (found.error) return { error: found.error.message, book: null };
@@ -16,6 +16,8 @@ async function bookRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUs
   if (project.error) return { error: project.error.message, book: null };
   const row = project.data as Pick<ProjectRecord, "id" | "code" | "name"> | null;
   if (!row) return { error: "Không tìm thấy công trình.", book: null, missing: true };
+  const scope = await assignedIds(supabase, userId);
+  if (scope && !scope.has(row.id)) return { error: "Không tìm thấy công trình.", book: null, missing: true };
   const found = await supabase.from("cash_books").select("*").eq("project_id", row.id).maybeSingle();
   if (found.error) return { error: found.error.message, book: null };
   return { error: null, book: (found.data as CashBookRow | null), name: row.name };
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
   const gate = ref === "van_phong" ? await requireAdmin() : await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
 
-  const found = await bookRef(gate.supabase, ref);
+  const found = await bookRef(gate.supabase, ref, gate.user.id);
   if (found.error && "missing" in found) return jsonError(found.error, 404);
   if (found.error) return jsonError(found.error, 400);
   const book = found.book;
@@ -133,7 +135,7 @@ export async function POST(request: Request) {
     return jsonError(err instanceof Error ? err.message : "Số tiền phải lớn hơn 0.", 400);
   }
 
-  const found = await bookRef(gate.supabase, book);
+  const found = await bookRef(gate.supabase, book, gate.user.id);
   if (found.error && "missing" in found) return jsonError(found.error, 404);
   if (found.error) return jsonError(found.error, 400);
   if (found.book && bookDate < found.book.opening_on) return jsonError("Ngày ghi sổ không trước ngày tồn đầu.", 400);

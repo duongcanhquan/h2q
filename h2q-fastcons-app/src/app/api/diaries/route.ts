@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty } from "@/lib/data/people";
 import {
   geofenceRing,
   jsonError,
@@ -56,6 +56,8 @@ export async function POST(request: Request) {
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
   if (!projectRes.data) return jsonError("Không tìm thấy công trình.", 404);
   const project = projectRes.data as ProjectRecord;
+  const scope = await assignedIds(supabase, user.id);
+  if (scope && !scope.has(project.id)) return jsonError("Bạn không được ghi nhật ký công trình này.", 403);
 
   const fence = evaluateGeofence(
     settings.geofence_enforcement,

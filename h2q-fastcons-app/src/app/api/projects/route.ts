@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { addToLedger, emptyLedger, jsonError, loadSettings, requireUser } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty } from "@/lib/data/people";
 import type { BoqRecord, MeasurementRecord, ProjectRecord } from "@/lib/supabase/database.types";
 import type { ProjectRow } from "@/lib/domain/types";
 
@@ -23,10 +23,16 @@ export async function GET(request: Request) {
   const [projectRes, settings] = await Promise.all([query, loadSettings(supabase).catch(() => null)]);
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
 
-  const rows = (projectRes.data || []) as Pick<
+  let rows = (projectRes.data || []) as Pick<
     ProjectRecord,
     "id" | "code" | "name" | "status" | "company" | "customer" | "expected_start_date" | "expected_end_date"
   >[];
+  try {
+    const scope = await assignedIds(supabase, gate.user.id);
+    if (scope) rows = rows.filter((row) => scope.has(row.id));
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : "Không kiểm được công trình được phân công.", 400);
+  }
 
   // Picker / archive: names only — no BOQ or measurement scan.
   if (lite) {

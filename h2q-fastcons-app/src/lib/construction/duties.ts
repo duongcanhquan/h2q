@@ -103,7 +103,7 @@ export function allowsDuty(role: string, duties: readonly string[], duty: Duty):
 }
 
 export function pathDuties(pathname: string): Duty[] | "admin" | null {
-  if (pathname.startsWith("/audit")) return "admin";
+  if (pathname.startsWith("/audit") || pathname.startsWith("/overview")) return "admin";
   if (pathname.startsWith("/guide")) return null;
   if (pathname.startsWith("/users")) return ["nhan_su"];
   if (pathname.startsWith("/payments") || pathname.startsWith("/cash")) return ["ke_toan"];

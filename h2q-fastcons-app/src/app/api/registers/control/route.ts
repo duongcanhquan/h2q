@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
 import { fail, officeRead, projectByCode } from "@/lib/data/registers";
 import type { CrewJobRow, CrewRow, EquipmentRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
@@ -29,20 +29,22 @@ export async function GET() {
     }
     const optional = [packages, tasks, accounts, attendance].filter((result) => result.error && !/does not exist|schema cache/i.test(result.error.message));
     if (optional[0]?.error) return jsonError(optional[0].error.message, 400);
-    const projectOf = new Map((projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).map((row) => [row.id, row]));
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    const projectRows = ((projects.data || []) as (Pick<ProjectRecord, "id" | "code" | "name"> & { contract_role?: string })[]).filter((row) => seesProject(scope, row.id));
+    const projectOf = new Map(projectRows.map((row) => [row.id, row]));
     const crewOf = new Map((crews.data as CrewRow[]).map((row) => [row.id, row.name]));
-    const packageRows = (packages.data || []) as { id: string; project_id: string; code: string; name: string; budget: number }[];
-    const taskRows = (tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[];
+    const packageRows = ((packages.data || []) as { id: string; project_id: string; code: string; name: string; budget: number }[]).filter((row) => seesProject(scope, row.project_id));
+    const taskRows = ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).filter((row) => seesProject(scope, row.project_id));
     const packageOf = new Map(packageRows.map((row) => [row.id, row]));
     const taskOf = new Map(taskRows.map((row) => [row.id, row]));
     const workerOf = new Map((workers.data as WorkerRow[]).map((row) => [row.id, row.full_name]));
     return NextResponse.json({
-      projects: projects.data || [],
+      projects: projectRows,
       packages: packageRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
       tasks: taskRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
       accounts: accounts.data || [],
       crews: crews.data || [],
-      jobs: ((jobs.data || []) as CrewJobRow[]).map((row) => ({
+      jobs: ((jobs.data || []) as CrewJobRow[]).filter((row) => seesProject(scope, row.project_id)).map((row) => ({
         ...row,
         project_code: projectOf.get(row.project_id)?.code || "",
         crew_name: crewOf.get(row.crew_id) || "",
@@ -50,7 +52,7 @@ export async function GET() {
         package_budget: row.work_package_id ? Number(packageOf.get(row.work_package_id)?.budget || 0) : 0,
         task_subject: row.task_id ? taskOf.get(row.task_id)?.subject || "" : "",
       })),
-      equipment: ((equipment.data || []) as EquipmentRow[]).map((row) => ({
+      equipment: ((equipment.data || []) as EquipmentRow[]).filter((row) => seesProject(scope, row.project_id)).map((row) => ({
         ...row,
         project_code: row.project_id ? projectOf.get(row.project_id)?.code || "" : "",
       })),
@@ -59,7 +61,7 @@ export async function GET() {
         crew_name: row.crew_id ? crewOf.get(row.crew_id) || "" : "",
       })),
       present_today: headcount.error ? 0 : headcount.count || 0,
-      attendance: ((attendance.error ? [] : attendance.data || []) as { id: string; project_id: string; worker_id: string; task_id: string | null; work_date: string; status: string }[]).map((row) => ({
+      attendance: ((attendance.error ? [] : attendance.data || []) as { id: string; project_id: string; worker_id: string; task_id: string | null; work_date: string; status: string }[]).filter((row) => seesProject(scope, row.project_id)).map((row) => ({
         ...row,
         project_code: projectOf.get(row.project_id)?.code || "",
         worker_name: workerOf.get(row.worker_id) || "",
@@ -79,7 +81,7 @@ export async function POST(request: Request) {
   try {
     if (body?.kind === "role") {
       const role = body.contract_role === "thau_van_hanh" ? "thau_van_hanh" : "tong_thau";
-      const project = await projectByCode(gate.supabase, String(body.project_code || ""));
+      const project = await projectByCode(gate.supabase, String(body.project_code || ""), gate.user.id);
       if (!project) return jsonError("Không tìm thấy công trình.", 404);
       const updated = await gate.supabase.from("projects").update({ contract_role: role }).eq("id", project.id);
       if (updated.error) return jsonError(updated.error.message, 400);
@@ -97,7 +99,7 @@ export async function POST(request: Request) {
       return NextResponse.json(inserted.data);
     }
     if (body?.kind === "job") {
-      const project = await projectByCode(gate.supabase, String(body.project_code || ""));
+      const project = await projectByCode(gate.supabase, String(body.project_code || ""), gate.user.id);
       if (!project || !body.crew_id) return jsonError("Chọn công trình và đội.", 400);
       const title = String(body.title || "").trim();
       if (!title) return jsonError("Nhập việc giao cho đội.", 400);
@@ -128,7 +130,7 @@ export async function POST(request: Request) {
       const code = String(body.code || "").trim();
       const name = String(body.name || "").trim();
       if (!code || !name) return jsonError("Nhập mã và tên thiết bị.", 400);
-      const project = body.project_code ? await projectByCode(gate.supabase, String(body.project_code)) : null;
+      const project = body.project_code ? await projectByCode(gate.supabase, String(body.project_code), gate.user.id) : null;
       const inserted = await gate.supabase.from("equipment").insert({
         project_id: project?.id || null,
         code,
@@ -166,7 +168,7 @@ export async function POST(request: Request) {
 async function markAttendance(body: Record<string, unknown>) {
   const gate = await officeRead();
   if (!gate.user || !gate.supabase) return gate.response;
-  const project = await projectByCode(gate.supabase, String(body.project_code || "")).catch((err: Error) => err);
+  const project = await projectByCode(gate.supabase, String(body.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project || !body.worker_id) return jsonError("Chọn công trình và nhân sự.", 400);
   const saved = await gate.supabase.from("attendance").upsert({
