@@ -77,7 +77,7 @@ export function UserGuide() {
         <h2>3. Chuyển cửa sổ một công trình</h2>
         <p>Khi đã chọn một công trình, một hàng tab dính ở trên màn. Tab là lối chuyển giữa các cửa sổ của đúng công trình đó, không phải ra menu tìm lại.</p>
         <ol>
-          <li><b>Công trình</b>: danh sách khách, danh sách công trình và tình trạng.</li>
+          <li><b>Công trình</b>: tình trạng của công trình đang chọn, chiếm cả màn.</li>
           <li><b>Ngày công trường</b>: việc trong ngày, số, ảnh, người có mặt.</li>
           <li><b>Sổ</b>: thông tin công trình, hạng mục, khối lượng kế hoạch.</li>
           <li><b>Dự toán</b>, <b>Báo giá</b>, <b>Báo cáo</b>: chỉ admin thấy.</li>
@@ -89,14 +89,11 @@ export function UserGuide() {
 
       <article id="cong-trinh" className="guide-section">
         <h2>4. Quản lý công trình</h2>
-        <p>Đây là màn chính của nhóm Thi công. Dùng để tìm một công trình, xem tình trạng hạng mục, rồi mở đúng cửa cần làm. Công trình xong quá 30 ngày được giấu. Gõ tên vào ô tìm thì hiện lại.</p>
+        <p>Đây là màn tình trạng của công trình đang chọn. Hạng mục, tỷ lệ và lối vào các cửa chiếm cả màn. Chọn công trình khác ở cây mép phải, không có cột khách hàng trên màn này.</p>
         <ol>
-          <li>Cột <b>Khách hàng</b>: bấm một khách. Cột <b>Công trình</b> hiện các công trình của khách đó, đang làm đứng trước, đã xong ở dưới.</li>
-          <li>Ô <b>Tìm theo tên công trình</b> tìm trong toàn bộ danh sách. Bấm một tên là chuyển sang công trình đó.</li>
-          <li>Cột <b>Tình trạng</b> hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề.</li>
-          <li>Trong tình trạng, nhóm <b>Hiện trường</b> có <b>Ngày công trường</b>. Nhóm <b>Văn phòng</b> có <b>Sổ công trình</b>. Nhóm <b>Theo dõi</b> chỉ admin thấy: Dự toán, Báo giá, Báo cáo.</li>
-          <li>Điện thoại xếp danh sách công trình phía trên tình trạng. Danh sách cuộn riêng để vẫn bấm sang công trình khác.</li>
-          <li>Nút <b>← Khách hàng</b> trên điện thoại quay lại cột khách.</li>
+          <li>Bấm chữ <b>Công trình</b> ở mép phải. Mở khách hàng, rồi bấm tên công trình. Màn tình trạng đổi theo và vẫn chiếm hết chỗ.</li>
+          <li>Tình trạng hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề.</li>
+          <li>Nhóm <b>Hiện trường</b> có <b>Ngày công trường</b>. Nhóm <b>Văn phòng</b> có <b>Sổ công trình</b>. Nhóm <b>Theo dõi</b> chỉ admin thấy: Dự toán, Báo giá, Báo cáo.</li>
         </ol>
         <aside>
           <p>Câu <b>Chưa có dự án</b>: tài khoản chưa được cho vào công trình đang thi công. Nhân sự chọn công trình trong Người dùng.</p>
@@ -169,12 +166,10 @@ export function UserGuide() {
         <p>Chấm công ghi giờ của từng người trên một công trình. Không ghi việc trong ngày và không ghi khối lượng. Có mặt cả ca thì bật tên ngay trên Ngày công trường. Giờ lẻ, thêm ca hoặc xem cả tháng thì mở menu <b>Chấm công</b>.</p>
         <ol>
           <li>Người phải có trong danh sách nhân sự. Kỹ sư có tài khoản thì gắn tài khoản đó vào dòng nhân sự ở Điều hành đội.</li>
-          <li>Ô <b>Tìm khách hoặc công trình</b> lọc danh sách. Chọn khách, rồi bấm công trình. Cột giờ hiện nhân công và kỹ sư đã gán cho công trình đó.</li>
+          <li>Bấm chữ <b>Công trình</b> ở mép phải để chọn công trình. Bảng giờ chiếm cả màn, hiện nhân công và kỹ sư đã gán.</li>
           <li>Gõ tên ở ô <b>Gõ tên người</b> để lọc. Giờ vào và giờ ra đặt một lần ở trên, mặc định 07:30–17:00.</li>
           <li>Bấm <b>Có mặt</b> hoặc <b>Vắng</b> ngay trên dòng. Không cần bấm lưu riêng.</li>
           <li>Kỹ sư quản lý của công trình, và người có ô Kiểm soát, bấm <b>Xác nhận</b> để chốt giờ. Người thi công ghi có mặt hoặc vắng, không chốt hộ.</li>
-          <li>Tổng kết tháng nằm trên bảng: tổng giờ, tăng ca, số lần muộn, số dòng chưa xác nhận, và từng người.</li>
-          <li>Điện thoại vẫn giữ danh sách công trình phía trên bảng giờ để chuyển công trình khác.</li>
         </ol>
       </article>
 
