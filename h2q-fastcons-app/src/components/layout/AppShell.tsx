@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { FormEvent, ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BarChart3,
@@ -148,6 +148,16 @@ function phoneTabOn(pathname: string, href: string) {
   return false;
 }
 
+function OpenProjectProbe({ onCode }: { onCode: (code: string) => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const code = projectOnScreen(pathname, searchParams.get("project"));
+  useEffect(() => {
+    onCode(code);
+  }, [code, onCode]);
+  return null;
+}
+
 function pathActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -171,8 +181,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const openProject = projectOnScreen(pathname, searchParams.get("project"));
+  const [openProject, setOpenProject] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -367,6 +376,9 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh w-full lg:flex">
+      <Suspense fallback={null}>
+        <OpenProjectProbe onCode={setOpenProject} />
+      </Suspense>
       {navPinned ? <div className="hidden w-[calc(16rem+2.75rem)] shrink-0 lg:block" /> : null}
       <div
         className="fixed inset-y-0 left-0 z-30 hidden lg:block"
