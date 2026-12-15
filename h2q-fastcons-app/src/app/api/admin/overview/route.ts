@@ -42,34 +42,37 @@ export async function GET() {
     const company = access.role === "admin";
     const seesPeople = company || access.duties.includes("nhan_su");
     const seesMoney = company || access.duties.includes("ke_toan");
-    const [projects, tasks, boq, slips, surveys, attendance, profile, workers, certificates, directory, memberships, photos] = await Promise.all([
+    const [projects, profile, workers] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
-      supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false),
-      supabase.from("boq_items").select("project_id, planned_qty"),
-      supabase.from("measurements").select("project_id, quantity, entry_kind, approval_status").in("approval_status", ["Approved", "Pending Approval"]),
-      supabase.from("surveys").select("status, project_id"),
-      supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").gte("work_date", monthStart).lte("work_date", today),
       supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
       supabase.from("workers").select("id").eq("profile_id", user.id),
-      seesMoney
-        ? supabase.from("payment_certificates").select("project_id, status, net").in("status", ["draft", "submitted"])
-        : Promise.resolve({ data: [], error: null }),
-      seesPeople
-        ? supabase.from("profiles").select("id, app_role, duties")
-        : Promise.resolve({ data: [], error: null }),
-      seesPeople
-        ? supabase.from("project_members").select("user_id")
-        : Promise.resolve({ data: [], error: null }),
-      supabase.from("documents").select("project_id, title, file_url, kind").in("kind", ["hien_trang", "tien_do"]).order("taken_on", { ascending: false }).limit(36),
     ]);
     if (projects.error) return jsonError(projects.error.message, 400);
-    if (tasks.error) return jsonError(tasks.error.message, 400);
-    if (boq.error) return jsonError(boq.error.message, 400);
-    if (slips.error) return jsonError(slips.error.message, 400);
-
     const sites = ((projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name" | "status" | "customer">[])
       .filter((site) => inScope(scope, site.id));
     const siteIds = new Set(sites.map((site) => site.id));
+    const ids = [...siteIds];
+    const empty = Promise.resolve({ data: [], error: null });
+    const [tasks, boq, slips, surveys, attendance, certificates, directory, memberships, photos] = await Promise.all([
+      ids.length ? supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false).in("project_id", ids) : empty,
+      ids.length ? supabase.from("boq_items").select("project_id, planned_qty").in("project_id", ids) : empty,
+      ids.length ? supabase.from("measurements").select("project_id, quantity, entry_kind, approval_status").in("approval_status", ["Approved", "Pending Approval"]).in("project_id", ids) : empty,
+      supabase.from("surveys").select("status, project_id"),
+      ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").gte("work_date", monthStart).lte("work_date", today).in("project_id", ids) : empty,
+      seesMoney
+        ? supabase.from("payment_certificates").select("project_id, status, net").in("status", ["draft", "submitted"])
+        : empty,
+      seesPeople
+        ? supabase.from("profiles").select("id, app_role, duties")
+        : empty,
+      seesPeople
+        ? supabase.from("project_members").select("user_id")
+        : empty,
+      ids.length ? supabase.from("documents").select("project_id, title, file_url, kind").in("kind", ["hien_trang", "tien_do"]).in("project_id", ids).order("taken_on", { ascending: false }).limit(36) : empty,
+    ]);
+    if (tasks.error) return jsonError(tasks.error.message, 400);
+    if (boq.error) return jsonError(boq.error.message, 400);
+    if (slips.error) return jsonError(slips.error.message, 400);
     const nameOf = new Map(sites.map((site) => [site.id, site]));
 
     const planned = new Map<string, number>();

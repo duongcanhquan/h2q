@@ -50,8 +50,8 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
 
   async function loadProjects() {
     const [list, session] = await Promise.all([
-      getJson("/api/projects?all=1&lite=1", true),
-      getJson("/api/auth/session", true),
+      getJson("/api/projects?all=1&lite=1"),
+      getJson("/api/auth/session"),
     ]);
     const body = (list.body || {}) as { message?: string; projects?: Project[] };
     if (!list.ok) throw new ApiError(body.message || "Không tải được công trình.", list.status);

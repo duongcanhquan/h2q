@@ -1,0 +1,16 @@
+---
+description: Khi làm việc trên H2Q FastCons, đọc và làm theo skill Superpowers trước khi sửa hệ thống.
+alwaysApply: true
+---
+
+# Superpowers cho H2Q
+
+Bộ skill Superpowers v7.1.0 (https://github.com/obra/superpowers) nằm ở `C:\Users\PC\.cursor\skills`. Trước khi sửa hệ thống này, mở đúng file `SKILL.md` và làm theo từng bước.
+
+- Việc mới hoặc đổi cách làm: `brainstorming`
+- Lỗi hoặc việc không chạy đúng: `systematic-debugging`
+- Sửa hành vi có kiểm thử: `test-driven-development`
+- Kế hoạch nhiều bước: `writing-plans`, rồi `executing-plans`
+- Trước khi nói là xong: `verification-before-completion`
+
+Yêu cầu trực tiếp của người dùng vẫn đứng trước skill. Không bỏ qua một skill chỉ vì việc trông nhỏ.

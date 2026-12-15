@@ -25,7 +25,7 @@ export function CostBoard({ initialProject = "" }: { initialProject?: string }) 
   const [loading, setLoading] = useState(true);
 
   async function load(code = project || initialProject) {
-    const list = await getJson("/api/projects?all=1&lite=1", true);
+    const list = await getJson("/api/projects?all=1&lite=1");
     const projectsBody = (list.body || {}) as { message?: string; projects?: Project[] };
     if (!list.ok) throw new ApiError(projectsBody.message || "Không tải được công trình.", list.status);
     const rows = projectsBody.projects || [];

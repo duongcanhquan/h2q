@@ -40,8 +40,8 @@ export function LetterBoard() {
 
   async function load(nextDirection = direction, nextYear = year) {
     const [list, session, letters] = await Promise.all([
-      getJson("/api/projects?all=1&lite=1", true),
-      getJson("/api/auth/session", true),
+      getJson("/api/projects?all=1&lite=1"),
+      getJson("/api/auth/session"),
       getJson(`/api/letters?direction=${nextDirection}&year=${nextYear}`, true),
     ]);
     const projectsBody = (list.body || {}) as { projects?: Project[] };

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { getJson, peek } from "@/lib/api/cache";
 
 type Slice = { label: string; count: number };
 type Work = { code: string; name: string; customer: string; status: string; percent: number; pending: number; photo: string };
@@ -40,20 +41,23 @@ const RANK: Record<string, number> = {
 };
 
 export function SystemBoard() {
-  const [board, setBoard] = useState<Board | null>(null);
+  const [board, setBoard] = useState<Board | null>(() => {
+    const hit = peek("/api/admin/overview");
+    return hit && hit.status >= 200 && hit.status < 300 ? hit.body as Board : null;
+  });
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void fetch("/api/admin/overview", { credentials: "include" })
-        .then((response) => response.json().then((body) => ({ ok: response.ok, body })))
+      void getJson("/api/admin/overview")
         .then(({ ok, body }) => {
+          const data = (body || {}) as Board & { message?: string };
           if (!ok) {
-            setMessage(body.message || "Không tải được bảng điều khiển.");
+            setMessage(data.message || "Không tải được bảng điều khiển.");
             return;
           }
-          setBoard(body as Board);
+          setBoard(data);
         })
         .catch(() => setMessage("Không tải được bảng điều khiển."));
     }, 0);

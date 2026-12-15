@@ -18,7 +18,7 @@ import type { ProjectRow } from "@/lib/domain/types";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/api/errors";
-import { peek } from "@/lib/api/cache";
+import { getJson, peek } from "@/lib/api/cache";
 import { getSupabaseBrowserClient } from "@/lib/supabaseClient";
 import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Progress } from "@/components/ui/progress";
@@ -124,9 +124,9 @@ export function ProjectGrid() {
   useEffect(() => {
     const t = window.setTimeout(() => {
       void load();
-      fetch("/api/auth/session", { credentials: "include" })
-        .then((response) => response.json())
-        .then((data: { app_role?: string; duties?: Duty[] }) => {
+      getJson("/api/auth/session")
+        .then((entry) => entry.body as { app_role?: string; duties?: Duty[] })
+        .then((data) => {
           setAccess({ role: data.app_role || "", duties: Array.isArray(data.duties) ? data.duties : [] });
         })
         .catch(() => setAccess({ role: "", duties: ["thi_cong"] }));
@@ -265,11 +265,11 @@ export function ProjectGrid() {
             aria-label="Công trình theo khách hàng"
             aria-expanded={rail}
             onClick={() => setRail((open) => !open)}
-            className="absolute top-1/2 right-0 z-10 flex h-36 w-11 -translate-y-1/2 items-center justify-center rounded-l-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#9A3412] shadow-sm"
+            className="glass-bar absolute top-1/2 right-0 z-10 flex h-36 w-11 -translate-y-1/2 items-center justify-center rounded-l-xl border text-xs font-semibold text-[#9A3412]"
           >
             <span className="[writing-mode:vertical-rl]">Công trình</span>
           </button>
-          <aside className={`absolute inset-y-0 right-11 flex w-80 max-w-[calc(100vw-2.75rem)] flex-col border-l border-[#E2E8F0] bg-white shadow-lg ${rail ? "" : "hidden"}`}>
+          <aside className={`glass-bar absolute inset-y-0 right-11 flex w-80 max-w-[calc(100vw-2.75rem)] flex-col border-l ${rail ? "" : "hidden"}`}>
             <div className="px-3 pt-3 pb-2">
               <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</p>
               <label className="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-2 ring-1 ring-slate-200">

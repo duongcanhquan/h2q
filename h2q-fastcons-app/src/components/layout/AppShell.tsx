@@ -30,7 +30,7 @@ import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
-import { warm, warmShell } from "@/lib/api/cache";
+import { getJson, warm, warmShell } from "@/lib/api/cache";
 
 const PREFETCH: Record<string, string[]> = {
   "/overview": ["/api/admin/overview"],
@@ -54,10 +54,16 @@ const PREFETCH: Record<string, string[]> = {
   "/audit": ["/api/registers/audit"],
   "/archive": ["/api/projects?all=1&lite=1"],
   "/users": ["/api/admin/users", "/api/auth/session"],
+  "/directory": ["/api/directory", "/api/auth/session"],
+  "/reports": ["/api/projects?all=1&lite=1", "/api/auth/session"],
+  "/client-quote": ["/api/projects?all=1&lite=1", "/api/auth/session"],
+  "/attendance": ["/api/projects?all=1&lite=1", "/api/auth/session"],
 };
 
-function prefetchRoute(href: string) {
-  for (const url of PREFETCH[href] || []) warm(url);
+function prefetchRoute(href: string, prefetch?: (path: string) => void) {
+  const path = href.split("?")[0];
+  for (const url of PREFETCH[path] || []) warm(url);
+  prefetch?.(path);
 }
 
 type NavItem = { href: string; label: string; icon: typeof Home };
@@ -204,9 +210,9 @@ export function AppShell({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/session", { credentials: "include" })
-      .then((response) => response.json())
-      .then((data: { app_role?: string; duties?: Duty[] }) => {
+    getJson("/api/auth/session")
+      .then((entry) => entry.body as { app_role?: string; duties?: Duty[] })
+      .then((data) => {
         if (!cancelled) {
           setRole(data.app_role || "");
           setDuties(Array.isArray(data.duties) ? data.duties : []);
@@ -357,6 +363,10 @@ export function AppShell({
     }
   }
 
+  function warmRoute(href: string) {
+    prefetchRoute(href, (path) => router.prefetch(path));
+  }
+
   function pinNav(next: boolean) {
     setNavPinned(next);
     window.localStorage.setItem("h2q-nav", next ? "open" : "shut");
@@ -370,7 +380,7 @@ export function AppShell({
         onMouseEnter={() => setNavPeek(true)}
         onMouseLeave={() => setNavPeek(false)}
       >
-        <aside className={`absolute inset-y-0 left-11 flex w-64 flex-col border-r border-[#E2E8F0] bg-white px-3 py-4 shadow-lg transition-transform duration-200 ${navOpen ? "translate-x-0" : "-translate-x-[calc(100%+2.75rem)]"}`}>
+        <aside className={`glass-bar absolute inset-y-0 left-11 flex w-64 flex-col border-r px-3 py-4 transition-transform duration-200 ${navOpen ? "translate-x-0" : "-translate-x-[calc(100%+2.75rem)]"}`}>
         <div className="mb-5 text-center">
           <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto h-auto w-36" />
           <BrandSlogan className="mt-2 text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[#475569]" />
@@ -384,8 +394,8 @@ export function AppShell({
           {showHome ? (
             <Link
               href={HOME_LINK.href}
-              onMouseEnter={() => prefetchRoute(HOME_LINK.href)}
-              onFocus={() => prefetchRoute(HOME_LINK.href)}
+              onMouseEnter={() => warmRoute(HOME_LINK.href)}
+              onFocus={() => warmRoute(HOME_LINK.href)}
               className={`mb-1 flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 ${
                 pathActive(pathname, HOME_LINK.href)
                   ? "bg-[#EA580C] text-[#111111]"
@@ -422,9 +432,9 @@ export function AppShell({
                         <Link
                           key={item.href}
                           href={item.href}
-                          onMouseEnter={() => prefetchRoute(item.href)}
-                          onFocus={() => prefetchRoute(item.href)}
-                          onTouchStart={() => prefetchRoute(item.href)}
+                          onMouseEnter={() => warmRoute(item.href)}
+                          onFocus={() => warmRoute(item.href)}
+                          onTouchStart={() => warmRoute(item.href)}
                           className={`flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 ${
                             on
                               ? "bg-[#EA580C] text-[#111111]"
@@ -459,7 +469,7 @@ export function AppShell({
           aria-label={navOpen ? "Thu menu" : "Mở menu"}
           aria-expanded={navOpen}
           onClick={() => pinNav(!navPinned)}
-          className="absolute top-1/2 left-0 flex h-28 w-11 -translate-y-1/2 items-center justify-center rounded-r-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#9A3412] shadow-sm"
+          className="glass-bar absolute top-1/2 left-0 flex h-28 w-11 -translate-y-1/2 items-center justify-center rounded-r-xl border text-xs font-semibold text-[#9A3412]"
         >
           <span className="[writing-mode:vertical-rl]">Menu</span>
         </button>
@@ -467,7 +477,7 @@ export function AppShell({
 
       <div className={`flex min-h-full min-w-0 flex-1 flex-col ${navPinned ? "" : "lg:pl-11"}`}>
         {/* Mobile top bar only — desktop uses sidebar, no duplicate horizontal menu */}
-        <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white pt-[env(safe-area-inset-top)] lg:hidden">
+        <header className="glass-bar sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="flex min-h-14 w-full items-center gap-2 px-2 py-1.5">
             {backHref ? (
               <Link href={backHref} className="phone-tab flex size-11 items-center justify-center text-[#9A3412]" aria-label="Quay lại">
@@ -532,8 +542,8 @@ export function AppShell({
                       <Link
                         key={link.href}
                         href={link.href}
-                        onMouseEnter={() => prefetchRoute(link.href)}
-                        onFocus={() => prefetchRoute(link.href)}
+                        onMouseEnter={() => warmRoute(link.href)}
+                        onFocus={() => warmRoute(link.href)}
                         className={`inline-flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-sm font-semibold ${
                           on ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-[#E2E8F0]"
                         }`}
@@ -549,7 +559,7 @@ export function AppShell({
           )}
         </main>
 
-        <nav className="phone-bar fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Điều hướng chính">
+        <nav className="phone-bar glass-bar fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Điều hướng chính">
           <div className="flex h-14 w-full items-stretch">
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
@@ -561,7 +571,7 @@ export function AppShell({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   aria-label={item.label}
-                  onTouchStart={() => prefetchRoute(item.href)}
+                  onTouchStart={() => warmRoute(item.href)}
                   className={`phone-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-xs font-semibold ${
                     active ? "text-[#9A3412]" : "text-slate-600"
                   }`}
@@ -591,7 +601,7 @@ export function AppShell({
         {menuOpen ? (
           <div className="fixed inset-0 z-30 lg:hidden">
             <button type="button" className="absolute inset-0 bg-slate-950/40" aria-label="Đóng menu" onClick={() => setMenuOpen(false)} />
-            <div id="phone-menu" role="dialog" aria-modal="true" aria-label="Mục khác" className="absolute inset-x-0 bottom-0 flex max-h-[min(85dvh,40rem)] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
+            <div id="phone-menu" role="dialog" aria-modal="true" aria-label="Mục khác" className="glass-bar absolute inset-x-0 bottom-0 flex max-h-[min(85dvh,40rem)] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)]">
             <div className="relative flex h-14 shrink-0 items-center justify-center px-4">
               <span className="absolute top-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
               <p className="text-base font-semibold text-slate-950">Mục khác</p>
@@ -604,7 +614,7 @@ export function AppShell({
                 <Link
                   href={HOME_LINK.href}
                   onClick={() => setMenuOpen(false)}
-                  onTouchStart={() => prefetchRoute(HOME_LINK.href)}
+                  onTouchStart={() => warmRoute(HOME_LINK.href)}
                   className={`mb-3 flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
                     pathActive(pathname, HOME_LINK.href) ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
                   }`}
@@ -625,7 +635,7 @@ export function AppShell({
                           key={item.href}
                           href={item.href}
                           onClick={() => setMenuOpen(false)}
-                          onTouchStart={() => prefetchRoute(item.href)}
+                          onTouchStart={() => warmRoute(item.href)}
                           className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
                             on ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
                           }`}

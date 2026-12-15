@@ -4,8 +4,39 @@ const memory = new Map<string, Hit>();
 const flights = new Map<string, { id: number; promise: Promise<{ ok: boolean; status: number; body: unknown }> }>();
 let flightSeq = 0;
 
-/** Keep list screens warm across navigation; field forms still force-refresh when needed. */
+/** A hit younger than this is shown as-is. Older hits still paint immediately, then refresh behind the screen. */
 const FRESH_MS = 90_000;
+const KEEP_MS = 10 * 60_000;
+const STORE = "h2q-cache";
+
+function pack(hit: Hit) {
+  return { ok: hit.status >= 200 && hit.status < 300, status: hit.status, body: hit.body };
+}
+
+function remember(url: string, status: number, body: unknown) {
+  memory.set(url, { at: Date.now(), status, body });
+  if (typeof window === "undefined") return;
+  try {
+    const rows = [...memory.entries()]
+      .filter(([, hit]) => Date.now() - hit.at < KEEP_MS)
+      .slice(-40)
+      .map(([key, hit]) => ({ url: key, ...hit }));
+    sessionStorage.setItem(STORE, JSON.stringify(rows));
+  } catch {
+    sessionStorage.removeItem(STORE);
+  }
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const rows = JSON.parse(sessionStorage.getItem(STORE) || "[]") as { url: string; at: number; status: number; body: unknown }[];
+    for (const row of rows) {
+      if (row.url && Date.now() - row.at < KEEP_MS) memory.set(row.url, { at: row.at, status: row.status, body: row.body });
+    }
+  } catch {
+    sessionStorage.removeItem(STORE);
+  }
+}
 
 export function peek(url: string) {
   return memory.get(url) || null;
@@ -61,29 +92,35 @@ export function invalidateAfterMutation(path: string) {
   }
 }
 
-export async function getJson(url: string, force = false) {
-  if (!force) {
-    const hit = memory.get(url);
-    if (hit && Date.now() - hit.at < FRESH_MS) {
-      return { ok: hit.status >= 200 && hit.status < 300, status: hit.status, body: hit.body };
-    }
-    const pending = flights.get(url);
-    if (pending) return pending.promise;
-  }
-
+function load(url: string) {
+  const pending = flights.get(url);
+  if (pending) return pending.promise;
   const id = ++flightSeq;
   const job = (async () => {
     const response = await fetch(url, { credentials: "include" });
     const body = (await response.json().catch(() => ({}))) as unknown;
-    if (response.ok) memory.set(url, { at: Date.now(), status: response.status, body });
+    if (response.ok) remember(url, response.status, body);
     return { ok: response.ok, status: response.status, body };
   })().finally(() => {
     const current = flights.get(url);
     if (current?.id === id) flights.delete(url);
   });
-
   flights.set(url, { id, promise: job });
   return job;
+}
+
+export async function getJson(url: string, force = false) {
+  if (!force) {
+    const hit = memory.get(url);
+    if (hit && Date.now() - hit.at < FRESH_MS) return pack(hit);
+    const pending = flights.get(url);
+    if (pending && !hit) return pending.promise;
+    if (hit) {
+      void load(url);
+      return pack(hit);
+    }
+  }
+  return load(url);
 }
 
 export function warm(url: string) {

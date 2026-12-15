@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { asCover, asIndirect, asQuoteLines, blankCover, blankIndirect, lineMoney, quoteRollup, type QuoteCover, type QuoteIndirect, type QuoteKind, type QuoteLine } from "@/lib/construction/client-quote";
+import { getJson } from "@/lib/api/cache";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -27,12 +28,14 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
   useEffect(() => {
     const timer = window.setTimeout(() => {
       Promise.all([
-        fetch("/api/projects?all=1&lite=1", { credentials: "include" }).then((response) => response.json()),
-        fetch("/api/auth/session", { credentials: "include" }).then((response) => response.json()),
-      ]).then(([body, session]) => {
+        getJson("/api/projects?all=1&lite=1"),
+        getJson("/api/auth/session"),
+      ]).then(([list, session]) => {
+        const body = (list.body || {}) as { projects?: { name: string; project_name?: string }[] };
+        const access = (session.body || {}) as { app_role?: string };
         const rows = (body.projects || []) as { name: string; project_name?: string }[];
         setProjects(rows.map((row) => ({ code: row.name, name: row.project_name || row.name })));
-        setAdmin(session.app_role === "admin");
+        setAdmin(access.app_role === "admin");
       }).catch(() => setError("Không tải được danh sách công trình.")).finally(() => setLoading(false));
     }, 0);
     return () => window.clearTimeout(timer);
