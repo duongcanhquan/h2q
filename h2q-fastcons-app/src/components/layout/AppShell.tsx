@@ -8,6 +8,7 @@ import {
   BookOpen,
   Camera,
   CheckSquare,
+  Clock,
   ChevronDown,
   Home,
   LayoutDashboard,
@@ -59,14 +60,16 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Thi công",
     items: [
       { href: "/dashboard", label: "Công trình", icon: Home },
+      { href: "/attendance", label: "Chấm công", icon: Clock },
       { href: "/surveys", label: "Thực địa", icon: Camera },
     ],
   },
   {
     label: "Kiểm soát",
     items: [
-      { href: "/approvals", label: "Chờ duyệt", icon: CheckSquare },
-      { href: "/control", label: "Điều hành", icon: ShieldCheck },
+      { href: "/approvals", label: "Duyệt phiếu", icon: CheckSquare },
+      { href: "/attendance", label: "Chấm công", icon: Clock },
+      { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
     ],
   },
   {
@@ -135,7 +138,7 @@ function sectionFor(pathname: string) {
 
 const PHONE_TABS: NavItem[] = [
   { href: "/dashboard", label: "Công trình", icon: Home },
-  { href: "/approvals", label: "Chờ duyệt", icon: CheckSquare },
+  { href: "/approvals", label: "Duyệt phiếu", icon: CheckSquare },
   { href: "/stock", label: "Kho", icon: Warehouse },
 ];
 
@@ -175,13 +178,18 @@ export function AppShell({
   const [role, setRole] = useState("");
   const [duties, setDuties] = useState<Duty[]>([]);
   const [accessReady, setAccessReady] = useState(false);
-  const groups = useMemo(
-    () => GROUPS.map((group) => ({
+  const groups = useMemo(() => {
+    const seen = new Set<string>();
+    return GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => !accessReady || canOpenPath(role, duties, item.href)),
-    })).filter((group) => group.items.length > 0),
-    [accessReady, duties, role],
-  );
+      items: group.items.filter((item) => {
+        if (seen.has(item.href)) return false;
+        if (accessReady && !canOpenPath(role, duties, item.href)) return false;
+        seen.add(item.href);
+        return true;
+      }),
+    })).filter((group) => group.items.length > 0);
+  }, [accessReady, duties, role]);
   const section = sectionFor(pathname);
 
   useEffect(() => {

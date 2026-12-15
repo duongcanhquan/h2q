@@ -365,6 +365,10 @@ export type AttendanceRow = {
   work_date: string;
   status: string;
   note: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  checked_by: string | null;
+  checked_at: string | null;
   created_by: string | null;
   created_at: string;
 };

@@ -7,6 +7,7 @@ import {
   BookOpen,
   Calculator,
   CalendarRange,
+  Clock,
   CheckSquare,
   ClipboardList,
   FileSignature,
@@ -59,7 +60,7 @@ const DOORS: { title: string; items: Door[] }[] = [
     items: [
       {
         label: "Nhật ký",
-        detail: "Việc, nhân công và ảnh trong một ngày.",
+        detail: "Việc trong một ngày",
         icon: BookOpen,
         href: (code) => `/project/${code}/diary`,
         gate: "/project",
@@ -67,7 +68,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Phiếu hiện trường",
-        detail: "Khối lượng thực hiện và nghiệm thu.",
+        detail: "Gửi số đã làm hoặc nghiệm thu",
         icon: ClipboardList,
         href: (code) => `/project/${code}/report`,
         gate: "/project",
@@ -79,12 +80,20 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Tiến độ",
-        detail: "Cập nhật ngày làm thực tế của hạng mục.",
+        detail: "Ngày làm thực tế",
         icon: CalendarRange,
         href: (code) => `/schedule?project=${code}`,
         gate: "/schedule",
         tone: "bg-slate-900 text-white",
         stat: (project) => `${projectPercent(project)}% ${progressLabel(project.progress_source)}`,
+      },
+      {
+        label: "Chấm công",
+        detail: "Giờ vào, giờ ra, tăng ca",
+        icon: Clock,
+        href: (code) => `/attendance?project=${code}`,
+        gate: "/attendance",
+        tone: "bg-slate-900 text-white",
       },
     ],
   },
@@ -93,7 +102,7 @@ const DOORS: { title: string; items: Door[] }[] = [
     items: [
       {
         label: "Dự toán",
-        detail: "Lần dự toán và đầu việc đã gán.",
+        detail: "Lần giá kế hoạch",
         icon: Calculator,
         href: (code) => `/estimate?project=${code}`,
         gate: "/estimate",
@@ -101,7 +110,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Báo cáo",
-        detail: "Số liệu tổng của công trình.",
+        detail: "Số đã chốt",
         icon: BarChart3,
         href: (code) => `/cost?project=${code}`,
         gate: "/cost",
@@ -109,7 +118,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Phát sinh",
-        detail: "Việc ngoài phạm vi đã chốt.",
+        detail: "Việc ngoài phạm vi",
         icon: PlusCircle,
         href: (code) => `/changes?project=${code}`,
         gate: "/changes",
@@ -117,7 +126,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Giao thầu",
-        detail: "Phần việc giao cho đội.",
+        detail: "Hợp đồng thầu phụ",
         icon: FileSignature,
         href: (code) => `/contracts?project=${code}`,
         gate: "/contracts",
@@ -125,7 +134,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Gói việc",
-        detail: "Các gói đang triển khai.",
+        detail: "Nhóm đầu việc",
         icon: Package,
         href: (code) => `/packages?project=${code}`,
         gate: "/packages",
@@ -133,7 +142,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Sổ công trình",
-        detail: "Hạng mục, khối lượng và ghi chú.",
+        detail: "Hạng mục và khối lượng",
         icon: LayoutDashboard,
         href: (code) => `/manage/${code}`,
         gate: "/manage",
@@ -145,8 +154,8 @@ const DOORS: { title: string; items: Door[] }[] = [
     title: "Kiểm soát",
     items: [
       {
-        label: "Chờ duyệt",
-        detail: "Phiếu đang chờ người kiểm soát.",
+        label: "Duyệt phiếu",
+        detail: "Duyệt số đã làm hoặc nghiệm thu",
         icon: CheckSquare,
         href: () => "/approvals",
         gate: "/approvals",
@@ -154,8 +163,8 @@ const DOORS: { title: string; items: Door[] }[] = [
         stat: (_project, live) => (live ? `${live.pending_count} phiếu chờ của công trình này` : "Chưa thấy phiếu chờ."),
       },
       {
-        label: "Điều hành",
-        detail: "Đội, thiết bị và nhân công.",
+        label: "Điều hành đội",
+        detail: "Đội, máy, người có mặt",
         icon: ShieldCheck,
         href: (code) => `/control?project=${code}`,
         gate: "/control",
@@ -168,7 +177,7 @@ const DOORS: { title: string; items: Door[] }[] = [
     items: [
       {
         label: "Thanh toán",
-        detail: "Đợt thanh toán sau nghiệm thu.",
+        detail: "Hồ sơ sau nghiệm thu",
         icon: Wallet,
         href: (code) => `/payments?project=${code}`,
         gate: "/payments",
@@ -176,7 +185,7 @@ const DOORS: { title: string; items: Door[] }[] = [
       },
       {
         label: "Sổ quỹ",
-        detail: "Thu chi của công trình này.",
+        detail: "Thu chi công trình",
         icon: Wallet,
         href: (code) => `/cash?book=${code}`,
         gate: "/cash",
@@ -333,17 +342,17 @@ export function ProjectGrid() {
       ) : null}
 
       {!loading && projects.length > 0 ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_25.5rem]">
           <section className="min-w-0" aria-live="polite">
             {current ? <ProjectPane project={current} live={progressById[current.name]} access={access} /> : null}
           </section>
-          <aside className="order-first rounded-2xl bg-white p-2 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:order-last lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          <aside className="order-first rounded-2xl bg-slate-200/70 p-2 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:order-last lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
             <div className="px-2 pt-1 pb-2">
               <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</p>
-              <label className="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-2 ring-1 ring-slate-200">
+              <label className="mt-2 flex items-center gap-2 rounded-xl bg-white px-2 ring-1 ring-slate-200">
                 <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
                 <input
-                  className="min-h-11 w-full bg-transparent text-sm outline-none"
+                  className="min-h-11 w-full bg-transparent text-base outline-none"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Tìm tên"
@@ -351,25 +360,28 @@ export function ProjectGrid() {
                 />
               </label>
             </div>
-            <ul className="max-h-52 space-y-1 overflow-y-auto lg:max-h-none" aria-label="Danh sách công trình">
-              {visible.length === 0 ? <li className="px-2 py-3 text-sm text-slate-500">Không thấy tên này.</li> : null}
-              {visible.map((project) => {
+            <ul className="overflow-hidden rounded-xl" aria-label="Danh sách công trình">
+              {visible.length === 0 ? <li className="bg-white px-3 py-3 text-base text-slate-500">Không thấy tên này.</li> : null}
+              {visible.map((project, index) => {
                 const on = project.name === selected;
                 const pending = progressById[project.name]?.pending_count || 0;
+                const stripe = index % 2 === 0 ? "bg-slate-200" : "bg-white";
                 return (
                   <li key={project.name}>
                     <button
                       type="button"
                       aria-pressed={on}
                       onClick={() => choose(project.name)}
-                      className={`flex w-full min-h-12 items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on ? "bg-slate-900 text-white" : "text-slate-900 hover:bg-slate-50"}`}
+                      className={`flex w-full min-h-[4.5rem] items-start gap-2 px-3 py-2.5 text-left ${on ? "bg-slate-900 text-white" : `${stripe} text-slate-900`}`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{project.project_name || project.name}</span>
-                        <span className={`block truncate text-xs ${on ? "text-slate-300" : "text-slate-500"}`}>{project.name}</span>
+                        <span className="block text-xl leading-snug font-semibold break-words">{project.project_name || project.name}</span>
+                        {project.project_name && project.project_name !== project.name ? (
+                          <span className={`mt-0.5 block text-sm leading-snug break-words ${on ? "text-slate-300" : "text-slate-600"}`}>{project.name}</span>
+                        ) : null}
                       </span>
                       {pending > 0 ? (
-                        <span className={`shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
+                        <span className={`mt-1 shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
                           {pending}
                         </span>
                       ) : null}
@@ -400,53 +412,48 @@ function ProjectPane({
   const groups = DOORS;
 
   return (
-    <div className="space-y-4">
-      <header className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold text-slate-900">{project.project_name || project.name}</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {project.name}
-              {project.customer ? ` · ${project.customer}` : ""}
-              {dates.length ? ` · ${dates.join(" → ")}` : ""}
-            </p>
-          </div>
-          <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.status)}`}>
+    <div className="space-y-2">
+      <header className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 text-base leading-snug font-bold break-words text-slate-900">{project.project_name || project.name}</h2>
+          <span className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${statusTone(project.status)}`}>
             {projectStatusLabel(project.status)}
           </span>
         </div>
-        <div className="mt-4">
-          <Progress value={pct} label={`Tiến độ ${progressLabel(project.progress_source)}`} />
-        </div>
+        <p className="text-xs text-slate-600">
+          {project.name}
+          {project.customer ? ` · ${project.customer}` : ""}
+          {dates.length ? ` · ${dates.join(" → ")}` : ""}
+          {` · ${pct}% ${progressLabel(project.progress_source)}`}
+        </p>
+        <Progress value={pct} className="mt-1" />
       </header>
       {groups.map((group) => (
-        <section key={group.title} className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
+        <section key={group.title}>
+          <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
+          <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6">
             {group.items.map((item) => {
               const Icon = item.icon;
               const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
-              const stat = allowed ? item.stat?.(project, live) : "Chưa được phân quyền";
+              const waiting = item.label === "Phiếu hiện trường" ? live?.pending_count || 0 : 0;
               const body = (
                 <>
-                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${allowed ? item.tone : "bg-slate-200 text-slate-500"}`}>
-                    <Icon className="size-5" aria-hidden />
+                  <span className={`relative flex size-8 items-center justify-center rounded-lg ${allowed ? item.tone : "bg-slate-200 text-slate-400"}`}>
+                    <Icon className="size-4" aria-hidden />
+                    {waiting > 0 ? <span className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-amber-400 px-1 text-[10px] leading-4 font-semibold text-slate-950">{waiting}</span> : null}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block font-semibold text-slate-900">{item.label}</span>
-                    <span className="mt-0.5 block text-sm leading-5 text-slate-600">{item.detail}</span>
-                    {stat ? <span className={`mt-1 block text-xs font-semibold ${allowed ? "text-slate-800" : "text-slate-500"}`}>{stat}</span> : null}
-                  </span>
+                  <span className="text-xs leading-tight font-semibold">{item.label}</span>
+                  <span className={`text-[10px] leading-tight ${allowed ? "text-slate-500" : "font-semibold text-slate-500"}`}>{allowed ? item.detail : "Chưa được phân quyền"}</span>
                 </>
               );
               return (
                 <li key={item.label}>
                   {allowed ? (
-                    <Link href={item.href(code)} className="flex min-h-24 gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-slate-400">
+                    <Link href={item.href(code)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-white px-1 py-1.5 text-center text-slate-900 ring-1 ring-slate-200 hover:ring-slate-400">
                       {body}
                     </Link>
                   ) : (
-                    <div className="flex min-h-24 gap-3 rounded-2xl bg-slate-100 p-3 opacity-60" aria-disabled="true">
+                    <div className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-slate-100 px-1 py-1.5 text-center text-slate-500" aria-disabled="true" aria-label={`${item.label}. Chưa được phân quyền`}>
                       {body}
                     </div>
                   )}

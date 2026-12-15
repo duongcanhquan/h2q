@@ -5,7 +5,7 @@ export default function GuidePage() {
   return (
     <AppShell
       title="Hướng dẫn"
-      subtitle="Đọc mục lục theo nhóm menu. Không thấy một mục nghĩa là ô chức năng đó chưa được tích."
+      subtitle="Đọc đúng mục của việc đang làm. Tên nút trong bài trùng chữ trên màn hình."
       wide
     >
       <UserGuide />

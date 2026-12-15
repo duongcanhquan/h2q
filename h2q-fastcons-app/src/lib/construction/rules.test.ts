@@ -13,6 +13,7 @@ import {
   assertQuoteRejection,
   quoteLinesFromFindings,
   assertScheduleSave,
+  workShift,
   assertSurveyDeploy,
   assertSurveyForward,
   assertSurveyPhoto,
@@ -167,6 +168,20 @@ test("thầu phụ lấy tỷ lệ giữ lại trên hợp đồng", () => {
   assert.equal(retentionPercentFor("chu_dau_tu", null, 5), 5);
   assert.equal(retentionPercentFor("thau_phu", 8, 5), 8);
   assert.throws(() => retentionPercentFor("thau_phu", null, 5), /Hợp đồng thầu phụ/);
+});
+
+test("ca chuẩn 07:30 đến 17:00 là đúng giờ, vào muộn hoặc quá 8 giờ là tăng ca", () => {
+  const onTime = workShift("07:30", "17:00");
+  assert.equal(onTime.late, false);
+  assert.equal(onTime.workedMinutes, 480);
+  assert.equal(onTime.overtimeMinutes, 0);
+  const late = workShift("08:00", "17:00");
+  assert.equal(late.late, true);
+  assert.equal(late.overtimeMinutes, 0);
+  const extra = workShift("07:30", "19:00");
+  assert.equal(extra.late, false);
+  assert.equal(extra.overtimeMinutes, 120);
+  assert.throws(() => workShift("17:00", "08:00"), /Giờ ra phải sau giờ vào/);
 });
 
 test("hôm nay chỉ đếm người có mặt", () => {

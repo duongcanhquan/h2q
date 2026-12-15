@@ -15,6 +15,8 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   const field = ["thi_cong"];
   assert.equal(canOpenPath("engineer", field, "/dashboard"), true);
   assert.equal(canOpenPath("engineer", field, "/schedule"), true);
+  assert.equal(canOpenPath("engineer", field, "/attendance"), true);
+  assert.equal(canOpenPath("engineer", ["kiem_soat"], "/attendance"), true);
   assert.equal(canOpenPath("engineer", field, "/estimate"), false);
   assert.equal(canOpenPath("engineer", field, "/cash"), false);
   assert.equal(canOpenPath("engineer", field, "/users"), false);

@@ -10,7 +10,6 @@ type Job = { id: string; title: string; cost: number; status: string; project_co
 type Pack = { id: string; code: string; name: string; budget: number; project_code: string };
 type Task = { id: string; code: string; subject: string; project_code: string };
 type Account = { id: string; full_name: string | null; email: string | null };
-type Presence = { id: string; project_code: string; worker_name: string; task_subject: string; work_date: string; status: string };
 type Machine = { id: string; code: string; name: string; kind: string | null; status: string; project_code: string };
 type Worker = { id: string; full_name: string; role_title: string | null; phone: string | null; photo_url: string | null; crew_name: string };
 
@@ -32,8 +31,6 @@ export function ControlBoard() {
   const [packages, setPackages] = useState<Pack[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [attendance, setAttendance] = useState<Presence[]>([]);
-  const [presentToday, setPresentToday] = useState(0);
   const [jobProject, setJobProject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,8 +47,6 @@ export function ControlBoard() {
       packages?: Pack[];
       tasks?: Task[];
       accounts?: Account[];
-      attendance?: Presence[];
-      present_today?: number;
     };
     if (!entry.ok) {
       setMessage(body.message || "Chưa có bảng điều hành. Chạy SQL mới trong Supabase.");
@@ -65,8 +60,6 @@ export function ControlBoard() {
     setPackages(body.packages || []);
     setTasks(body.tasks || []);
     setAccounts(body.accounts || []);
-    setAttendance(body.attendance || []);
-    setPresentToday(body.present_today || 0);
     setMessage("");
   }
 
@@ -99,8 +92,8 @@ export function ControlBoard() {
   return (
     <div className="space-y-4">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <p className="text-sm text-slate-700">Chọn một tab. Vai trò, đội, máy và điểm danh là bốn sổ riêng của cùng công trình.</p>
-      <DeskTabs tabs={["Vai trò", "Đội và việc", "Máy và người", "Có mặt"]}>
+      <p className="text-sm text-slate-700">Chọn một tab. Vai trò, đội và máy là ba sổ riêng. Giờ vào, giờ ra và tăng ca nằm ở Chấm công.</p>
+      <DeskTabs tabs={["Vai trò", "Đội và việc", "Máy và người"]}>
       {[
       <section key="role" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
         <h2 className="font-semibold text-slate-900">Vai trò trên từng công trình</h2>
@@ -231,7 +224,6 @@ export function ControlBoard() {
 
         <WorkerForm crews={crews} accounts={accounts} workers={workers} busy={busy} onSave={send} />
       </div>,
-      <AttendanceForm key="attendance" projects={projects} tasks={tasks} crews={crews} workers={workers} rows={attendance} presentToday={presentToday} busy={busy} onSave={send} />,
       ]}
       </DeskTabs>
     </div>
@@ -287,63 +279,5 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
         ))}
       </div>
     </form>
-  );
-}
-
-function AttendanceForm({ projects, tasks, crews, workers, rows, presentToday, busy, onSave }: {
-  projects: Project[];
-  tasks: Task[];
-  crews: Crew[];
-  workers: Worker[];
-  rows: Presence[];
-  presentToday: number;
-  busy: boolean;
-  onSave: (payload: Record<string, unknown>) => Promise<boolean | void>;
-}) {
-  const [project, setProject] = useState("");
-  return (
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="font-semibold">Có mặt theo ngày và hạng mục</h2>
-      <p className="mt-1 text-sm font-medium text-slate-800">Hôm nay có mặt: {presentToday} người</p>
-      <p className="mt-1 text-sm text-slate-600">Cùng một người, một công trình, một ngày thì lần ghi sau cập nhật lần trước.</p>
-      <form className="mt-3 grid gap-2 lg:grid-cols-3" onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        void onSave({
-          kind: "attendance",
-          project_code: data.get("project_code"),
-          task_id: data.get("task_id"),
-          crew_id: data.get("crew_id"),
-          worker_id: data.get("worker_id"),
-          work_date: data.get("work_date"),
-          status: data.get("status"),
-        });
-      }}>
-        <select name="project_code" required className="rounded-xl border border-slate-200 px-3 py-2" onChange={(event) => setProject(event.target.value)}>
-          <option value="">Công trình</option>
-          {projects.map((item) => <option key={item.id} value={item.code}>{item.code}</option>)}
-        </select>
-        <select name="task_id" className="rounded-xl border border-slate-200 px-3 py-2">
-          <option value="">Hạng mục</option>
-          {tasks.filter((task) => task.project_code === project).map((task) => <option key={task.id} value={task.id}>{task.subject}</option>)}
-        </select>
-        <select name="crew_id" className="rounded-xl border border-slate-200 px-3 py-2">
-          <option value="">Đội</option>
-          {crews.map((crew) => <option key={crew.id} value={crew.id}>{crew.name}</option>)}
-        </select>
-        <select name="worker_id" required className="rounded-xl border border-slate-200 px-3 py-2">
-          <option value="">Nhân sự</option>
-          {workers.map((worker) => <option key={worker.id} value={worker.id}>{worker.full_name}</option>)}
-        </select>
-        <input name="work_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="rounded-xl border border-slate-200 px-3 py-2" />
-        <select name="status" className="rounded-xl border border-slate-200 px-3 py-2">
-          <option>Có mặt</option><option>Nửa ngày</option><option>Vắng</option>
-        </select>
-        <button disabled={busy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Ghi có mặt</button>
-      </form>
-      <ul className="mt-3 space-y-1 text-sm text-slate-700">
-        {rows.map((row) => <li key={row.id}>{row.work_date} · {row.project_code} · {row.worker_name} · {row.status}{row.task_subject ? ` · ${row.task_subject}` : ""}</li>)}
-      </ul>
-    </section>
   );
 }

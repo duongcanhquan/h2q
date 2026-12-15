@@ -100,7 +100,7 @@ export function PendingApprovalsList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
-          {loading ? "Đang tải…" : `${items.length} phiếu chờ duyệt`}
+          {loading ? "Đang tải…" : `${items.length} phiếu khối lượng chờ duyệt`}
         </p>
         <button
           type="button"
@@ -136,7 +136,7 @@ export function PendingApprovalsList() {
       {!loading && items.length === 0 ? (
         <EmptyState
           title={canApprove ? "Không có phiếu chờ" : "Bạn chưa được giao duyệt"}
-          description={canApprove ? "Khi hiện trường gửi phiếu và bật chuyển duyệt, phiếu sẽ hiện ở đây." : "Cần được giao vai trò chỉ huy hoặc phụ trách trên công trình. Vai trò hệ thống không đủ."}
+          description={canApprove ? "Khi hiện trường gửi phiếu Thực hiện hoặc Nghiệm thu, phiếu nằm ở đây để người có ô Kiểm soát duyệt." : "Cần ô Kiểm soát và được vào đúng công trình. Phụ trách hiện trường không thay ô Kiểm soát."}
         />
       ) : null}
 

@@ -8,7 +8,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "thi_cong",
       label: "Thi công hiện trường",
       detail: "Làm việc trên công trình được phân công.",
-      opens: "Công trình, nhật ký, phiếu khối lượng, khảo sát khi được giao.",
+      opens: "Công trình, nhật ký, phiếu khối lượng, chấm công, khảo sát khi được giao.",
       closed: "Không duyệt phiếu, không thấy đơn giá, không vào sổ quỹ.",
     }],
   },
@@ -18,7 +18,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "kiem_soat",
       label: "Kiểm soát và điều hành",
       detail: "Duyệt và điều hành công trình mình được vào.",
-      opens: "Chờ duyệt và điều hành đội, thiết bị, nhân công.",
+      opens: "Duyệt phiếu khối lượng đã gửi, xác nhận chấm công, và điều hành đội, máy.",
       closed: "Không duyệt công trình chưa được phân công. Không thấy đơn giá.",
     }],
   },
@@ -111,6 +111,7 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/project")) return ["thi_cong"];
   if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
+  if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat"];
   const office = ["/manage", "/estimate", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
   if (office.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return ["quan_ly"];
   return null;
