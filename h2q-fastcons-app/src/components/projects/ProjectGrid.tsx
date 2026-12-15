@@ -372,7 +372,7 @@ export function ProjectGrid() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => choose(project.name)}
-                      className={`flex w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-[#EA580C] text-[#111111]" : `${stripe} text-slate-900`}`}
+                      className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-[#EA580C] text-[#111111]" : `${stripe} text-slate-900`}`}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-5 font-semibold break-words">{project.project_name || project.name}</span>

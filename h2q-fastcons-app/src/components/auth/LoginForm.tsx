@@ -81,6 +81,9 @@ export function LoginForm() {
           {loading ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
+      <p className="mt-4 text-center text-sm leading-6 text-slate-600">
+        Trên điện thoại, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon FastCons để mở như app.
+      </p>
     </div>
   );
 }

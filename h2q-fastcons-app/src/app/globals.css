@@ -123,6 +123,18 @@ a:active {
   filter: brightness(0.86);
 }
 
+.phone-tab,
+.phone-tab:active,
+.phone-bar a:active,
+.phone-bar button:active {
+  transform: none;
+  filter: none;
+}
+
+.phone-tab:active {
+  opacity: 0.72;
+}
+
 button:disabled {
   opacity: 0.55;
   cursor: progress;
@@ -147,6 +159,17 @@ button.is-working {
   font-size: 0.875rem;
   font-weight: 650;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+}
+
+@media (max-width: 1023px) {
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  .press-chip {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 button.is-working::after {

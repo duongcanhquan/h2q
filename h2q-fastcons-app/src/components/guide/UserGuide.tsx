@@ -48,13 +48,14 @@ export function UserGuide() {
           <li>Bấm <b>Đăng nhập</b>. Nút đổi thành <b>Đang đăng nhập…</b> thì đợi.</li>
           <li>Vào được thì mở Bảng điều khiển, hoặc mở lại trang vừa bấm trước khi bị đưa ra đăng nhập.</li>
           <li>Sai email hoặc mật khẩu thì có dòng đỏ <b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên mật khẩu thì nhờ admin đặt lại trong Người dùng.</li>
-          <li>Máy tính thoát bằng <b>Đăng xuất</b> cuối menu trái. Điện thoại bấm nút cửa ra ở góc phải phía trên.</li>
+          <li>Điện thoại: mở menu trình duyệt, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon FastCons. App mở thẳng bảng điều khiển, không còn thanh địa chỉ.</li>
+          <li>Máy tính thoát bằng <b>Đăng xuất</b> cuối menu trái. Điện thoại bấm nút cửa ra ở góc phải thanh trên.</li>
         </ol>
       </article>
 
       <article id="man-hinh" className="guide-section">
         <h2>2. Menu và quyền</h2>
-        <p>Máy tính có cột menu bên trái. Bấm tên nhóm để mở hoặc khép. Điện thoại có hàng nút dưới cùng và nút Mục khác. Mỗi người chỉ thấy nhóm mình được tích.</p>
+        <p>Máy tính có cột menu bên trái. Bấm tên nhóm để mở hoặc khép. Điện thoại có thanh dưới cùng, giống app: <b>Tổng quan</b>, <b>Công trình</b>, <b>Duyệt</b>, <b>Tài khoản</b>, <b>Thêm</b>. Mục đang mở đổi màu chữ. Bấm <b>Thêm</b> để kéo tấm menu lên, bấm <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên. Mỗi người chỉ thấy việc được tích.</p>
         <ol>
           <li><b>Thi công</b>: Công trình, Chấm công, Thực địa. Ghi nhật ký, gửi phiếu khối lượng, cập nhật ngày làm thực tế, ghi giờ vào ra, khảo sát khi được giao. Không duyệt phiếu, không thấy đơn giá.</li>
           <li><b>Kiểm soát</b>: Duyệt phiếu, Chấm công, Điều hành đội. Duyệt phiếu là duyệt số khối lượng. Chấm công là xác nhận giờ. Điều hành đội là xếp đội và máy.</li>
@@ -74,8 +75,8 @@ export function UserGuide() {
         <h2>3. Màn Công trình</h2>
         <p>Sau khi đăng nhập, màn đầu là <b>Bảng điều khiển</b>. Nhóm Thi công, bấm <b>Công trình</b> để vào nhật ký và phiếu. Danh sách chỉ có công trình tài khoản này được phân công. Admin thấy mọi công trình.</p>
         <ol>
-          <li>Cột bên phải là tên công trình, nền xám và nền trắng xen kẽ. Tên dài xuống dòng. Dòng đang chọn nền đậm. Số vàng là số phiếu khối lượng đang chờ duyệt của công trình đó.</li>
-          <li>Trên điện thoại, danh sách tên nằm phía trên.</li>
+          <li>Cột bên phải là tên công trình, nền xám và nền trắng xen kẽ. Tên dài xuống dòng. Dòng đang chọn nền cam, chữ đen. Số nhỏ là số phiếu khối lượng đang chờ duyệt của công trình đó.</li>
+          <li>Trên điện thoại, danh sách tên nằm phía trên. Mỗi dòng đủ cao để bấm bằng ngón tay.</li>
           <li>Bấm một tên. Phần còn lại là các cửa của công trình đó, mỗi cửa một icon và một dòng nói cửa đó làm gì.</li>
           <li><b>Nhật ký</b> ghi việc trong ngày. <b>Phiếu hiện trường</b> gửi số đã làm hoặc số nghiệm thu. <b>Tiến độ</b> ghi ngày làm thực tế. <b>Chấm công</b> ghi giờ vào và giờ ra. Các cửa này mở khi có ô Thi công. Chấm công cũng mở với ô Kiểm soát.</li>
           <li><b>Duyệt phiếu</b> là chỗ người kiểm soát đồng ý hoặc từ chối phiếu khối lượng. <b>Điều hành đội</b> là chỗ xếp đội và máy. Hai cửa này cần ô Kiểm soát.</li>
@@ -292,7 +293,7 @@ export function UserGuide() {
         <h2>19. Khi gặp vướng</h2>
         <ol>
           <li><b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên thì admin đặt mật khẩu mới trong Người dùng.</li>
-          <li><b>Bấm nút mà chưa thấy gì.</b> Dòng dưới màn hiện <b>Đã nhận</b> rồi <b>Đang xử lý…</b>. Đợi đến <b>Đã xử lý</b>.</li>
+          <li><b>Bấm nút mà chưa thấy gì.</b> Dòng hiện <b>Đã nhận</b> rồi <b>Đang xử lý…</b>. Đợi đến <b>Đã xử lý</b>. Trên điện thoại, dòng này nằm phía trên thanh tab.</li>
           <li><b>Đang tải rất lâu.</b> Bấm Làm mới hoặc tải lại. Nhật ký mất mạng vẫn nằm trên máy và gửi khi có mạng.</li>
           <li><b>Chưa có dự án</b> ở Công trình. Phân công công trình và để trạng thái đang thi công.</li>
           <li><b>Cửa mờ, chữ Chưa được phân quyền.</b> Thiếu ô. Phụ trách công trình không thay ô Kiểm soát, Quản lý, Báo giá hay Kế toán.</li>

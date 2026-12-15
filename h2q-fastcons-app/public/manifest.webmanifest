@@ -2,10 +2,13 @@
   "name": "H2Q FastCons",
   "short_name": "FastCons",
   "description": "Nhật ký thi công hiện trường H2Q",
-  "start_url": "/",
+  "start_url": "/overview",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f4ef",
-  "theme_color": "#f59e0b",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#F8FAFC",
+  "theme_color": "#F8FAFC",
   "lang": "vi",
   "icons": [
     {

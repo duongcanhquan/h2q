@@ -417,18 +417,24 @@ export function AppShell({
 
       <div className="flex min-h-full min-w-0 flex-1 flex-col">
         {/* Mobile top bar only — desktop uses sidebar, no duplicate horizontal menu */}
-        <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:hidden">
-          <div className="mx-auto flex max-w-6xl items-center gap-3">
-            <img src="/h2q-mark.webp" alt="" className="size-11 shrink-0 object-contain" />
-            <h1 className="min-w-0 flex-1 truncate text-base font-bold text-slate-900">{title || activeLabel}</h1>
+        <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white pt-[env(safe-area-inset-top)] lg:hidden">
+          <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2">
+            {backHref ? (
+              <Link href={backHref} className="phone-tab flex size-11 items-center justify-center text-[#9A3412]" aria-label="Quay lại">
+                <ArrowLeft className="size-6" aria-hidden strokeWidth={1.75} />
+              </Link>
+            ) : (
+              <img src="/h2q-mark.webp" alt="" className="size-9 shrink-0 object-contain" />
+            )}
+            <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-slate-950">{title || activeLabel}</h1>
             <form onSubmit={onLogout}>
               <button
                 type="submit"
                 disabled={busy}
-                className="btn btn-ghost size-11 !min-h-0 !p-0 text-slate-600"
+                className="phone-tab flex size-11 items-center justify-center text-slate-600"
                 aria-label="Đăng xuất"
               >
-                <LogOut className="size-5" />
+                <LogOut className="size-5" aria-hidden strokeWidth={1.75} />
               </button>
             </form>
           </div>
@@ -490,22 +496,25 @@ export function AppShell({
           )}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden" aria-label="Điều hướng chính">
-          <div className="mx-auto flex max-w-lg items-stretch justify-between gap-1">
+        <nav className="phone-bar fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Điều hướng chính">
+          <div className="mx-auto flex h-14 max-w-lg items-stretch">
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
+              const short = item.href === "/approvals" ? "Duyệt" : item.label;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
                   onTouchStart={() => prefetchRoute(item.href)}
-                  className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold leading-tight ${
-                    active ? "bg-[#EA580C] text-[#111111]" : "text-slate-600"
+                  className={`phone-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-xs font-semibold ${
+                    active ? "text-[#9A3412]" : "text-slate-600"
                   }`}
                 >
-                  <Icon className="size-5" aria-hidden strokeWidth={1.75} />
-                  <span className="text-center">{item.label}</span>
+                  <Icon className="size-6" aria-hidden strokeWidth={1.75} />
+                  <span className="max-w-full truncate">{short}</span>
                 </Link>
               );
             })}
@@ -514,27 +523,30 @@ export function AppShell({
               aria-expanded={menuOpen}
               aria-controls="phone-menu"
               onClick={() => setMenuOpen(true)}
-              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold leading-tight ${
+              className={`phone-tab flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-xs font-semibold ${
                 menuOpen || !PHONE_TABS.some((item) => phoneTabOn(pathname, item.href))
-                  ? "bg-[#EA580C] text-[#111111]"
+                  ? "text-[#9A3412]"
                   : "text-slate-600"
               }`}
             >
-              <Menu className="size-5" aria-hidden strokeWidth={1.75} />
-              <span className="text-center">Mục khác</span>
+              <Menu className="size-6" aria-hidden strokeWidth={1.75} />
+              <span className="max-w-full truncate">Thêm</span>
             </button>
           </div>
         </nav>
 
         {menuOpen ? (
-          <div id="phone-menu" className="fixed inset-0 z-30 flex flex-col bg-white lg:hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-              <p className="text-base font-bold text-slate-900">Mục khác</p>
-              <button type="button" className="btn btn-secondary min-h-11 px-4" onClick={() => setMenuOpen(false)}>
+          <div className="fixed inset-0 z-30 lg:hidden">
+            <button type="button" className="absolute inset-0 bg-slate-950/40" aria-label="Đóng menu" onClick={() => setMenuOpen(false)} />
+            <div id="phone-menu" role="dialog" aria-modal="true" aria-label="Mục khác" className="absolute inset-x-0 bottom-0 flex max-h-[min(85dvh,40rem)] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
+            <div className="relative flex h-14 shrink-0 items-center justify-center px-4">
+              <span className="absolute top-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
+              <p className="text-base font-semibold text-slate-950">Mục khác</p>
+              <button type="button" className="phone-tab absolute right-2 flex h-11 items-center px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setMenuOpen(false)}>
                 Đóng
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="flex-1 overflow-y-auto px-3 py-2">
               {groups.map((group) => (
                 <section key={group.label} className="mb-4">
                   <p className="px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-500">{group.label}</p>
@@ -546,6 +558,7 @@ export function AppShell({
                         <Link
                           key={item.href}
                           href={item.href}
+                          onClick={() => setMenuOpen(false)}
                           onTouchStart={() => prefetchRoute(item.href)}
                           className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
                             on ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
@@ -559,6 +572,7 @@ export function AppShell({
                   </div>
                 </section>
               ))}
+            </div>
             </div>
           </div>
         ) : null}
