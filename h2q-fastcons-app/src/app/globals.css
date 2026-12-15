@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #e8eef6;
-  --foreground: #0f172a;
-  --brand: #1d4ed8;
-  --brand-deep: #1e3a8a;
-  --brand-soft: #dbeafe;
+  --background: #f8fafc;
+  --foreground: #334155;
+  --brand: #ea580c;
+  --brand-deep: #9a3412;
+  --brand-soft: #fff7ed;
   --ink: #0f172a;
-  --muted: #64748b;
-  --panel: rgba(255, 255, 255, 0.72);
+  --on-accent: #111111;
+  --muted: #475569;
+  --panel: #ffffff;
   --panel-solid: #ffffff;
-  --line: rgba(148, 163, 184, 0.35);
-  --glass: rgba(255, 255, 255, 0.55);
-  --glass-strong: rgba(255, 255, 255, 0.78);
-  --glass-dark: rgba(15, 23, 42, 0.72);
-  --shadow: 0 10px 30px rgba(30, 58, 138, 0.08);
+  --line: #e2e8f0;
+  --glass: #ffffff;
+  --glass-strong: #ffffff;
+  --glass-dark: #0f172a;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   --radius: 16px;
   --type: 1rem;
 }
@@ -22,8 +23,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: ui-monospace, "Cascadia Mono", monospace;
 }
 
 html {
@@ -31,12 +32,9 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(900px 420px at 12% -10%, rgba(59, 130, 246, 0.22), transparent 55%),
-    radial-gradient(700px 380px at 100% 0%, rgba(14, 165, 233, 0.14), transparent 50%),
-    linear-gradient(180deg, #f8fbff 0%, var(--background) 40%, #e2e8f0 100%);
+  background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), "Segoe UI", sans-serif;
+  font-family: var(--font-inter), "Segoe UI", sans-serif;
   font-size: var(--type);
   line-height: 1.5;
   min-height: 100%;
@@ -51,6 +49,12 @@ textarea {
   letter-spacing: 0;
 }
 
+a,
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
 h1,
 h2,
 h3 {
@@ -63,20 +67,16 @@ h3 {
 /* —— Glass surfaces —— */
 .glass,
 .glass-card {
-  background: var(--glass-strong);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
 }
 
 .glass-soft {
-  background: var(--glass);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .page-head {
@@ -175,14 +175,13 @@ button.is-working::after {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #2563eb, var(--brand));
-  color: #fff;
-  border-color: rgba(29, 78, 216, 0.4);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+  background: var(--brand);
+  color: var(--on-accent);
+  border-color: #c2410c;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+  background: #c2410c;
 }
 
 .btn-secondary {
@@ -193,8 +192,8 @@ button.is-working::after {
 }
 
 .btn-secondary:hover {
-  background: #fff;
-  border-color: rgba(37, 99, 235, 0.35);
+  background: var(--brand-soft);
+  border-color: #fdba74;
 }
 
 .btn-ghost {
@@ -215,10 +214,9 @@ button.is-working::after {
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.85);
+  background: #fff;
   padding: 0 0.875rem;
   outline: none;
-  backdrop-filter: blur(8px);
 }
 
 .field:focus,
@@ -226,8 +224,8 @@ button.is-working::after {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: rgba(37, 99, 235, 0.55);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.28);
 }
 
 /* Remap legacy Tailwind color utilities used across boards */
@@ -236,16 +234,42 @@ a.bg-slate-900,
 button.bg-stone-900,
 a.bg-stone-900,
 button.bg-amber-500,
-a.bg-amber-500,
-span.bg-amber-500 {
-  background: linear-gradient(180deg, #2563eb, #1d4ed8) !important;
-  color: #fff !important;
+a.bg-amber-500 {
+  background: var(--brand) !important;
+  color: var(--on-accent) !important;
   border-radius: 12px;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+  box-shadow: none;
 }
 
-a.text-amber-700 {
-  color: var(--brand) !important;
+button.bg-slate-900 *,
+a.bg-slate-900 *,
+button.bg-amber-500 *,
+a.bg-amber-500 * {
+  color: inherit !important;
+}
+
+a.text-amber-700,
+a.text-blue-700,
+.text-blue-600,
+.text-blue-700,
+.text-blue-800 {
+  color: var(--brand-deep) !important;
+}
+
+.bg-blue-50,
+.hover\:bg-blue-50:hover,
+.hover\:bg-blue-50\/80:hover {
+  background-color: var(--brand-soft) !important;
+}
+
+.door-tile {
+  background: var(--ink);
+  color: #fff;
+}
+
+.door-tile-accent {
+  background: var(--brand);
+  color: var(--on-accent);
 }
 
 .ring-amber-500,
@@ -259,9 +283,8 @@ a.text-amber-700 {
   overflow-x: auto;
   padding: 0.25rem;
   border-radius: 14px;
-  background: var(--glass);
+  background: #fff;
   border: 1px solid var(--line);
-  backdrop-filter: blur(12px);
 }
 
 .desk-tabs button {
@@ -276,9 +299,8 @@ a.text-amber-700 {
 }
 
 .desk-tabs button.is-on {
-  background: linear-gradient(180deg, #2563eb, #1d4ed8);
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+  background: var(--brand);
+  color: var(--on-accent);
 }
 
 .desk-tabs button:hover,
@@ -290,11 +312,9 @@ a.text-amber-700 {
 .rounded-2xl.bg-white,
 .rounded-3xl.bg-white,
 .rounded-xl.bg-white {
-  background: var(--glass-strong) !important;
+  background: #fff !important;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -318,10 +338,10 @@ a.text-amber-700 {
   scroll-margin-top: 4.5rem;
   margin-top: 1rem;
   border-radius: 1rem;
-  background: #fffdf8;
+  background: #fff;
   padding: 1.25rem 1.25rem 1.35rem;
-  box-shadow: 0 1px 0 rgba(20, 24, 29, 0.04);
-  outline: 1px solid #c9c0b2;
+  box-shadow: var(--shadow);
+  outline: 1px solid var(--line);
 }
 
 .guide-section h2 {
@@ -364,8 +384,8 @@ a.text-amber-700 {
   margin-top: 1rem;
   display: grid;
   gap: 0.45rem;
-  border-left: 4px solid #f5b301;
-  background: #fff8e1;
+  border-left: 4px solid var(--brand);
+  background: var(--brand-soft);
   padding: 0.8rem 0.9rem;
 }
 

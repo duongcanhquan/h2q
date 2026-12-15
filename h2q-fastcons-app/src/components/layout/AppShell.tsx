@@ -352,7 +352,7 @@ export function AppShell({
 
   return (
     <div className="min-h-full lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200/70 bg-white/70 px-3 py-4 backdrop-blur-xl lg:flex lg:flex-col">
+      <aside className="hidden w-64 shrink-0 border-r border-[#E2E8F0] bg-white px-3 py-4 lg:flex lg:flex-col">
         <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto mb-5 h-auto w-36" />
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
@@ -364,8 +364,8 @@ export function AppShell({
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.label)}
-                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[11px] font-bold uppercase tracking-wide ${
-                    active ? "text-blue-700" : "text-slate-500"
+                  className={`flex min-h-11 w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-semibold uppercase tracking-wide ${
+                    active ? "text-[#9A3412]" : "text-slate-500"
                   }`}
                 >
                   <span>{group.label}</span>
@@ -385,13 +385,13 @@ export function AppShell({
                           onMouseEnter={() => prefetchRoute(item.href)}
                           onFocus={() => prefetchRoute(item.href)}
                           onTouchStart={() => prefetchRoute(item.href)}
-                          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors ${
+                          className={`flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 ${
                             on
-                              ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/20"
-                              : "text-slate-700 hover:bg-blue-50/80"
+                              ? "bg-[#EA580C] text-[#111111]"
+                              : "text-slate-800 hover:bg-[#FFF7ED]"
                           }`}
                         >
-                          <Icon className="size-4 shrink-0 opacity-90" />
+                          <Icon className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
                           {item.label}
                         </Link>
                       );
@@ -417,7 +417,7 @@ export function AppShell({
 
       <div className="flex min-h-full min-w-0 flex-1 flex-col">
         {/* Mobile top bar only — desktop uses sidebar, no duplicate horizontal menu */}
-        <header className="sticky top-0 z-20 border-b border-slate-200/60 bg-white/80 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             <img src="/h2q-mark.webp" alt="" className="size-11 shrink-0 object-contain" />
             <h1 className="min-w-0 flex-1 truncate text-base font-bold text-slate-900">{title || activeLabel}</h1>
@@ -450,7 +450,7 @@ export function AppShell({
               {backHref ? (
                 <Link
                   href={backHref}
-                  className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
+                  className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#9A3412] hover:text-[#7C2D12]"
                 >
                   <ArrowLeft className="size-3.5" />
                   Quay lại
@@ -476,7 +476,7 @@ export function AppShell({
                         onMouseEnter={() => prefetchRoute(link.href)}
                         onFocus={() => prefetchRoute(link.href)}
                         className={`inline-flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-sm font-semibold ${
-                          on ? "bg-slate-900 text-white" : "bg-white text-slate-800 ring-1 ring-slate-200"
+                          on ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-[#E2E8F0]"
                         }`}
                       >
                         {link.label}
@@ -490,7 +490,7 @@ export function AppShell({
           )}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/70 bg-white/90 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden" aria-label="Điều hướng chính">
           <div className="mx-auto flex max-w-lg items-stretch justify-between gap-1">
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
@@ -501,10 +501,10 @@ export function AppShell({
                   href={item.href}
                   onTouchStart={() => prefetchRoute(item.href)}
                   className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold leading-tight ${
-                    active ? "bg-blue-600 text-white shadow-md shadow-blue-500/25" : "text-slate-600"
+                    active ? "bg-[#EA580C] text-[#111111]" : "text-slate-600"
                   }`}
                 >
-                  <Icon className="size-5" />
+                  <Icon className="size-5" aria-hidden strokeWidth={1.75} />
                   <span className="text-center">{item.label}</span>
                 </Link>
               );
@@ -516,11 +516,11 @@ export function AppShell({
               onClick={() => setMenuOpen(true)}
               className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold leading-tight ${
                 menuOpen || !PHONE_TABS.some((item) => phoneTabOn(pathname, item.href))
-                  ? "bg-blue-600 text-white shadow-md shadow-blue-500/25"
+                  ? "bg-[#EA580C] text-[#111111]"
                   : "text-slate-600"
               }`}
             >
-              <Menu className="size-5" />
+              <Menu className="size-5" aria-hidden strokeWidth={1.75} />
               <span className="text-center">Mục khác</span>
             </button>
           </div>
@@ -548,10 +548,10 @@ export function AppShell({
                           href={item.href}
                           onTouchStart={() => prefetchRoute(item.href)}
                           className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
-                            on ? "bg-blue-600 text-white" : "text-slate-800 active:bg-blue-50"
+                            on ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
                           }`}
                         >
-                          <Icon className="size-5 shrink-0" />
+                          <Icon className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
                           {item.label}
                         </Link>
                       );

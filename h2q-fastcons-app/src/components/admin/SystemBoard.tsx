@@ -102,7 +102,7 @@ export function SystemBoard() {
             <p className="mt-2 text-sm text-slate-500">Chưa gắn hồ sơ này với người trong Điều hành đội, nên chưa có giờ công cá nhân.</p>
           )}
           <p className="mt-2 text-sm">
-            <Link href="/account" className="font-medium text-blue-700 hover:underline">Sửa ảnh, họ tên và mật khẩu</Link>
+            <Link href="/account" className="font-medium text-[#9A3412] hover:underline">Sửa ảnh, họ tên và mật khẩu</Link>
           </p>
         </article>
         <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
@@ -143,7 +143,7 @@ export function SystemBoard() {
         <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="text-base font-semibold text-slate-950">{board.company ? "Hồ sơ thanh toán toàn công ty" : "Hồ sơ thanh toán công trình được giao"}</h2>
           <p className="mt-2 text-sm text-slate-700">{board.money.open} hồ sơ đang nháp hoặc đã trình, tổng thực nhận {moneyText} đ.</p>
-          <p className="mt-1 text-sm"><Link href="/payments" className="font-medium text-blue-700 hover:underline">Mở thanh toán</Link></p>
+          <p className="mt-1 text-sm"><Link href="/payments" className="font-medium text-[#9A3412] hover:underline">Mở thanh toán</Link></p>
         </section>
       ) : null}
 
@@ -179,8 +179,8 @@ export function SystemBoard() {
                   )}
                   <span className="shrink-0 font-semibold text-slate-900">{row.percent}%</span>
                 </div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.max(0, Math.min(100, row.percent))}%` }} />
+                <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, row.percent))}%` }} />
                 </div>
                 {row.pending > 0 ? <p className="mt-1 text-xs text-amber-800">{row.pending} phiếu chờ duyệt</p> : null}
               </li>
@@ -198,7 +198,7 @@ export function SystemBoard() {
                   <span className="text-slate-700">{item.label}</span>
                   <span className="font-semibold text-slate-950">{item.count}</span>
                 </div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-100">
                   <div className={`h-full rounded-full ${TONE[item.label] || "bg-slate-500"}`} style={{ width: `${Math.round((item.count / statusMax) * 100)}%` }} />
                 </div>
               </li>
@@ -212,7 +212,7 @@ export function SystemBoard() {
                 <span className="text-slate-700">{item.label}</span>
                 <span className="font-semibold text-slate-950">{item.count}</span>
                 <span className="h-2 w-16 overflow-hidden rounded-full bg-slate-100">
-                  <span className="block h-full bg-sky-600" style={{ width: `${Math.round((item.count / fieldMax) * 100)}%` }} />
+                  <span className="block h-full bg-[#0F172A]" style={{ width: `${Math.round((item.count / fieldMax) * 100)}%` }} />
                 </span>
               </li>
             ))}

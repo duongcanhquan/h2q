@@ -64,7 +64,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: BookOpen,
         href: (code) => `/project/${code}/diary`,
         gate: "/project",
-        tone: "bg-amber-500 text-slate-950",
+        tone: "door-tile door-tile-accent",
       },
       {
         label: "Phiếu hiện trường",
@@ -72,7 +72,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: ClipboardList,
         href: (code) => `/project/${code}/report`,
         gate: "/project",
-        tone: "bg-slate-900 text-white",
+        tone: "door-tile",
         stat: (_project, live) =>
           live
             ? `Đã duyệt ${live.synced_count} · chờ ${live.pending_count} · từ chối ${live.failed_count}`
@@ -84,7 +84,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: CalendarRange,
         href: (code) => `/schedule?project=${code}`,
         gate: "/schedule",
-        tone: "bg-slate-900 text-white",
+        tone: "door-tile",
         stat: (project) => `${projectPercent(project)}% ${progressLabel(project.progress_source)}`,
       },
       {
@@ -93,7 +93,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: Clock,
         href: (code) => `/attendance?project=${code}`,
         gate: "/attendance",
-        tone: "bg-slate-900 text-white",
+        tone: "door-tile",
       },
     ],
   },
@@ -106,7 +106,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: Calculator,
         href: (code) => `/estimate?project=${code}`,
         gate: "/estimate",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Báo cáo",
@@ -114,7 +114,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: BarChart3,
         href: (code) => `/cost?project=${code}`,
         gate: "/cost",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Phát sinh",
@@ -122,7 +122,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: PlusCircle,
         href: (code) => `/changes?project=${code}`,
         gate: "/changes",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Giao thầu",
@@ -130,7 +130,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: FileSignature,
         href: (code) => `/contracts?project=${code}`,
         gate: "/contracts",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Gói việc",
@@ -138,7 +138,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: Package,
         href: (code) => `/packages?project=${code}`,
         gate: "/packages",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Sổ công trình",
@@ -146,7 +146,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: LayoutDashboard,
         href: (code) => `/manage/${code}`,
         gate: "/manage",
-        tone: "bg-blue-700 text-white",
+        tone: "door-tile",
       },
     ],
   },
@@ -159,7 +159,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: CheckSquare,
         href: () => "/approvals",
         gate: "/approvals",
-        tone: "bg-emerald-700 text-white",
+        tone: "door-tile",
         stat: (_project, live) => (live ? `${live.pending_count} phiếu chờ của công trình này` : "Chưa thấy phiếu chờ."),
       },
       {
@@ -168,7 +168,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: ShieldCheck,
         href: (code) => `/control?project=${code}`,
         gate: "/control",
-        tone: "bg-emerald-700 text-white",
+        tone: "door-tile",
       },
     ],
   },
@@ -181,7 +181,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: Wallet,
         href: (code) => `/payments?project=${code}`,
         gate: "/payments",
-        tone: "bg-slate-700 text-white",
+        tone: "door-tile",
       },
       {
         label: "Sổ quỹ",
@@ -189,7 +189,7 @@ const DOORS: { title: string; items: Door[] }[] = [
         icon: Wallet,
         href: (code) => `/cash?book=${code}`,
         gate: "/cash",
-        tone: "bg-slate-700 text-white",
+        tone: "door-tile",
       },
     ],
   },
@@ -372,16 +372,16 @@ export function ProjectGrid() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => choose(project.name)}
-                      className={`flex w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-slate-900 text-white" : `${stripe} text-slate-900`}`}
+                      className={`flex w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-[#EA580C] text-[#111111]" : `${stripe} text-slate-900`}`}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-5 font-semibold break-words">{project.project_name || project.name}</span>
                         {project.project_name && project.project_name !== project.name ? (
-                          <span className={`mt-0.5 block text-xs leading-5 break-words ${on ? "text-slate-300" : "text-slate-600"}`}>{project.name}</span>
+                          <span className={`mt-0.5 block text-xs leading-5 break-words ${on ? "text-[#431407]" : "text-slate-600"}`}>{project.name}</span>
                         ) : null}
                       </span>
                       {pending > 0 ? (
-                        <span className={`mt-0.5 shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
+                        <span className={`mt-0.5 shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-[#111111] text-white" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
                           {pending}
                         </span>
                       ) : null}
@@ -442,7 +442,7 @@ function ProjectPane({
               const body = (
                 <>
                   <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${allowed ? item.tone : "bg-slate-200 text-slate-500"}`}>
-                    <Icon className="size-5" aria-hidden />
+                    <Icon className="size-5" aria-hidden strokeWidth={1.75} />
                   </span>
                   <span className="min-w-0">
                     <span className={`block font-semibold ${allowed ? "text-slate-900" : "text-slate-600"}`}>{item.label}</span>
