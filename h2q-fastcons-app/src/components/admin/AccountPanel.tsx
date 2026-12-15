@@ -112,7 +112,7 @@ export function AccountPanel() {
     : (profile?.duties || []).map((duty) => dutyLabel(duty)).join(", ") || "Chưa được giao việc";
 
   return (
-    <div className="grid max-w-xl gap-3">
+    <div className="grid items-start gap-3 lg:grid-cols-2">
       {error ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{error}</p> : null}
       {message ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">{message}</p> : null}
 

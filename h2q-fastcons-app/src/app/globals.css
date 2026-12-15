@@ -311,7 +311,8 @@ a.text-blue-700,
 }
 
 .desk-tabs button {
-  min-height: 40px;
+  flex: 1 0 auto;
+  min-height: 44px;
   border: 0;
   border-radius: 10px;
   background: transparent;

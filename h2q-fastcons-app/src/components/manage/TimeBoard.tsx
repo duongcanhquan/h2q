@@ -122,6 +122,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   return (
     <div className="space-y-3">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
+      <div className="grid items-start gap-3 xl:grid-cols-2">
       <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
         <h2 className="font-semibold">Ghi giờ</h2>
         <p className="mt-1 text-sm text-slate-600">Ca chuẩn 07:30–17:00, trừ 90 phút nghỉ trưa, đủ 8 giờ. Vào sau 07:30 là muộn. Làm quá 8 giờ là tăng ca. Người thi công hoặc kiểm soát được vào công trình thì ghi. Người kiểm soát bấm Xác nhận để chốt.</p>
@@ -163,6 +164,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
           ))}
         </ul>
       </section>
+      </div>
 
       <section className="overflow-x-auto rounded-2xl bg-white p-4 ring-1 ring-slate-200">
         <table className="w-full min-w-[720px] text-left text-sm">

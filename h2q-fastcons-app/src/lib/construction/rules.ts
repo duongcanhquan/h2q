@@ -64,6 +64,38 @@ export function todayInHoChiMinh(now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
+export function projectPhase(input: {
+  status?: string | null;
+  gate?: string | null;
+  expectedStart?: string | null;
+  today: string;
+}): { code: string; label: string } {
+  const status = (input.status || "Open").toLowerCase();
+  if (status.includes("complet")) return { code: "xong", label: "Hoàn thành" };
+  if (status.includes("hold")) return { code: "tam_dung", label: "Tạm dừng" };
+  if (status.includes("cancel")) return { code: "huy", label: "Đã hủy" };
+  const gate = input.gate || "da_valid";
+  if (gate === "thuc_dia") return { code: "thuc_dia", label: "Đang thực địa" };
+  if (gate === "cho_valid") return { code: "cho_valid", label: "Chờ xác nhận triển khai" };
+  const start = (input.expectedStart || "").slice(0, 10);
+  if (start && start > input.today) return { code: "sap_bat_dau", label: "Sắp bắt đầu" };
+  return { code: "dang_trien_khai", label: "Đang triển khai" };
+}
+
+export function projectShelfRank(phase?: string | null) {
+  if (phase === "sap_bat_dau" || phase === "cho_valid") return 1;
+  if (phase === "xong") return 2;
+  return 0;
+}
+
+export function finishedTooOld(phase: string | null | undefined, end: string | null | undefined, today: string) {
+  if (phase !== "xong") return false;
+  const day = (end || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+  const span = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`);
+  return span / 86400000 > 30;
+}
+
 export function onHand(moves: { kind: string; status: string; qty: number }[]): number {
   return moves.reduce((sum, move) => {
     if (move.status !== "posted") return sum;

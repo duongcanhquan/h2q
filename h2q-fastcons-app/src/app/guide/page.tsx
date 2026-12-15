@@ -5,7 +5,7 @@ export default function GuidePage() {
   return (
     <AppShell
       title="Hướng dẫn"
-      subtitle="Đọc đúng mục của việc đang làm. Tên nút trong bài trùng chữ trên màn hình."
+      subtitle="Bấm đúng việc đang làm."
       wide
     >
       <UserGuide />

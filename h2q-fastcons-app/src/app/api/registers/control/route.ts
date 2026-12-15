@@ -76,7 +76,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.kind === "attendance") return markAttendance(body);
-  const gate = await requireDuty("kiem_soat");
+  const gate = await requireDuty("nhan_su");
   if (!gate.user || !gate.supabase) return gate.response;
   try {
     if (body?.kind === "role") {

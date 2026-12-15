@@ -148,6 +148,8 @@ export function UserAdmin() {
       <p className="text-sm text-slate-600">
         Admin sửa được mọi tài khoản, kể cả tài khoản admin, và luôn mở đủ chức năng. Tài khoản thường chỉ làm đúng ô được tích và công trình được phân công.
       </p>
+      <div className={`grid items-start gap-4 ${editing ? "xl:grid-cols-[minmax(18rem,0.7fr)_minmax(0,1.3fr)]" : ""}`}>
+      <div className="space-y-3">
       <button
         type="button"
         onClick={openCreate}
@@ -156,7 +158,7 @@ export function UserAdmin() {
         Thêm người
       </button>
 
-      <ul className="space-y-2">
+      <ul className={editing ? "space-y-2" : "grid gap-2 md:grid-cols-2 xl:grid-cols-3"}>
         {people.map((person) => (
           <li key={person.id}>
             <button
@@ -176,6 +178,7 @@ export function UserAdmin() {
           </li>
         ))}
       </ul>
+      </div>
 
       {editing ? (
         <form onSubmit={onSubmit} className="space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -215,8 +218,8 @@ export function UserAdmin() {
             />
             <span>Admin hệ thống. Thấy mọi phần, kể cả kiểm toán và quỹ văn phòng. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
           </label>
-          <fieldset className="space-y-3">
-            <legend className="text-sm font-medium text-slate-700">Chức năng được làm</legend>
+          <fieldset className="grid gap-3 lg:grid-cols-2">
+            <legend className="text-sm font-medium text-slate-700 lg:col-span-2">Chức năng được làm</legend>
             {DUTY_GROUPS.map((group) => (
               <div key={group.group} className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3">
                 <p className="text-sm font-semibold text-slate-900">{group.group}</p>
@@ -282,6 +285,7 @@ export function UserAdmin() {
           </button>
         </form>
       ) : null}
+      </div>
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { surveyFailure } from "@/lib/data/surveys";
 import { assertSurveyPhoto } from "@/lib/construction/rules";
-import { shrinkImage } from "@/lib/media/shrink";
 import { storeFile } from "@/lib/storage/files";
 import type { SurveyRow } from "@/lib/supabase/database.types";
 
@@ -33,8 +32,7 @@ export async function POST(request: Request, { params }: Params) {
     const finding = await gate.supabase.from("survey_findings").select("id").eq("id", findingId).eq("survey_id", id).maybeSingle();
     if (finding.error) return jsonError(finding.error.message, 400);
     if (!finding.data) return jsonError("Vấn đề không thuộc gói này.", 400);
-    const slim = await shrinkImage(new Uint8Array(await file.arrayBuffer()), file.name, file.type || "image/jpeg");
-    const stored = await storeFile("hien-truong", slim.name, slim.bytes, slim.type);
+    const stored = await storeFile("hien-truong", file.name, new Uint8Array(await file.arrayBuffer()), file.type || "image/jpeg");
     const inserted = await gate.supabase
       .from("survey_photos")
       .insert({ survey_id: id, finding_id: findingId, file_url: stored.url, note: note.trim(), created_by: gate.user.id })

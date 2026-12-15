@@ -152,6 +152,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <p className="text-sm text-slate-600">Đang tải…</p> : null}
 
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       {admin ? (
         <form onSubmit={onCreate} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <div className="grid gap-2 sm:grid-cols-3">
@@ -287,6 +288,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
           </li>
         ))}
       </ul>
+      </div>
     </div>
   );
 }

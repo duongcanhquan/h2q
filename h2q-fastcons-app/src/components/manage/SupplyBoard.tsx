@@ -146,7 +146,7 @@ export function SupplyBoard() {
           </form>
         </div>
       ) : <p key="wait" className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">Chỉ người quản trị nhập nhà cung cấp và giá. Bảng số ở tab bên cạnh.</p>,
-      <div key="tables" className="grid gap-3 xl:grid-cols-2">
+      <div key="tables" className="grid gap-3 lg:grid-cols-2">
         <Table title="Bảng giá" headers={["Nguyên liệu", "Nhà cung cấp", "Đơn giá", "Hiệu lực"]}>
           {prices.map((row) => (
             <tr key={row.id} className="border-b border-slate-100">

@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ProjectLinks } from "@/components/manage/ProjectLinks";
+import { ProjectOpening } from "@/components/manage/ProjectOpening";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import type { BoqItemRow, ProjectWbsData, TaskRow } from "@/lib/domain/types";
@@ -204,37 +205,6 @@ export function ProjectDesk({ code }: { code: string }) {
         </div>
         <ProjectLinks code={info.code} />
       </div>
-
-      <form
-        className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          setError("");
-          const response = await fetch(`/api/projects/${encodeURIComponent(info.code)}/summary`, {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ note: summary }),
-          });
-          const data = (await response.json().catch(() => ({}))) as { message?: string };
-          if (!response.ok) {
-            setError(data.message || "Không lưu được tổng kết.");
-            return;
-          }
-          try {
-            await reload(true);
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Đã lưu tổng kết nhưng chưa tải lại được sổ.");
-          }
-        }}
-      >
-        <label className="block space-y-2">
-          <span className="text-sm font-semibold text-slate-800">Nội dung tổng kết</span>
-          <textarea className={`${fieldClass} min-h-24`} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Ghi phần đã xong, phần còn lại, việc cần xử lý." />
-        </label>
-        <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">Lưu tổng kết</button>
-      </form>
-
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Khối lượng kế hoạch" value={qty(totals.planned)} />
         <Stat label="Đã thực hiện" value={qty(totals.executed)} />
@@ -243,33 +213,64 @@ export function ProjectDesk({ code }: { code: string }) {
         <Stat label="Thành tiền đã làm" value={money(totals.executedAmount)} />
       </section>
 
-      {admin ? (
-        <form onSubmit={onSaveProject} className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 md:grid-cols-3">
-          <input className={fieldClass} value={info.code} onChange={(e) => setInfo({ ...info, code: e.target.value })} required />
-          <input className={fieldClass} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} required />
-          <select className={fieldClass} value={info.status} onChange={(e) => setInfo({ ...info, status: e.target.value })}>
-            <option value="Open">Đang thi công</option>
-            <option value="On Hold">Tạm dừng</option>
-            <option value="Completed">Hoàn thành</option>
-          </select>
-          <input className={fieldClass} placeholder="Chủ đầu tư" value={info.customer || ""} onChange={(e) => setInfo({ ...info, customer: e.target.value })} />
-          <input className={fieldClass} placeholder="Đơn vị thi công" value={info.company || ""} onChange={(e) => setInfo({ ...info, company: e.target.value })} />
-          <button type="submit" disabled={saving} className="btn btn-primary text-sm disabled:opacity-60">
-            Lưu công trình
-          </button>
-          <label className="text-xs text-slate-500">
-            Bắt đầu
-            <input className={fieldClass} type="date" value={day(info.expected_start_date)} onChange={(e) => setInfo({ ...info, expected_start_date: e.target.value })} />
-          </label>
-          <label className="text-xs text-slate-500">
-            Kết thúc
-            <input className={fieldClass} type="date" value={day(info.expected_end_date)} onChange={(e) => setInfo({ ...info, expected_end_date: e.target.value })} />
-          </label>
-        </form>
-      ) : null}
-
-      <DeskTabs tabs={["Hạng mục", "Khối lượng"]}>
+      <DeskTabs initial={2} tabs={["Mở dự án", "Thông tin", "Hạng mục", "Khối lượng"]}>
       {[
+      <ProjectOpening key="open" code={info.code} />,
+      <div key="info" className="grid items-start gap-3 lg:grid-cols-2">
+        <form
+          className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setError("");
+            const response = await fetch(`/api/projects/${encodeURIComponent(info.code)}/summary`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ note: summary }),
+            });
+            const data = (await response.json().catch(() => ({}))) as { message?: string };
+            if (!response.ok) {
+              setError(data.message || "Không lưu được tổng kết.");
+              return;
+            }
+            try {
+              await reload(true);
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : "Đã lưu tổng kết nhưng chưa tải lại được sổ.");
+            }
+          }}
+        >
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-slate-800">Nội dung tổng kết</span>
+            <textarea className={`${fieldClass} min-h-24`} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Ghi phần đã xong, phần còn lại, việc cần xử lý." />
+          </label>
+          <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">Lưu tổng kết</button>
+        </form>
+        {admin ? (
+          <form onSubmit={onSaveProject} className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 md:grid-cols-2">
+            <input className={fieldClass} value={info.code} onChange={(e) => setInfo({ ...info, code: e.target.value })} required />
+            <input className={fieldClass} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} required />
+            <select className={fieldClass} value={info.status} onChange={(e) => setInfo({ ...info, status: e.target.value })}>
+              <option value="Open">Đang thi công</option>
+              <option value="On Hold">Tạm dừng</option>
+              <option value="Completed">Hoàn thành</option>
+            </select>
+            <input className={fieldClass} placeholder="Chủ đầu tư" value={info.customer || ""} onChange={(e) => setInfo({ ...info, customer: e.target.value })} />
+            <input className={fieldClass} placeholder="Đơn vị thi công" value={info.company || ""} onChange={(e) => setInfo({ ...info, company: e.target.value })} />
+            <label className="text-xs text-slate-500">
+              Bắt đầu
+              <input className={fieldClass} type="date" value={day(info.expected_start_date)} onChange={(e) => setInfo({ ...info, expected_start_date: e.target.value })} />
+            </label>
+            <label className="text-xs text-slate-500">
+              Kết thúc
+              <input className={fieldClass} type="date" value={day(info.expected_end_date)} onChange={(e) => setInfo({ ...info, expected_end_date: e.target.value })} />
+            </label>
+            <button type="submit" disabled={saving} className="btn btn-primary text-sm disabled:opacity-60 md:col-span-2">
+              Lưu công trình
+            </button>
+          </form>
+        ) : null}
+      </div>,
       <section key="tasks" className="space-y-3">
         <h3 className="text-lg font-semibold text-slate-900">Hạng mục</h3>
         {admin ? (

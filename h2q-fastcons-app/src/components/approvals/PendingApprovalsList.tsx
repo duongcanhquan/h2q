@@ -100,7 +100,7 @@ export function PendingApprovalsList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
-          {loading ? "Đang tải…" : `${items.length} phiếu khối lượng chờ duyệt`}
+          {loading ? "Đang tải…" : `${items.length} số đang chờ`}
         </p>
         <button
           type="button"
@@ -135,12 +135,12 @@ export function PendingApprovalsList() {
       {truncated ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Đang hiện 300 phiếu mới nhất. Duyệt hoặc từ chối bớt để thấy phiếu cũ hơn.</p> : null}
       {!loading && items.length === 0 ? (
         <EmptyState
-          title={canApprove ? "Không có phiếu chờ" : "Bạn chưa được giao duyệt"}
-          description={canApprove ? "Khi hiện trường gửi phiếu Thực hiện hoặc Nghiệm thu, phiếu nằm ở đây để người có ô Kiểm soát duyệt." : "Cần ô Kiểm soát và được vào đúng công trình. Phụ trách hiện trường không thay ô Kiểm soát."}
+          title={canApprove ? "Chưa có số chờ" : "Chưa được giao xác nhận"}
+          description={canApprove ? "Kỹ sư gõ khối lượng ở Ngày công trường. Số nằm ở đây cho đến khi xác nhận hoặc từ chối." : "Cần ô Kiểm soát và được vào đúng công trình."}
         />
       ) : null}
 
-      <ul className="space-y-3">
+      <ul className="grid gap-3 xl:grid-cols-2">
         {items.map((row) => {
           const kind = describeSlip(row);
           const confirming = confirmId === row.name;
@@ -281,11 +281,11 @@ function describeSlip(row: PendingApprovalRow) {
     .replace(/đ/g, "d");
   const nghiem = !raw || folded.includes("nghiem");
   const label = !raw ? "Sổ cũ" : nghiem ? "Nghiệm thu" : "Thực hiện";
-  let effect = "Duyệt chỉ ghi sản lượng. Không chứng nhận.";
+  let effect = "Xác nhận thì tính là đã làm. Chưa được thanh toán.";
   if (!final) {
-    effect = `Bấm Duyệt rồi Xác nhận để chuyển lên cấp ${nextLevel}. Phiếu vẫn ở hàng chờ.`;
+    effect = `Xác nhận để chuyển cấp ${nextLevel}. Số vẫn nằm ở đây.`;
   } else if (nghiem) {
-    effect = "Bấm Duyệt rồi Xác nhận. Phiếu được chứng nhận để thanh toán.";
+    effect = "Xác nhận thì kế toán thanh toán được số này.";
   }
   return {
     label,

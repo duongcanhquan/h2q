@@ -11,7 +11,10 @@ import {
   CheckSquare,
   Clock,
   ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
   Home,
+  Building2,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -22,6 +25,7 @@ import {
   Wallet,
   Warehouse,
 } from "lucide-react";
+import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -58,11 +62,9 @@ function prefetchRoute(href: string) {
 
 type NavItem = { href: string; label: string; icon: typeof Home };
 
+const HOME_LINK: NavItem = { href: "/overview", label: "Bảng điều khiển", icon: BarChart3 };
+
 const GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Tổng quan",
-    items: [{ href: "/overview", label: "Bảng điều khiển", icon: BarChart3 }],
-  },
   {
     label: "Thi công",
     items: [
@@ -74,29 +76,26 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Kiểm soát",
     items: [
-      { href: "/approvals", label: "Duyệt phiếu", icon: CheckSquare },
-      { href: "/attendance", label: "Chấm công", icon: Clock },
-      { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
+      { href: "/approvals", label: "Xác nhận số", icon: CheckSquare },
     ],
   },
   {
     label: "Quản lý",
     items: [
       { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
+      { href: "/directory", label: "Kho dữ liệu", icon: Building2 },
       { href: "/stock", label: "Kho", icon: Warehouse },
       { href: "/letters", label: "Văn thư", icon: Mail },
-    ],
-  },
-  {
-    label: "Kế toán",
-    items: [
       { href: "/payments", label: "Thanh toán", icon: Wallet },
       { href: "/cash", label: "Sổ quỹ", icon: Wallet },
     ],
   },
   {
     label: "Nhân sự",
-    items: [{ href: "/users", label: "Người dùng", icon: Users }],
+    items: [
+      { href: "/users", label: "Người dùng", icon: Users },
+      { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
+    ],
   },
   {
     label: "Chung",
@@ -110,15 +109,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
 
 const SECTIONS: { roots: string[]; links: { href: string; label: string }[] }[] = [
   {
-    roots: ["/manage", "/estimate", "/schedule", "/cost", "/changes", "/contracts", "/packages"],
+    roots: ["/manage", "/estimate", "/reports", "/client-quote", "/schedule", "/cost", "/changes", "/contracts", "/packages"],
     links: [
       { href: "/manage", label: "Sổ công trình" },
+      { href: "/client-quote", label: "Báo giá" },
       { href: "/estimate", label: "Dự toán" },
+      { href: "/reports", label: "Báo cáo" },
       { href: "/schedule", label: "Tiến độ" },
-      { href: "/cost", label: "Báo cáo" },
-      { href: "/changes", label: "Phát sinh" },
-      { href: "/contracts", label: "Giao thầu" },
-      { href: "/packages", label: "Gói việc" },
     ],
   },
   {
@@ -147,7 +144,7 @@ function sectionFor(pathname: string) {
 const PHONE_TABS: NavItem[] = [
   { href: "/overview", label: "Tổng quan", icon: BarChart3 },
   { href: "/dashboard", label: "Công trình", icon: Home },
-  { href: "/approvals", label: "Duyệt phiếu", icon: CheckSquare },
+  { href: "/approvals", label: "Xác nhận số", icon: CheckSquare },
   { href: "/account", label: "Tài khoản", icon: User },
 ];
 
@@ -170,7 +167,7 @@ export function AppShell({
   subtitle,
   backHref,
   children,
-  wide = false,
+  wide: _wide = false,
 }: {
   title: string;
   subtitle?: string;
@@ -183,10 +180,14 @@ export function AppShell({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navPinned, setNavPinned] = useState(false);
+  const [navPeek, setNavPeek] = useState(false);
+  const navOpen = navPinned || navPeek;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [role, setRole] = useState("");
   const [duties, setDuties] = useState<Duty[]>([]);
   const [accessReady, setAccessReady] = useState(false);
+  const showHome = !accessReady || canOpenPath(role, duties, HOME_LINK.href);
   const groups = useMemo(() => {
     const seen = new Set<string>();
     return GROUPS.map((group) => ({
@@ -295,6 +296,11 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setNavPinned(window.localStorage.getItem("h2q-nav") === "open"), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (!menuOpen) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") setMenuOpen(false);
@@ -325,6 +331,7 @@ export function AppShell({
   }, []);
 
   const activeLabel = useMemo(() => {
+    if (pathActive(pathname, HOME_LINK.href)) return HOME_LINK.label;
     for (const g of groups) {
       const hit = g.items.find((item) => pathActive(pathname, item.href));
       if (hit) return hit.label;
@@ -350,12 +357,45 @@ export function AppShell({
     }
   }
 
+  function pinNav(next: boolean) {
+    setNavPinned(next);
+    window.localStorage.setItem("h2q-nav", next ? "open" : "shut");
+  }
+
   return (
-    <div className="min-h-full lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r border-[#E2E8F0] bg-white px-3 py-4 lg:flex lg:flex-col">
-        <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto mb-5 h-auto w-36" />
+    <div className="min-h-dvh w-full lg:flex">
+      {navPinned ? <div className="hidden w-[calc(16rem+2.75rem)] shrink-0 lg:block" /> : null}
+      <div
+        className="fixed inset-y-0 left-0 z-30 hidden lg:block"
+        onMouseEnter={() => setNavPeek(true)}
+        onMouseLeave={() => setNavPeek(false)}
+      >
+        <aside className={`absolute inset-y-0 left-11 flex w-64 flex-col border-r border-[#E2E8F0] bg-white px-3 py-4 shadow-lg transition-transform duration-200 ${navOpen ? "translate-x-0" : "-translate-x-[calc(100%+2.75rem)]"}`}>
+        <div className="mb-5 text-center">
+          <img src="/h2q-logo.webp" alt="H2Q" className="mx-auto h-auto w-36" />
+          <BrandSlogan className="mt-2 text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[#475569]" />
+          <button type="button" className="btn btn-ghost mt-2 min-h-11 w-full text-sm" onClick={() => pinNav(!navPinned)}>
+            {navPinned ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+            {navPinned ? "Thu menu" : "Ghim menu"}
+          </button>
+        </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
+          {showHome ? (
+            <Link
+              href={HOME_LINK.href}
+              onMouseEnter={() => prefetchRoute(HOME_LINK.href)}
+              onFocus={() => prefetchRoute(HOME_LINK.href)}
+              className={`mb-1 flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 ${
+                pathActive(pathname, HOME_LINK.href)
+                  ? "bg-[#EA580C] text-[#111111]"
+                  : "text-slate-800 hover:bg-[#FFF7ED]"
+              }`}
+            >
+              <BarChart3 className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
+              {HOME_LINK.label}
+            </Link>
+          ) : null}
           {groups.map((group) => {
             const open = openGroups[group.label] ?? false;
             const active = groupHasActive(pathname, group.items);
@@ -413,12 +453,22 @@ export function AppShell({
             {busy ? "Đang thoát…" : "Đăng xuất"}
           </button>
         </form>
-      </aside>
+        </aside>
+        <button
+          type="button"
+          aria-label={navOpen ? "Thu menu" : "Mở menu"}
+          aria-expanded={navOpen}
+          onClick={() => pinNav(!navPinned)}
+          className="absolute top-1/2 left-0 flex h-28 w-11 -translate-y-1/2 items-center justify-center rounded-r-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#9A3412] shadow-sm"
+        >
+          <span className="[writing-mode:vertical-rl]">Menu</span>
+        </button>
+      </div>
 
-      <div className="flex min-h-full min-w-0 flex-1 flex-col">
+      <div className={`flex min-h-full min-w-0 flex-1 flex-col ${navPinned ? "" : "lg:pl-11"}`}>
         {/* Mobile top bar only — desktop uses sidebar, no duplicate horizontal menu */}
         <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white pt-[env(safe-area-inset-top)] lg:hidden">
-          <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2">
+          <div className="flex min-h-14 w-full items-center gap-2 px-2 py-1.5">
             {backHref ? (
               <Link href={backHref} className="phone-tab flex size-11 items-center justify-center text-[#9A3412]" aria-label="Quay lại">
                 <ArrowLeft className="size-6" aria-hidden strokeWidth={1.75} />
@@ -426,7 +476,12 @@ export function AppShell({
             ) : (
               <img src="/h2q-mark.webp" alt="" className="size-9 shrink-0 object-contain" />
             )}
-            <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-slate-950">{title || activeLabel}</h1>
+            <div className="min-w-0 flex-1">
+              {backHref ? null : (
+                <BrandSlogan className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#475569]" />
+              )}
+              <h1 className="truncate text-base font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
+            </div>
             <form onSubmit={onLogout}>
               <button
                 type="submit"
@@ -441,9 +496,7 @@ export function AppShell({
         </header>
 
         <main
-          className={`mx-auto w-full min-w-0 flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-8 ${
-            wide ? "max-w-7xl" : "max-w-3xl"
-          }`}
+          className="w-full min-w-0 flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-8"
         >
           {error ? (
             <div className="mb-4">
@@ -497,11 +550,11 @@ export function AppShell({
         </main>
 
         <nav className="phone-bar fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Điều hướng chính">
-          <div className="mx-auto flex h-14 max-w-lg items-stretch">
+          <div className="flex h-14 w-full items-stretch">
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
-              const short = item.href === "/approvals" ? "Duyệt" : item.label;
+              const short = item.href === "/approvals" ? "Xác nhận" : item.label;
               return (
                 <Link
                   key={item.href}
@@ -547,6 +600,19 @@ export function AppShell({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-2">
+              {showHome ? (
+                <Link
+                  href={HOME_LINK.href}
+                  onClick={() => setMenuOpen(false)}
+                  onTouchStart={() => prefetchRoute(HOME_LINK.href)}
+                  className={`mb-3 flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
+                    pathActive(pathname, HOME_LINK.href) ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
+                  }`}
+                >
+                  <BarChart3 className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
+                  {HOME_LINK.label}
+                </Link>
+              ) : null}
               {groups.map((group) => (
                 <section key={group.label} className="mb-4">
                   <p className="px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-500">{group.label}</p>

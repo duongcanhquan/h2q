@@ -13,6 +13,29 @@ import type { SiteDiaryPayload } from "@/lib/domain/types";
 
 export const runtime = "nodejs";
 
+export async function GET(request: Request) {
+  const gate = await requireDuty("thi_cong");
+  if (!gate.user || !gate.supabase) return gate.response;
+  const url = new URL(request.url);
+  const code = url.searchParams.get("project") || "";
+  const date = (url.searchParams.get("date") || "").slice(0, 10);
+  if (!code || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return jsonError("Chọn công trình và ngày.", 400);
+  const projectRes = await gate.supabase.from("projects").select("id").eq("code", code).maybeSingle();
+  if (projectRes.error) return jsonError(projectRes.error.message, 400);
+  const project = projectRes.data as { id: string } | null;
+  if (!project) return jsonError("Không tìm thấy công trình.", 404);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has(project.id)) return jsonError("Bạn không được xem nhật ký công trình này.", 403);
+  const rows = await gate.supabase
+    .from("diaries")
+    .select("id, task_id, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
+    .eq("project_id", project.id)
+    .eq("diary_date", date)
+    .order("created_at");
+  if (rows.error) return jsonError(rows.error.message, 400);
+  return NextResponse.json({ rows: rows.data || [] });
+}
+
 export async function POST(request: Request) {
   const gate = await requireDuty("thi_cong");
   if (!gate.user || !gate.supabase) return gate.response;

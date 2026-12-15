@@ -6,7 +6,7 @@ type Props = { searchParams: Promise<{ project?: string }> };
 export default async function PaymentsPage({ searchParams }: Props) {
   const { project } = await searchParams;
   return (
-    <AppShell title="Thanh toán" subtitle="Chỉ khối lượng nghiệm thu đã chấp nhận và phát sinh đã duyệt." wide>
+    <AppShell title="Thanh toán" subtitle="Số đã nghiệm thu." wide>
       <PaymentBoard initialProject={project || ""} />
     </AppShell>
   );

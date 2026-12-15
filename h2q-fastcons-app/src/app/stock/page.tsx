@@ -3,7 +3,7 @@ import { StockBoard } from "@/components/manage/StockBoard";
 
 export default function StockPage() {
   return (
-    <AppShell title="Kho" subtitle="Địa điểm, vật liệu và phiếu xuất nhập." wide>
+    <AppShell title="Kho" subtitle="Nhập, xuất, tồn." wide>
       <StockBoard />
     </AppShell>
   );

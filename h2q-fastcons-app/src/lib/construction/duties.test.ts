@@ -17,7 +17,14 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   assert.equal(canOpenPath("engineer", field, "/schedule"), true);
   assert.equal(canOpenPath("engineer", field, "/attendance"), true);
   assert.equal(canOpenPath("engineer", ["kiem_soat"], "/attendance"), true);
+  assert.equal(canOpenPath("engineer", ["kiem_soat"], "/approvals"), true);
+  assert.equal(canOpenPath("engineer", ["kiem_soat"], "/control"), false);
+  assert.equal(canOpenPath("engineer", ["nhan_su"], "/control"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/payments"), true);
+  assert.equal(canOpenPath("engineer", ["thi_cong"], "/payments"), false);
   assert.equal(canOpenPath("engineer", field, "/estimate"), false);
+  assert.equal(canOpenPath("engineer", ["quan_ly"], "/estimate"), false);
+  assert.equal(canOpenPath("admin", [], "/estimate"), true);
   assert.equal(canOpenPath("engineer", field, "/cash"), false);
   assert.equal(canOpenPath("engineer", field, "/users"), false);
   assert.equal(canOpenPath("engineer", ["quan_ly"], "/surveys"), true);
@@ -25,6 +32,12 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   assert.equal(canOpenPath("engineer", ["nhan_su"], "/users"), true);
   assert.equal(canOpenPath("engineer", ["nhan_su"], "/audit"), false);
   assert.equal(canOpenPath("admin", [], "/audit"), true);
+  assert.equal(canOpenPath("admin", [], "/directory"), true);
+  assert.equal(canOpenPath("engineer", ["quan_ly"], "/directory"), false);
+  assert.equal(canOpenPath("engineer", ["quan_ly"], "/reports"), false);
+  assert.equal(canOpenPath("admin", [], "/reports"), true);
+  assert.equal(canOpenPath("engineer", ["quan_ly"], "/client-quote"), false);
+  assert.equal(canOpenPath("admin", [], "/client-quote"), true);
   assert.equal(canOpenPath("admin", [], "/overview"), true);
   assert.equal(canOpenPath("engineer", ["quan_ly", "kiem_soat", "ke_toan"], "/overview"), true);
   assert.equal(canOpenPath("engineer", [], "/overview"), true);

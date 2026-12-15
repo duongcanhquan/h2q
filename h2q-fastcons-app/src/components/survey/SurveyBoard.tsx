@@ -83,18 +83,18 @@ export function SurveyBoard() {
         </button>
       ) : null}
       {creating ? (
-        <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 md:grid-cols-2">
           <input className="field" placeholder="Tên gói, ví dụ Nhà anh Minh" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
           <input className="field" placeholder="Khách hàng" value={draft.clientName} onChange={(e) => setDraft({ ...draft, clientName: e.target.value })} required />
           <input className="field" placeholder="Địa chỉ hiện trường" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} />
           <PeoplePicker staff={staff} selected={draft.assignees} onToggle={toggle} label="Giao kỹ sư kiểm tra thực địa" />
-          <button className="min-h-12 rounded-2xl bg-amber-500 text-base font-semibold text-slate-950" disabled={busy}>Tạo gói</button>
+          <button className="min-h-12 rounded-2xl bg-amber-500 text-base font-semibold text-slate-950 md:col-span-2" disabled={busy}>Tạo gói</button>
         </form>
       ) : null}
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang tải các gói…</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="grid gap-2 lg:grid-cols-2">
           {surveys.length === 0 ? <li className="text-sm text-slate-500">Chưa có gói nào.</li> : null}
           {surveys.map((row) => (
             <li key={row.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">

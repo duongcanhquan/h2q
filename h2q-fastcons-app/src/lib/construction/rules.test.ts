@@ -38,6 +38,9 @@ import {
   paymentSettlement,
   parseQuantity,
   presentToday,
+  projectPhase,
+  projectShelfRank,
+  finishedTooOld,
   quoteLineAmount,
   remainingAdvance,
   retentionPercentFor,
@@ -45,6 +48,15 @@ import {
   shouldWriteAcceptanceAct,
   withinAcceptanceWindow,
 } from "./rules.ts";
+
+test("công trình xong quá 30 ngày chỉ hiện khi tìm", () => {
+  assert.equal(projectShelfRank("dang_trien_khai"), 0);
+  assert.equal(projectShelfRank("sap_bat_dau"), 1);
+  assert.equal(projectShelfRank("xong"), 2);
+  assert.equal(finishedTooOld("xong", "2026-11-01", "2026-12-15"), true);
+  assert.equal(finishedTooOld("xong", "2026-12-01", "2026-12-15"), false);
+  assert.equal(finishedTooOld("dang_trien_khai", "2026-01-01", "2026-12-15"), false);
+});
 
 test("hạng mục không có ngày kết thúc không bị gọi là trễ", () => {
   assert.deepEqual(scheduleMark({ plannedEnd: null, actualEnd: null }, "2026-12-14"), {
@@ -366,4 +378,13 @@ test("ngày lịch phải là ngày có thật", () => {
   assert.equal(isCalendarDay("2026-12-14"), true);
   assert.equal(isCalendarDay("2026-02-31"), false);
   assert.equal(isCalendarDay(""), false);
+});
+
+test("chưa tới ngày bắt đầu thì dự án là sắp bắt đầu", () => {
+  const today = "2026-12-15";
+  assert.equal(projectPhase({ status: "Open", gate: "da_valid", expectedStart: "2026-12-20", today }).label, "Sắp bắt đầu");
+  assert.equal(projectPhase({ status: "Open", gate: "da_valid", expectedStart: "2026-12-15", today }).label, "Đang triển khai");
+  assert.equal(projectPhase({ status: "Open", gate: "thuc_dia", expectedStart: "2026-12-01", today }).label, "Đang thực địa");
+  assert.equal(projectPhase({ status: "Open", gate: "cho_valid", expectedStart: null, today }).label, "Chờ xác nhận triển khai");
+  assert.equal(projectPhase({ status: "Completed", gate: "da_valid", expectedStart: "2026-12-20", today }).label, "Hoàn thành");
 });

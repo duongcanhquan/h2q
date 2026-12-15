@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, type Db } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAnyDuty, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -19,13 +19,17 @@ async function projectId(supabase: Db, code: string) {
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireDuty("quan_ly");
-  if (!gate.user || !gate.supabase) return gate.response;
+  const gate = await requireAnyDuty(["thi_cong", "quan_ly"]);
+  if (!gate.user || !gate.supabase || !("access" in gate)) return gate.response ?? jsonError("Không kiểm được quyền.", 400);
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const manager = gate.access.role === "admin" || gate.access.duties.includes("quan_ly");
+  if (body?.kind !== "task" && !manager) return jsonError("Chỉ quản lý thêm định mức.", 403);
   try {
     const id = await projectId(gate.supabase, code);
     if (!id) return jsonError("Không tìm thấy công trình.", 404);
+    const scope = await assignedIds(gate.supabase, gate.user.id);
+    if (scope && !scope.has(id)) return jsonError("Bạn không được thêm hạng mục công trình này.", 403);
     if (body?.kind === "task") {
       const taskCode = String(body.code || "").trim();
       const subject = String(body.subject || "").trim();
@@ -37,6 +41,9 @@ export async function POST(request: Request, { params }: Params) {
         status: "Open",
       }).select("id").single();
       if (inserted.error) {
+        if (/row-level security|policy/i.test(inserted.error.message)) {
+          return jsonError("Chưa chạy file SQL ngày công trường trên Supabase.", 400);
+        }
         return jsonError(inserted.error.message.includes("duplicate") ? "Mã hạng mục đã có." : inserted.error.message, 400);
       }
       return NextResponse.json({ id: (inserted.data as { id: string }).id });

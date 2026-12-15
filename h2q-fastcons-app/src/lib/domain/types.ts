@@ -10,6 +10,10 @@ export type ProjectRow = {
   expected_end_date?: string | null;
   company?: string | null;
   customer?: string | null;
+  customer_id?: string | null;
+  gate?: string | null;
+  phase_code?: string;
+  phase_label?: string;
   priority?: string | null;
 };
 

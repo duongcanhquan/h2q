@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
-import { shrinkImage } from "@/lib/media/shrink";
 import { fileFolder, storeFile } from "@/lib/storage/files";
 
 export const runtime = "nodejs";
 
-const KINDS = ["vat_lieu", "cong_nhan", "cong_trinh", "tien_do", "hoa_don", "tep"] as const;
+const KINDS = ["vat_lieu", "cong_nhan", "cong_trinh", "tien_do", "hoa_don", "tep", "hien_trang"] as const;
 
 export async function GET(request: Request) {
   const gate = await requireDuty("quan_ly");
@@ -52,11 +51,8 @@ export async function POST(request: Request) {
       if (task.error) return jsonError(task.error.message, 400);
       if (!task.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
     }
-    const folder = kind === "vat_lieu" ? "vat-lieu" : kind === "cong_nhan" ? "cong-nhan" : kind === "tien_do" ? "tien-do" : kind === "hoa_don" ? "hoa-don" : kind === "cong_trinh" ? "cong-trinh" : "tep";
-    const raw = new Uint8Array(await file.arrayBuffer());
-    const image = file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
-    const slim = image ? await shrinkImage(raw, file.name, file.type || "image/jpeg") : { bytes: raw, name: file.name, type: file.type || "application/octet-stream" };
-    const stored = await storeFile(fileFolder(folder), slim.name, slim.bytes, slim.type);
+    const folder = kind === "vat_lieu" ? "vat-lieu" : kind === "cong_nhan" ? "cong-nhan" : kind === "tien_do" ? "tien-do" : kind === "hoa_don" ? "hoa-don" : kind === "cong_trinh" ? "cong-trinh" : kind === "hien_trang" ? "hien-truong" : "tep";
+    const stored = await storeFile(fileFolder(folder), file.name, new Uint8Array(await file.arrayBuffer()), file.type || "application/octet-stream");
     const row = {
       project_id: project?.id || null,
       task_id: String(form.get("task_id") || "") || null,

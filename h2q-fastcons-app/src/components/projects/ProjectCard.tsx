@@ -15,8 +15,9 @@ export function projectStatusLabel(status?: string | null) {
 
 export function statusTone(status?: string) {
   const s = (status || "Open").toLowerCase();
-  if (s.includes("complet")) return "bg-emerald-100 text-emerald-800";
-  if (s.includes("cancel") || s.includes("hold")) return "bg-slate-200 text-slate-700";
+  if (s === "sap_bat_dau" || s === "thuc_dia" || s === "cho_valid") return "bg-[#FFF7ED] text-[#9A3412]";
+  if (s === "xong" || s.includes("complet")) return "bg-emerald-100 text-emerald-800";
+  if (s === "tam_dung" || s === "huy" || s.includes("cancel") || s.includes("hold")) return "bg-slate-200 text-slate-700";
   if (s.includes("overdue")) return "bg-red-100 text-red-800";
   return "bg-blue-100 text-blue-800";
 }

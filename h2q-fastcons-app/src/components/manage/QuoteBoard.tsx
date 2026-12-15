@@ -99,7 +99,7 @@ export function QuoteBoard() {
           <button className="min-h-11 rounded-xl bg-stone-900 font-medium text-white shadow-none md:col-span-5">Tạo báo giá</button>
         </form>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
           <table className="min-w-full">
             <thead>

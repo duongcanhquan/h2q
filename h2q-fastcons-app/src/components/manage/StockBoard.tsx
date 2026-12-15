@@ -146,7 +146,7 @@ export function StockBoard() {
       <p className="rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">Tổng tiền đã nhập hàng: <b>{money(receiptMoney)} đ</b></p>
       <DeskTabs tabs={["Địa điểm và hàng", "Phiếu kho", "Tồn", "Sổ phiếu"]}>
       {[
-      <div key="places" className="grid gap-3 xl:grid-cols-2">
+      <div key="places" className="grid gap-3 lg:grid-cols-2">
         <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);

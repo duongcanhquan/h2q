@@ -101,7 +101,7 @@ function tabClass(on: boolean) {
 
 export function PeoplePicker({ staff, selected, onToggle, label }: { staff: Staff[]; selected: string[]; onToggle: (id: string) => void; label: string }) {
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="space-y-2 md:col-span-2">
       <legend className="text-sm font-semibold text-slate-800">{label}</legend>
       {staff.length === 0 ? <p className="text-sm text-slate-500">Chưa có danh sách người.</p> : null}
       <div className="grid gap-2 sm:grid-cols-2">

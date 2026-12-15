@@ -4,8 +4,8 @@ import { PendingApprovalsList } from "@/components/approvals/PendingApprovalsLis
 export default function ApprovalsPage() {
   return (
     <AppShell
-      title="Duyệt phiếu khối lượng"
-      subtitle="Chỉ duyệt phiếu hiện trường đã gửi. Thực hiện ghi số đã làm. Nghiệm thu mới chứng nhận để thanh toán. Không duyệt nhật ký, báo giá hay tiền."
+      title="Xác nhận số"
+      subtitle="Số kỹ sư đã ghi. Nghiệm thu đã xác nhận mới được thanh toán."
       backHref="/dashboard"
       wide
     >

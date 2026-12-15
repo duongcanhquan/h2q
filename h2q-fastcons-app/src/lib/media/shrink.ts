@@ -1,16 +1,18 @@
 import sharp from "sharp";
 
-const MAX_EDGE = 1600;
-
-export async function shrinkImage(bytes: Uint8Array, name: string, type: string) {
+export async function shrinkImage(bytes: Uint8Array, name: string, type: string, maxEdge = 1600) {
   const image = type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(name);
-  if (!image || type === "image/gif") return { bytes, name, type: type || "application/octet-stream" };
+  if (!image || type === "image/gif" || type === "image/svg+xml") {
+    return { bytes, name, type: type || "application/octet-stream" };
+  }
   try {
-    const out = await sharp(Buffer.from(bytes))
+    const out = await sharp(Buffer.from(bytes), { failOn: "none" })
       .rotate()
-      .resize(MAX_EDGE, MAX_EDGE, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 72 })
+      .resize(maxEdge, maxEdge, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 72, mozjpeg: true })
       .toBuffer();
+    const displayable = type === "image/jpeg" || type === "image/png" || type === "image/webp";
+    if (displayable && out.length >= bytes.byteLength) return { bytes, name, type };
     return {
       bytes: new Uint8Array(out),
       name: name.replace(/\.[^.]+$/, "") + ".jpg",

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { projectPhase, todayInHoChiMinh, isCalendarDay } from "@/lib/construction/rules";
 import { addToLedger, emptyLedger, jsonError, loadSettings, requireUser } from "@/lib/data/field";
 import { assignedIds, requireDuty } from "@/lib/data/people";
-import type { BoqRecord, MeasurementRecord, ProjectRecord } from "@/lib/supabase/database.types";
+import { callSurvey } from "@/lib/data/surveys";
+import type { BoqRecord, Json, MeasurementRecord, ProjectRecord } from "@/lib/supabase/database.types";
 import type { ProjectRow } from "@/lib/domain/types";
 
 export const runtime = "nodejs";
@@ -15,18 +17,21 @@ export async function GET(request: Request) {
   const all = url.searchParams.get("all") === "1";
   const lite = url.searchParams.get("lite") === "1";
 
-  let query = supabase
-    .from("projects")
-    .select("id, code, name, status, company, customer, expected_start_date, expected_end_date")
-    .order("name");
-  if (!all) query = query.eq("status", "Open");
-  const [projectRes, settings] = await Promise.all([query, loadSettings(supabase).catch(() => null)]);
+  const basic = "id, code, name, status, company, customer, expected_start_date, expected_end_date";
+  const rich = `${basic}, customer_id, gate, validated_on`;
+  let richQuery = supabase.from("projects").select(rich).order("name");
+  if (!all) richQuery = richQuery.eq("status", "Open");
+  const richRes = await richQuery;
+  let basicQuery = supabase.from("projects").select(basic).order("name");
+  if (!all) basicQuery = basicQuery.eq("status", "Open");
+  const projectRes = richRes.error && /column|schema cache/i.test(richRes.error.message) ? await basicQuery : richRes;
+  const [settings] = await Promise.all([loadSettings(supabase).catch(() => null)]);
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
 
-  let rows = (projectRes.data || []) as Pick<
+  let rows = (projectRes.data || []) as (Pick<
     ProjectRecord,
     "id" | "code" | "name" | "status" | "company" | "customer" | "expected_start_date" | "expected_end_date"
-  >[];
+  > & { customer_id?: string | null; gate?: string | null })[];
   try {
     const scope = await assignedIds(supabase, gate.user.id);
     if (scope) rows = rows.filter((row) => scope.has(row.id));
@@ -48,6 +53,9 @@ export async function GET(request: Request) {
       expected_end_date: project.expected_end_date,
       company: project.company,
       customer: project.customer,
+      customer_id: project.customer_id,
+      gate: project.gate,
+      ...phaseOf(project),
     }));
     return NextResponse.json({ projects: payload, count: payload.length, lite: true });
   }
@@ -126,6 +134,9 @@ export async function GET(request: Request) {
       expected_end_date: project.expected_end_date,
       company: project.company,
       customer: project.customer,
+      customer_id: project.customer_id,
+      gate: project.gate,
+      ...phaseOf(project),
     };
   });
 
@@ -137,6 +148,18 @@ function text(value: unknown) {
   return trimmed || null;
 }
 
+function phaseOf(project: { status?: string | null; gate?: string | null; expected_start_date?: string | null }) {
+  const phase = projectPhase({
+    status: project.status,
+    gate: project.gate,
+    expectedStart: project.expected_start_date,
+    today: todayInHoChiMinh(),
+  });
+  return { phase_code: phase.code, phase_label: phase.label };
+}
+
+type HeadInput = { title?: unknown; detail?: unknown; requirement?: unknown; proposal?: unknown; caution?: unknown };
+
 export async function POST(request: Request) {
   const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
@@ -145,19 +168,66 @@ export async function POST(request: Request) {
   const name = String(body?.name || "").trim();
   if (!code || !name) return jsonError("Nhập mã và tên công trình.", 400);
 
-  const inserted = await gate.supabase
-    .from("projects")
-    .insert({
+  const mode = body?.mode === "thuc_dia" ? "thuc_dia" : body?.mode === "truc_tiep" ? "truc_tiep" : "";
+  const start = text(body?.expected_start_date);
+  const end = text(body?.expected_end_date);
+  if (start && !isCalendarDay(start)) return jsonError("Ngày bắt đầu không hợp lệ.", 400);
+  if (end && !isCalendarDay(end)) return jsonError("Ngày kết thúc không hợp lệ.", 400);
+  if (start && end && end < start) return jsonError("Ngày kết thúc không trước ngày bắt đầu.", 400);
+  if (mode === "truc_tiep" && !start) return jsonError("Mở thẳng thì cần ngày bắt đầu triển khai.", 400);
+  const engineerId = text(body?.engineer_id);
+  if (mode === "thuc_dia" && !engineerId) return jsonError("Chọn kỹ sư đi thực địa.", 400);
+
+  let customerId = text(body?.customer_id);
+  let customerName = text(body?.customer);
+  const newCustomer = String(body?.new_customer_name || "").trim();
+  if (newCustomer) {
+    const created = await gate.supabase.from("customers").insert({
+      name: newCustomer,
+      phone: text(body?.new_customer_phone),
+      address: text(body?.new_customer_address),
+    }).select("id, name").single();
+    if (created.error) {
+      return jsonError(/customers|schema cache|does not exist/i.test(created.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : created.error.message, 400);
+    }
+    const savedCustomer = created.data as { id: string; name: string };
+    customerId = savedCustomer.id;
+    customerName = savedCustomer.name;
+  }
+
+  const gateName = mode === "thuc_dia" ? "thuc_dia" : "da_valid";
+  const row = {
+    code,
+    name,
+    status: "Open",
+    company: text(body?.company),
+    customer: customerName,
+    customer_id: customerId,
+    lead_id: text(body?.lead_id),
+    gate: mode ? gateName : "da_valid",
+    validated_on: mode === "truc_tiep" ? todayInHoChiMinh() : null,
+    expected_start_date: start,
+    expected_end_date: end,
+    site_address: text(body?.site_address) || "",
+    requirement: String(body?.requirement || ""),
+    proposal: String(body?.proposal || ""),
+    caution: String(body?.caution || ""),
+  };
+  let inserted = await gate.supabase.from("projects").insert(row).select("id, code").single();
+  if (inserted.error && /column|schema cache/i.test(inserted.error.message)) {
+    if (mode || customerId || body?.requirement || body?.proposal || body?.caution) {
+      return jsonError("Chưa chạy file SQL kho dữ liệu trên Supabase.", 400);
+    }
+    inserted = await gate.supabase.from("projects").insert({
       code,
       name,
-      status: text(body?.status) || "Open",
+      status: "Open",
       company: text(body?.company),
-      customer: text(body?.customer),
-      expected_start_date: text(body?.expected_start_date),
-      expected_end_date: text(body?.expected_end_date),
-    })
-    .select("id, code")
-    .single();
+      customer: customerName,
+      expected_start_date: start,
+      expected_end_date: end,
+    }).select("id, code").single();
+  }
   if (inserted.error || !inserted.data) {
     const message = inserted.error?.message.includes("duplicate")
       ? "Mã công trình đã tồn tại."
@@ -170,5 +240,63 @@ export async function POST(request: Request) {
     user_id: gate.user.id,
     member_role: "admin",
   });
-  return NextResponse.json({ code: saved.code });
+  if (engineerId && engineerId !== gate.user.id) {
+    await gate.supabase.from("project_members").insert({
+      project_id: saved.id,
+      user_id: engineerId,
+      member_role: "engineer",
+    });
+  }
+
+  const heads = Array.isArray(body?.heads) ? (body.heads as HeadInput[]) : [];
+  const headRows = heads
+    .map((head, index) => ({
+      project_id: saved.id,
+      sort_no: index,
+      title: String(head.title || "").trim(),
+      detail: String(head.detail || "").trim(),
+      requirement: String(head.requirement || "").trim(),
+      proposal: String(head.proposal || "").trim(),
+      caution: String(head.caution || "").trim(),
+    }))
+    .filter((head) => head.title);
+  if (headRows.length) {
+    const headInsert = await gate.supabase.from("project_heads").insert(headRows).select("id");
+    if (headInsert.error && !/schema cache|does not exist/i.test(headInsert.error.message)) {
+      return jsonError(headInsert.error.message, 400);
+    }
+    await gate.supabase.from("tasks").insert(headRows.map((head, index) => ({
+      project_id: saved.id,
+      code: `HM-${String(index + 1).padStart(2, "0")}`,
+      subject: head.title,
+      status: "Open",
+    })));
+  }
+
+  let survey: { id?: string; code?: string } | null = null;
+  if (mode === "thuc_dia") {
+    try {
+      const opened = await callSurvey(gate.supabase, "open_survey", {
+        title: name,
+        client_name: customerName || "Khách hàng",
+        address: text(body?.site_address) || "",
+        assignees: [engineerId],
+      } as Json);
+      const pack = opened as { id?: string; code?: string };
+      survey = pack;
+      if (pack.id) {
+        const linked = await gate.supabase.rpc("attach_survey_project", { p_survey: pack.id, p_project: saved.id });
+        if (linked.error && !/schema cache|does not exist/i.test(linked.error.message)) {
+          return NextResponse.json({ code: saved.code, survey, warning: linked.error.message });
+        }
+      }
+    } catch (err) {
+      return NextResponse.json({
+        code: saved.code,
+        warning: err instanceof Error ? err.message : "Dự án đã mở nhưng chưa gửi được gói thực địa.",
+      });
+    }
+  }
+
+  return NextResponse.json({ code: saved.code, survey });
 }

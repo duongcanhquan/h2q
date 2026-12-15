@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { shrinkImage } from "@/lib/media/shrink";
 import { storeFile } from "@/lib/storage/files";
 
 export const runtime = "nodejs";
@@ -14,8 +13,7 @@ export async function POST(request: Request) {
   if (file.size > 15 * 1024 * 1024) return jsonError("Ảnh lớn hơn 15 MB.", 400);
   if (!file.type.startsWith("image/")) return jsonError("Hãy chọn một ảnh.", 400);
   try {
-    const slim = await shrinkImage(new Uint8Array(await file.arrayBuffer()), file.name, file.type || "image/jpeg");
-    const stored = await storeFile("dai-dien", slim.name, slim.bytes, slim.type);
+    const stored = await storeFile("dai-dien", file.name, new Uint8Array(await file.arrayBuffer()), file.type || "image/jpeg", 512);
     const profile = await gate.supabase.from("profiles").select("full_name").eq("id", gate.user.id).maybeSingle();
     const name = String((profile.data as { full_name?: string | null } | null)?.full_name || "").trim();
     if (name.length < 2) return NextResponse.json({ avatar_url: stored.url, pending: true });

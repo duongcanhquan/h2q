@@ -25,6 +25,13 @@ export type ProjectRecord = {
   status: string;
   company: string | null;
   customer: string | null;
+  customer_id?: string | null;
+  lead_id?: string | null;
+  gate?: string;
+  validated_on?: string | null;
+  requirement?: string;
+  proposal?: string;
+  caution?: string;
   expected_start_date: string | null;
   expected_end_date: string | null;
   geofence: Json | null;
@@ -211,6 +218,28 @@ export type WorkOrderLineRow = {
   rate: number;
 };
 
+export type CustomerRow = {
+  id: string;
+  name: string;
+  phone: string | null;
+  tax_code: string | null;
+  address: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type ProjectHeadRow = {
+  id: string;
+  project_id: string;
+  sort_no: number;
+  title: string;
+  detail: string;
+  requirement: string;
+  proposal: string;
+  caution: string;
+  created_at: string;
+};
+
 export type SupplierRow = {
   id: string;
   name: string;
@@ -289,6 +318,7 @@ export type WorkerRow = {
   profile_id: string | null;
   full_name: string;
   role_title: string | null;
+  kind?: string;
   phone: string | null;
   photo_url: string | null;
   created_at: string;
@@ -533,6 +563,18 @@ export type CustomerQuoteRow = {
   created_at: string;
 };
 
+export type ClientQuoteRow = {
+  id: string;
+  project_id: string;
+  code: string;
+  title: string;
+  quote_date: string | null;
+  cover: Json;
+  indirect: Json;
+  lines: Json;
+  created_at: string;
+};
+
 export type CustomerQuoteLineRow = {
   id: string;
   quote_id: string;
@@ -563,6 +605,8 @@ export type Database = {
     Tables: {
       profiles: Table<ProfileRow>;
       projects: Table<ProjectRecord>;
+      customers: Table<CustomerRow>;
+      project_heads: Table<ProjectHeadRow>;
       project_members: Table<MembershipRow>;
       tasks: Table<TaskRecord>;
       boq_items: Table<BoqRecord>;
@@ -589,6 +633,7 @@ export type Database = {
       survey_findings: Table<SurveyFindingRow>;
       survey_photos: Table<SurveyPhotoRow>;
       customer_quotes: Table<CustomerQuoteRow>;
+      client_quotes: Table<ClientQuoteRow>;
       customer_quote_lines: Table<CustomerQuoteLineRow>;
       suppliers: Table<SupplierRow>;
       material_prices: Table<MaterialPriceRow>;
@@ -655,6 +700,7 @@ export type Database = {
       list_survey_staff: { Args: Record<string, never>; Returns: Json };
       survey_roster: { Args: { p_id: string }; Returns: Json };
       open_survey: { Args: { p_body: Json }; Returns: Json };
+      attach_survey_project: { Args: { p_survey: string; p_project: string }; Returns: undefined };
       assign_survey: { Args: { p_body: Json }; Returns: Json };
       save_survey_note: { Args: { p_body: Json }; Returns: Json };
       submit_survey: { Args: { p_id: string }; Returns: Json };

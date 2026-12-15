@@ -1,32 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 
 type Slice = { label: string; count: number };
-type ProgressRow = { code: string; name: string; customer: string; percent: number; pending: number };
+type Work = { code: string; name: string; customer: string; status: string; percent: number; pending: number; photo: string };
+type Photo = { url: string; title: string; code: string; name: string };
 type LateRow = { project: string; name: string; task: string; days: number };
 type PendingRow = { project: string; name: string; count: number };
 type Board = {
   company: boolean;
-  viewer: { full_name: string; email: string; role: string; duties: string[]; opensProjects: boolean };
-  mine: {
-    linked: boolean;
-    month: string;
-    projects: { code: string; name: string }[];
-    present: number;
-    absent: number;
-    late: number;
-    overtimeMinutes: number;
-    unconfirmed: number;
-    ready: boolean;
-  };
+  viewer: { full_name: string; role: string; duties: string[]; opensProjects: boolean; avatar: string };
+  works: Work[];
+  gallery: Photo[];
+  mine: { linked: boolean; present: number; absent: number; late: number; overtimeMinutes: number };
   cards: { sites: number; openSites: number; pendingSlips: number; lateTasks: number };
   statuses: Slice[];
-  progress: ProgressRow[];
-  progressMore: number;
   late: LateRow[];
-  lateMore: number;
   pending: PendingRow[];
   field: Slice[];
   attendance: { present: number; late: number; overtime: number; absent: number } | null;
@@ -34,16 +25,24 @@ type Board = {
   money: { open: number; net: number } | null;
 };
 
-const TONE: Record<string, string> = {
-  "Đang thi công": "bg-blue-600",
-  "Tạm dừng": "bg-amber-500",
-  "Hoàn thành": "bg-emerald-600",
-  "Đã hủy": "bg-slate-400",
+const STATUS_COLOR: Record<string, string> = {
+  "Đang thi công": "#EA580C",
+  "Tạm dừng": "#D97706",
+  "Hoàn thành": "#0F766E",
+  "Đã hủy": "#94A3B8",
+};
+
+const RANK: Record<string, number> = {
+  "Đang thi công": 0,
+  "Tạm dừng": 1,
+  "Hoàn thành": 2,
+  "Đã hủy": 3,
 };
 
 export function SystemBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -55,215 +54,233 @@ export function SystemBoard() {
             return;
           }
           setBoard(body as Board);
-          setMessage("");
         })
         .catch(() => setMessage("Không tải được bảng điều khiển."));
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
+  const works = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    const rows = board?.works || [];
+    const filtered = text
+      ? rows.filter((row) => `${row.name} ${row.code} ${row.customer}`.toLowerCase().includes(text))
+      : rows.filter((row) => row.status !== "Đã hủy");
+    return [...filtered].sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || a.percent - b.percent);
+  }, [board, query]);
+
   if (message) return <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p>;
-  if (!board) return <p className="text-sm text-slate-600">Đang lấy số của tài khoản này…</p>;
+  if (!board) return <p className="text-sm text-slate-600">Đang lấy số…</p>;
 
-  const cards = [
-    ["Công trình", board.cards.sites, "Tất cả trạng thái"],
-    ["Đang thi công", board.cards.openSites, "Công trình còn mở"],
-    ["Phiếu chờ duyệt", board.cards.pendingSlips, "Khối lượng đã gửi"],
-    ["Hạng mục trễ", board.cards.lateTasks, "Quá ngày kế hoạch"],
-  ] as const;
-  const statusMax = Math.max(1, ...board.statuses.map((item) => item.count));
-  const fieldMax = Math.max(1, ...board.field.map((item) => item.count));
-
-  const overtimeHours = Math.floor(board.mine.overtimeMinutes / 60);
-  const overtimeRemain = board.mine.overtimeMinutes % 60;
+  const href = (code: string) => {
+    if (board.viewer.opensProjects) return `/dashboard?project=${encodeURIComponent(code)}`;
+    if (board.money) return `/payments?project=${encodeURIComponent(code)}`;
+    if (board.company) return `/reports?project=${encodeURIComponent(code)}`;
+    return "/dashboard";
+  };
   const moneyText = new Intl.NumberFormat("vi-VN").format(board.money?.net || 0);
+  const hours = Math.floor(board.mine.overtimeMinutes / 60);
+  const minutes = board.mine.overtimeMinutes % 60;
 
   return (
     <div className="space-y-4">
-      <section className="grid gap-3 lg:grid-cols-3">
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-2">
-          <h2 className="text-base font-semibold text-slate-950">Nhân sự của tôi</h2>
-          <p className="mt-1 text-sm text-slate-700">{board.viewer.full_name}</p>
-          <p className="text-sm text-slate-500">{board.viewer.email}</p>
-          <p className="mt-2 text-sm text-slate-700">{board.viewer.duties.join(", ") || "Chưa được giao việc"}</p>
-          {board.mine.ready ? (
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <div className="rounded-xl bg-slate-50 px-3 py-2"><dt className="text-slate-600">Có mặt tháng này</dt><dd className="text-2xl font-semibold text-slate-950">{board.mine.present}</dd></div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2"><dt className="text-slate-600">Vắng</dt><dd className="text-2xl font-semibold text-slate-950">{board.mine.absent}</dd></div>
-              <div className="rounded-xl bg-amber-50 px-3 py-2"><dt className="text-amber-800">Vào muộn</dt><dd className="text-2xl font-semibold text-amber-950">{board.mine.late}</dd></div>
-              <div className="rounded-xl bg-blue-50 px-3 py-2"><dt className="text-blue-800">Tăng ca</dt><dd className="text-2xl font-semibold text-blue-950">{overtimeHours}g{overtimeRemain ? `${overtimeRemain}p` : ""}</dd></div>
-            </dl>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/account" className="flex min-w-0 items-center gap-3">
+          {board.viewer.avatar ? (
+            <img src={board.viewer.avatar} alt="" className="size-12 rounded-full object-cover ring-1 ring-slate-200" />
           ) : (
-            <p className="mt-3 text-sm text-slate-600">Chưa đọc được giờ công của tháng này.</p>
+            <span className="grid size-12 place-items-center rounded-full bg-[#EA580C] text-lg font-semibold text-[#111111]">
+              {(board.viewer.full_name || "?").slice(0, 1).toUpperCase()}
+            </span>
           )}
-          {board.mine.linked ? (
-            <p className="mt-2 text-sm text-slate-500">{board.mine.unconfirmed} ngày có mặt chưa được kiểm soát xác nhận.</p>
-          ) : (
-            <p className="mt-2 text-sm text-slate-500">Chưa gắn hồ sơ này với người trong Điều hành đội, nên chưa có giờ công cá nhân.</p>
-          )}
-          <p className="mt-2 text-sm">
-            <Link href="/account" className="font-medium text-[#9A3412] hover:underline">Sửa ảnh, họ tên và mật khẩu</Link>
-          </p>
-        </article>
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">{board.company ? "Công trình toàn công ty" : "Công trình được phân công"}</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {board.mine.projects.length === 0 ? <li className="text-slate-500">Chưa có công trình trong phạm vi này.</li> : null}
-            {board.mine.projects.slice(0, 8).map((site) => (
-              <li key={site.code}>
-                {board.viewer.opensProjects ? (
-                  <Link href={`/dashboard?project=${encodeURIComponent(site.code)}`} className="font-semibold text-slate-950 hover:underline">{site.name}</Link>
-                ) : (
-                  <span className="font-semibold text-slate-950">{site.name}</span>
-                )}
-                <span className="ml-2 text-slate-500">{site.code}</span>
-              </li>
-            ))}
-          </ul>
-          {board.mine.projects.length > 8 ? <p className="mt-2 text-sm text-slate-500">Còn {board.mine.projects.length - 8} công trình trong mục Công trình.</p> : null}
-        </article>
+          <span className="min-w-0">
+            <span className="block truncate text-base font-semibold text-slate-950">{board.viewer.full_name}</span>
+            <span className="block text-xs text-slate-500">{board.company ? "Toàn công ty" : board.viewer.duties[0] || "Cá nhân"}</span>
+          </span>
+        </Link>
+        <label className="ml-auto flex min-h-11 w-full max-w-sm items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+          <Search className="size-4 text-slate-500" aria-hidden />
+          <input className="min-h-11 w-full bg-transparent text-sm outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm công trình" aria-label="Tìm công trình" />
+        </label>
+      </div>
+
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Tile href="/dashboard" label="Công trình" value={board.cards.sites} />
+        <Tile href="/dashboard" label="Đang làm" value={board.cards.openSites} />
+        <Tile href={board.company || board.viewer.duties.some((duty) => duty.startsWith("Kiểm soát")) ? "/approvals" : "/dashboard"} label="Số chờ" value={board.cards.pendingSlips} />
+        <Tile href="/dashboard" label="Trễ" value={board.cards.lateTasks} />
       </section>
 
-      {board.roster ? (
-        <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">Nhân sự toàn công ty</h2>
-          <p className="mt-1 text-sm text-slate-600">{board.roster.people} tài khoản, trong đó {board.roster.admins} admin. {board.roster.unassigned} tài khoản thường chưa được phân công công trình.</p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-            {board.roster.duties.map((item) => (
-              <li key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                <span className="text-slate-700">{item.label}</span>
-                <span className="font-semibold text-slate-950">{item.count}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {board.money ? (
-        <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">{board.company ? "Hồ sơ thanh toán toàn công ty" : "Hồ sơ thanh toán công trình được giao"}</h2>
-          <p className="mt-2 text-sm text-slate-700">{board.money.open} hồ sơ đang nháp hoặc đã trình, tổng thực nhận {moneyText} đ.</p>
-          <p className="mt-1 text-sm"><Link href="/payments" className="font-medium text-[#9A3412] hover:underline">Mở thanh toán</Link></p>
-        </section>
-      ) : null}
-
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(([label, value, hint]) => (
-          <article key={label} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <p className="text-sm text-slate-600">{label}</p>
-            <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-950">{value}</p>
-            <p className="mt-1 text-sm text-slate-500">{hint}</p>
-          </article>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {works.length === 0 ? <p className="text-sm text-slate-500">Không có công trình trong phạm vi này.</p> : null}
+        {works.slice(0, 9).map((work) => (
+          <Link key={work.code} href={href(work.code)} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <div className="relative aspect-[16/9] bg-slate-100">
+              {work.photo ? <img src={work.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-3xl font-semibold text-slate-300">{work.percent}%</span>}
+              <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-slate-800">{work.status}</span>
+              {work.pending > 0 ? <span className="absolute top-2 right-2 rounded-full bg-[#EA580C] px-2 py-0.5 text-xs font-semibold text-[#111111]">{work.pending}</span> : null}
+            </div>
+            <div className="p-3">
+              <p className="truncate text-sm font-semibold text-slate-950">{work.name}</p>
+              <p className="truncate text-xs text-slate-500">{work.customer || work.code}</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, work.percent))}%` }} />
+              </div>
+            </div>
+          </Link>
         ))}
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-5">
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-950">{board.company ? "Tiến độ các công trình đang làm" : "Tiến độ công trình được phân công"}</h2>
-          <p className="mt-1 text-sm text-slate-600">Phần trăm là khối lượng đã duyệt trên khối lượng kế hoạch. Công trình chậm đứng trên.</p>
-          <ul className="mt-4 space-y-3">
-            {board.progress.length === 0 ? <li className="text-sm text-slate-500">Chưa có công trình đang thi công.</li> : null}
-            {board.progress.map((row) => (
-              <li key={row.code}>
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  {board.viewer.opensProjects ? (
-                    <Link href={`/dashboard?project=${encodeURIComponent(row.code)}`} className="min-w-0 font-semibold break-words text-slate-950 hover:underline">
-                      {row.name}
-                      <span className="ml-2 font-normal text-slate-500">{row.code}{row.customer ? ` · ${row.customer}` : ""}</span>
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 font-semibold break-words text-slate-950">
-                      {row.name}
-                      <span className="ml-2 font-normal text-slate-500">{row.code}{row.customer ? ` · ${row.customer}` : ""}</span>
-                    </span>
-                  )}
-                  <span className="shrink-0 font-semibold text-slate-900">{row.percent}%</span>
-                </div>
-                <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, row.percent))}%` }} />
-                </div>
-                {row.pending > 0 ? <p className="mt-1 text-xs text-amber-800">{row.pending} phiếu chờ duyệt</p> : null}
-              </li>
-            ))}
-          </ul>
-          {board.progressMore > 0 ? <p className="mt-3 text-sm text-slate-500">Còn {board.progressMore} công trình nữa trong danh sách Công trình.</p> : null}
-        </article>
-
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-2">
-          <h2 className="text-base font-semibold text-slate-950">Trạng thái công trình</h2>
-          <ul className="mt-4 space-y-3">
-            {board.statuses.map((item) => (
-              <li key={item.label}>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-700">{item.label}</span>
-                  <span className="font-semibold text-slate-950">{item.count}</span>
-                </div>
-                <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-100">
-                  <div className={`h-full rounded-full ${TONE[item.label] || "bg-slate-500"}`} style={{ width: `${Math.round((item.count / statusMax) * 100)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <h3 className="mt-6 text-sm font-semibold text-slate-950">Thực địa</h3>
-          <ul className="mt-2 space-y-2">
-            {board.field.length === 0 ? <li className="text-sm text-slate-500">Chưa có gói thực địa.</li> : null}
-            {board.field.map((item) => (
-              <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-slate-700">{item.label}</span>
-                <span className="font-semibold text-slate-950">{item.count}</span>
-                <span className="h-2 w-16 overflow-hidden rounded-full bg-slate-100">
-                  <span className="block h-full bg-[#0F172A]" style={{ width: `${Math.round((item.count / fieldMax) * 100)}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </article>
-      </section>
-
       <section className="grid gap-3 lg:grid-cols-3">
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">Hạng mục trễ</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {board.late.length === 0 ? <li className="text-slate-500">Không có hạng mục quá ngày kế hoạch.</li> : null}
-            {board.late.map((row) => (
-              <li key={`${row.project}-${row.task}-${row.days}`} className="rounded-xl bg-red-50 px-3 py-2 text-red-950">
-                <b className="block">{row.task}</b>
-                <span>{row.project} · {row.name} · trễ {row.days} ngày</span>
-              </li>
-            ))}
-            {board.lateMore > 0 ? <li className="text-slate-500">Còn {board.lateMore} hạng mục trễ nữa.</li> : null}
-          </ul>
-        </article>
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">Phiếu đang chờ</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {board.pending.length === 0 ? <li className="text-slate-500">Không có phiếu khối lượng chờ duyệt.</li> : null}
-            {board.pending.map((row) => (
-              <li key={row.project} className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2">
-                <span className="min-w-0">
-                  <b className="block break-words text-slate-950">{row.name}</b>
-                  <span className="text-slate-600">{row.project}</span>
-                </span>
-                <span className="shrink-0 text-lg font-semibold text-amber-950">{row.count}</span>
-              </li>
-            ))}
-          </ul>
-        </article>
-        <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-base font-semibold text-slate-950">{board.company ? "Chấm công hôm nay" : "Chấm công hôm nay trên công trình của tôi"}</h2>
-          {board.attendance ? (
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-xl bg-slate-50 px-3 py-2"><dt className="text-slate-600">Có mặt</dt><dd className="text-2xl font-semibold text-slate-950">{board.attendance.present}</dd></div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2"><dt className="text-slate-600">Vắng</dt><dd className="text-2xl font-semibold text-slate-950">{board.attendance.absent}</dd></div>
-              <div className="rounded-xl bg-amber-50 px-3 py-2"><dt className="text-amber-800">Vào muộn</dt><dd className="text-2xl font-semibold text-amber-950">{board.attendance.late}</dd></div>
-              <div className="rounded-xl bg-blue-50 px-3 py-2"><dt className="text-blue-800">Có tăng ca</dt><dd className="text-2xl font-semibold text-blue-950">{board.attendance.overtime}</dd></div>
-            </dl>
-          ) : (
-            <p className="mt-3 text-sm text-slate-600">Chưa có cột giờ công. Chạy file SQL chấm công rồi tải lại.</p>
-          )}
-          <p className="mt-3 text-sm text-slate-500">Số này là người được chấm trên công trình, không phải hồ sơ cá nhân ở trên.</p>
-        </article>
+        <Chart title="Trạng thái">
+          <Donut slices={board.statuses.map((item) => ({ label: item.label, count: item.count, color: STATUS_COLOR[item.label] || "#334155" }))} />
+        </Chart>
+        {board.attendance ? (
+          <Chart title="Công hôm nay">
+            <Bars rows={[
+              ["Có mặt", board.attendance.present, "#0F766E"],
+              ["Vắng", board.attendance.absent, "#94A3B8"],
+              ["Muộn", board.attendance.late, "#D97706"],
+              ["Tăng ca", board.attendance.overtime, "#EA580C"],
+            ]} />
+          </Chart>
+        ) : board.mine.linked ? (
+          <Chart title="Giờ của tôi">
+            <Bars rows={[
+              ["Có mặt", board.mine.present, "#0F766E"],
+              ["Vắng", board.mine.absent, "#94A3B8"],
+              ["Muộn", board.mine.late, "#D97706"],
+              ["Tăng ca", hours + (minutes ? 1 : 0), "#EA580C"],
+            ]} />
+          </Chart>
+        ) : null}
+        {board.money ? (
+          <Link href="/payments" className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Thanh toán</p>
+            <p className="mt-3 text-3xl font-semibold text-slate-950">{board.money.open}</p>
+            <p className="mt-1 text-sm text-slate-600">{moneyText} đ</p>
+          </Link>
+        ) : null}
+        {board.roster ? (
+          <Chart title="Nhân sự">
+            <Bars rows={board.roster.duties.map((item) => [item.label, item.count, "#0F172A"])} />
+            <p className="mt-2 text-xs text-slate-500">{board.roster.people} tài khoản · {board.roster.unassigned} chưa giao công trình</p>
+          </Chart>
+        ) : null}
+        {board.company && board.field.length > 0 ? (
+          <Chart title="Thực địa">
+            <Bars rows={board.field.map((item) => [item.label, item.count, "#9A3412"])} />
+          </Chart>
+        ) : null}
       </section>
+
+      {board.gallery.length > 0 ? (
+        <section>
+          <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Ảnh thực địa</h2>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+            {board.gallery.map((photo) => (
+              <li key={photo.url}>
+                <Link href={href(photo.code)} className="block overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
+                  <img src={photo.url} alt={photo.title || photo.name} className="aspect-square w-full object-cover" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {board.late.length > 0 || board.pending.length > 0 ? (
+        <section className="grid gap-3 lg:grid-cols-2">
+          {board.late.length > 0 ? (
+            <ul className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              {board.late.slice(0, 5).map((row) => (
+                <li key={`${row.project}-${row.task}`}>
+                  <Link href={href(row.project)} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold text-slate-950">{row.task}</span>
+                    <span className="shrink-0 text-red-700">{row.days} ngày</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {board.pending.length > 0 ? (
+            <ul className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              {board.pending.slice(0, 5).map((row) => (
+                <li key={row.project}>
+                  <Link href={href(row.project)} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold text-slate-950">{row.name}</span>
+                    <span className="shrink-0 text-[#9A3412]">{row.count} phiếu</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+function Tile({ href, label, value }: { href: string; label: string; value: number }) {
+  return (
+    <Link href={href} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <p className="text-3xl font-semibold tracking-tight text-slate-950">{value}</p>
+      <p className="text-sm text-slate-600">{label}</p>
+    </Link>
+  );
+}
+
+function Chart({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <div className="mt-3">{children}</div>
+    </article>
+  );
+}
+
+function Donut({ slices }: { slices: { label: string; count: number; color: string }[] }) {
+  const total = slices.reduce((sum, item) => sum + item.count, 0) || 1;
+  let cursor = 0;
+  const stops = slices.filter((item) => item.count > 0).map((item) => {
+    const start = cursor;
+    cursor += (item.count / total) * 100;
+    return `${item.color} ${start}% ${cursor}%`;
+  });
+  const paint = stops.length ? `conic-gradient(${stops.join(",")})` : "#E2E8F0";
+  return (
+    <div className="flex items-center gap-4">
+      <div className="grid size-28 shrink-0 place-items-center rounded-full" style={{ background: paint }}>
+        <span className="grid size-16 place-items-center rounded-full bg-white text-lg font-semibold text-slate-950">{slices.reduce((sum, item) => sum + item.count, 0)}</span>
+      </div>
+      <ul className="min-w-0 space-y-1 text-sm">
+        {slices.map((item) => (
+          <li key={item.label} className="flex items-center gap-2">
+            <span className="size-2.5 rounded-full" style={{ background: item.color }} />
+            <span className="truncate text-slate-700">{item.label}</span>
+            <span className="ml-auto font-semibold text-slate-950">{item.count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Bars({ rows }: { rows: [string, number, string][] }) {
+  const max = Math.max(1, ...rows.map((row) => row[1]));
+  return (
+    <ul className="space-y-2">
+      {rows.map(([label, count, color]) => (
+        <li key={label}>
+          <div className="flex justify-between text-sm">
+            <span className="truncate text-slate-700">{label}</span>
+            <span className="font-semibold text-slate-950">{count}</span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full" style={{ width: `${Math.round((count / max) * 100)}%`, background: color }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

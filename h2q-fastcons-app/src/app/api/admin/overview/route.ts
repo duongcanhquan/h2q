@@ -42,7 +42,7 @@ export async function GET() {
     const company = access.role === "admin";
     const seesPeople = company || access.duties.includes("nhan_su");
     const seesMoney = company || access.duties.includes("ke_toan");
-    const [projects, tasks, boq, slips, surveys, attendance, profile, workers, certificates, directory, memberships] = await Promise.all([
+    const [projects, tasks, boq, slips, surveys, attendance, profile, workers, certificates, directory, memberships, photos] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
       supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false),
       supabase.from("boq_items").select("project_id, planned_qty"),
@@ -60,6 +60,7 @@ export async function GET() {
       seesPeople
         ? supabase.from("project_members").select("user_id")
         : Promise.resolve({ data: [], error: null }),
+      supabase.from("documents").select("project_id, title, file_url, kind").in("kind", ["hien_trang", "tien_do"]).order("taken_on", { ascending: false }).limit(36),
     ]);
     if (projects.error) return jsonError(projects.error.message, 400);
     if (tasks.error) return jsonError(tasks.error.message, 400);
@@ -208,7 +209,33 @@ export async function GET() {
       };
     }
 
+    const gallery: { url: string; title: string; code: string; name: string }[] = [];
+    const cover = new Map<string, string>();
+    if (!photos.error) {
+      for (const row of (photos.data || []) as { project_id: string | null; title: string | null; file_url: string | null; kind: string }[]) {
+        if (!row.file_url || !row.project_id || !siteIds.has(row.project_id)) continue;
+        const site = nameOf.get(row.project_id);
+        if (!cover.has(row.project_id)) cover.set(row.project_id, row.file_url);
+        if (gallery.length < 12) gallery.push({ url: row.file_url, title: row.title || "", code: site?.code || "", name: site?.name || "" });
+      }
+    }
+    const works = sites.map((site) => {
+      const plan = planned.get(site.id) || 0;
+      const made = done.get(site.id)?.executed || 0;
+      return {
+        code: site.code,
+        name: site.name,
+        customer: site.customer || "",
+        status: siteLabel(site.status),
+        percent: plan > 0 ? Math.round((made / plan) * 100) : 0,
+        pending: pendingByProject.get(site.id) || 0,
+        photo: cover.get(site.id) || "",
+      };
+    });
+
+    const avatarRow = await supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
     const me = (profile.data || {}) as { full_name?: string | null; email?: string | null };
+    const avatar = avatarRow.error ? "" : ((avatarRow.data || {}) as { avatar_url?: string | null }).avatar_url || "";
     const pendingTotal = [...pendingByProject.values()].reduce((sum, count) => sum + count, 0);
     return NextResponse.json({
       company,
@@ -218,7 +245,10 @@ export async function GET() {
         role: access.role,
         duties: access.role === "admin" ? ["Admin"] : access.duties.map((duty) => dutyLabel(duty)),
         opensProjects: company || access.duties.includes("thi_cong"),
+        avatar,
       },
+      works,
+      gallery,
       mine: {
         linked: workerIds.size > 0,
         month: monthStart.slice(0, 7),

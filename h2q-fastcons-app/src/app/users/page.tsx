@@ -5,7 +5,7 @@ export default function UsersPage() {
   return (
     <AppShell
       title="Người dùng"
-      subtitle="Tạo, sửa, xóa và phân công người vào công trình."
+      subtitle="Tài khoản và công trình được vào."
       wide
     >
       <UserAdmin />

@@ -194,135 +194,148 @@ export function DiaryForm({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      <Card>
-        <CardContent className="space-y-4 pt-4">
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Ngày</span>
-            <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          </label>
-          <Choice label="Thời tiết" value={weather} options={WEATHER} columns={2} onChange={setWeather} />
-          <Choice label="Hiện trường" value={siteCondition} options={CONDITION} onChange={setSiteCondition} />
-          <Choice label="An toàn" value={safety} options={CONDITION} onChange={setSafety} />
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Công việc trong ngày</span>
-            <textarea
-              className={`${inputClass} min-h-28 py-3 font-normal`}
-              value={workNote}
-              onChange={(e) => setWorkNote(e.target.value)}
-              placeholder="Hạng mục đang làm, vị trí, vướng mắc"
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Hạng mục</span>
-            <select className={inputClass} value={taskId} onChange={(e) => setTaskId(e.target.value)}>
-              <option value="">— Cả công trường —</option>
-              {tasks.map((task) => (
-                <option key={task.name} value={task.name}>
-                  {task.subject}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">
-              Khối lượng ước tính trong ngày
-            </span>
-            <input
-              className={inputClass}
-              type="number"
-              inputMode="decimal"
-              step="any"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder="0"
-            />
-            <span className="block text-sm font-normal text-slate-500">
-              Chỉ để đọc trong nhật ký. Muốn vào sổ sản lượng thì sang Khối lượng, chọn Thực hiện.
-            </span>
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Nhân công</span>
-            <input
-              className={inputClass}
-              type="number"
-              inputMode="numeric"
-              min="0"
-              step="1"
-              value={labour}
-              onChange={(e) => setLabour(e.target.value)}
-              placeholder="Số người trên công trường"
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Máy thi công</span>
-            <input
-              className={inputClass}
-              value={equipment}
-              onChange={(e) => setEquipment(e.target.value)}
-              placeholder="Máy, số ca"
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Chỉ dẫn</span>
-            <textarea
-              className={`${inputClass} min-h-20 py-2`}
-              value={instruction}
-              onChange={(e) => setInstruction(e.target.value)}
-              placeholder="Ý kiến giám sát hoặc chủ đầu tư. Để trống nếu không có."
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Sự cố</span>
-            <textarea
-              className={`${inputClass} min-h-20 py-2`}
-              value={incident}
-              onChange={(e) => setIncident(e.target.value)}
-              placeholder="Để trống nếu không có sự cố"
-            />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-base font-bold text-slate-800">Cách xử lý</span>
-            <textarea
-              className={`${inputClass} min-h-20 py-2`}
-              value={remedy}
-              onChange={(e) => setRemedy(e.target.value)}
-              placeholder="Biện pháp khắc phục, nếu có sự cố"
-            />
-          </label>
-        </CardContent>
-      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card>
+          <CardContent className="space-y-4 pt-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Ngày</span>
+                <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Hạng mục</span>
+                <select className={inputClass} value={taskId} onChange={(e) => setTaskId(e.target.value)}>
+                  <option value="">— Cả công trường —</option>
+                  {tasks.map((task) => (
+                    <option key={task.name} value={task.name}>
+                      {task.subject}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <Choice label="Thời tiết" value={weather} options={WEATHER} columns={2} onChange={setWeather} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <Choice label="Hiện trường" value={siteCondition} options={CONDITION} onChange={setSiteCondition} />
+              <Choice label="An toàn" value={safety} options={CONDITION} onChange={setSafety} />
+            </div>
+            <label className="block space-y-2">
+              <span className="text-base font-bold text-slate-800">Công việc trong ngày</span>
+              <textarea
+                className={`${inputClass} min-h-28 py-3 font-normal`}
+                value={workNote}
+                onChange={(e) => setWorkNote(e.target.value)}
+                placeholder="Hạng mục đang làm, vị trí, vướng mắc"
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Khối lượng ước tính</span>
+                <input
+                  className={inputClass}
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="0"
+                />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Nhân công</span>
+                <input
+                  className={inputClass}
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  value={labour}
+                  onChange={(e) => setLabour(e.target.value)}
+                  placeholder="Số người"
+                />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Máy thi công</span>
+                <input
+                  className={inputClass}
+                  value={equipment}
+                  onChange={(e) => setEquipment(e.target.value)}
+                  placeholder="Máy, số ca"
+                />
+              </label>
+            </div>
+            <p className="text-sm font-normal text-slate-500">
+              Khối lượng chỉ để đọc trong nhật ký. Muốn vào sổ sản lượng thì sang Khối lượng, chọn Thực hiện.
+            </p>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardContent className="space-y-3 pt-4">
-          <div className="flex items-center justify-between">
-            <p className="text-base font-bold text-slate-800">GPS</p>
-            <button
-              type="button"
-              onClick={() => capture()}
-              disabled={gpsLoading}
-              className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-bold text-white"
-            >
-              {gpsLoading ? <Loader2 className="size-4 animate-spin" /> : <MapPin className="size-4" />}
-              Lấy GPS
-            </button>
-          </div>
-          <p className="text-sm text-slate-600">
-            {fix ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}` : "Chưa có toạ độ"}
-          </p>
-          {gpsError ? <p className="text-sm text-red-600">{gpsError}</p> : null}
-        </CardContent>
-      </Card>
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="space-y-4 pt-4">
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Chỉ dẫn</span>
+                <textarea
+                  className={`${inputClass} min-h-20 py-2`}
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  placeholder="Ý kiến giám sát hoặc chủ đầu tư. Để trống nếu không có."
+                />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Sự cố</span>
+                <textarea
+                  className={`${inputClass} min-h-20 py-2`}
+                  value={incident}
+                  onChange={(e) => setIncident(e.target.value)}
+                  placeholder="Để trống nếu không có sự cố"
+                />
+              </label>
+              <label className="block space-y-2">
+                <span className="text-base font-bold text-slate-800">Cách xử lý</span>
+                <textarea
+                  className={`${inputClass} min-h-20 py-2`}
+                  value={remedy}
+                  onChange={(e) => setRemedy(e.target.value)}
+                  placeholder="Biện pháp khắc phục, nếu có sự cố"
+                />
+              </label>
+            </CardContent>
+          </Card>
 
-      <PhotoCapture value={photos} onChange={setPhotos} emptyLabel="Chưa có ảnh nhật ký" />
+          <Card>
+            <CardContent className="space-y-3 pt-4">
+              <div className="flex items-center justify-between">
+                <p className="text-base font-bold text-slate-800">GPS</p>
+                <button
+                  type="button"
+                  onClick={() => capture()}
+                  disabled={gpsLoading}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-bold text-white"
+                >
+                  {gpsLoading ? <Loader2 className="size-4 animate-spin" /> : <MapPin className="size-4" />}
+                  Lấy GPS
+                </button>
+              </div>
+              <p className="text-sm text-slate-600">
+                {fix ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}` : "Chưa có toạ độ"}
+              </p>
+              {gpsError ? <p className="text-sm text-red-600">{gpsError}</p> : null}
+            </CardContent>
+          </Card>
 
-      <button
-        type="submit"
-        disabled={submitting || diaryOff}
-        className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-amber-500 text-xl font-black text-slate-950 disabled:opacity-60"
-      >
-        {submitting ? <Loader2 className="size-6 animate-spin" /> : <Send className="size-6" />}
-        {submitting ? "Đang gửi…" : "Gửi nhật ký"}
-      </button>
+          <PhotoCapture value={photos} onChange={setPhotos} emptyLabel="Chưa có ảnh nhật ký" />
+
+          <button
+            type="submit"
+            disabled={submitting || diaryOff}
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-amber-500 text-xl font-black text-slate-950 disabled:opacity-60"
+          >
+            {submitting ? <Loader2 className="size-6 animate-spin" /> : <Send className="size-6" />}
+            {submitting ? "Đang gửi…" : "Gửi nhật ký"}
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

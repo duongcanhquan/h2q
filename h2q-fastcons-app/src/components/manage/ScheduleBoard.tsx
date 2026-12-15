@@ -135,7 +135,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
       </label>
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <p className="text-sm text-slate-600">Đang tải…</p> : null}
-      <ul className="space-y-3">
+      <ul className="grid gap-3 lg:grid-cols-2">
         {tasks.map((task) => {
           const bar =
             span && task.plannedStart && task.plannedEnd

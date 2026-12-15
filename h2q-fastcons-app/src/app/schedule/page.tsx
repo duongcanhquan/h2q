@@ -8,7 +8,7 @@ export default async function SchedulePage({ searchParams }: Props) {
   return (
     <AppShell
       title="Tiến độ"
-      subtitle="Ngày bắt đầu và kết thúc của từng hạng mục. Quá ngày kết thúc mà chưa xong thì là trễ."
+      subtitle="Ngày kế hoạch. Quá hạn mà chưa xong là trễ."
       wide
     >
       <ScheduleBoard initialProject={project || ""} />

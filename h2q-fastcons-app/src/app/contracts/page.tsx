@@ -6,7 +6,7 @@ type Props = { searchParams: Promise<{ project?: string }> };
 export default async function ContractsPage({ searchParams }: Props) {
   const { project } = await searchParams;
   return (
-    <AppShell title="Giao thầu" subtitle="Thầu phụ và hợp đồng giao thầu." wide>
+    <AppShell title="Giao thầu" subtitle="Thầu phụ." wide>
       <ContractBoard projectCode={project || ""} />
     </AppShell>
   );

@@ -155,6 +155,7 @@ export function LetterBoard() {
           <Loader2 className="size-4 animate-spin" /> Đang mở sổ…
         </p>
       ) : null}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       {admin ? (
         <form key={direction} onSubmit={(event) => void onSubmit(event)} className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
@@ -279,6 +280,7 @@ export function LetterBoard() {
           </li>
         ))}
       </ul>
+      </div>
     </div>
   );
 }

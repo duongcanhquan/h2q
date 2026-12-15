@@ -270,6 +270,8 @@ export function ReportForm({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)]">
+      <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -347,6 +349,7 @@ export function ReportForm({ projectId }: { projectId: string }) {
             <QuantityBoard item={selectedBoq} kind={entryKind} />
           ) : null}
 
+          <div className="grid gap-4 md:grid-cols-2">
           <label className="block space-y-2">
             <span className="text-base font-bold text-slate-800">
               2. Khối lượng
@@ -382,6 +385,7 @@ export function ReportForm({ projectId }: { projectId: string }) {
               placeholder="Để trống nếu công trình chỉ có một lệnh"
             />
           </label>
+          </div>
 
           <label className="block space-y-2">
             <span className="text-base font-bold text-slate-800">
@@ -399,7 +403,12 @@ export function ReportForm({ projectId }: { projectId: string }) {
           </label>
         </CardContent>
       </Card>
+      </>
+      )}
+      </div>
 
+      {tasks.length > 0 ? (
+      <div className="space-y-4">
       <Card>
         <CardContent className="space-y-3 pt-4">
           <div className="flex items-center justify-between gap-3">
@@ -455,8 +464,9 @@ export function ReportForm({ projectId }: { projectId: string }) {
         Phiếu lưu trên máy trước, rồi chuyển lên sổ.
         {settings.auto_request_approval_default ? " Sau đó phiếu vào hàng chờ duyệt." : ""}
       </p>
-      </>
-      )}
+      </div>
+      ) : null}
+      </div>
     </form>
   );
 }
@@ -498,7 +508,7 @@ function QuantityBoard({
   return (
     <div className="rounded-2xl bg-slate-100 px-3 py-3">
       <p className="px-1 text-sm font-bold text-slate-900">Định mức của dòng này</p>
-      <dl className="mt-2 grid grid-cols-2 gap-2">
+      <dl className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">
         {cells.map((cell, index) => (
           <div
             key={cell.label}

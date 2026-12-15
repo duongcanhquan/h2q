@@ -118,7 +118,7 @@ export function ControlBoard() {
       </section>,
 
       <div key="jobs" className="space-y-3">
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <form className="rounded-xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -196,7 +196,7 @@ export function ControlBoard() {
       </section>
       </div>,
 
-      <div key="people" className="grid gap-3 xl:grid-cols-2">
+      <div key="people" className="grid gap-3 lg:grid-cols-2">
         <form className="rounded-xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);

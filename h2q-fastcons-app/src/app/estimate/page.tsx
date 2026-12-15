@@ -1,10 +1,13 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { EstimateBoard } from "@/components/manage/EstimateBoard";
 
-export default function EstimatePage() {
+type Props = { searchParams: Promise<{ project?: string }> };
+
+export default async function EstimatePage({ searchParams }: Props) {
+  const { project } = await searchParams;
   return (
-    <AppShell title="Dự toán" subtitle="Dự toán nhận thầu theo công trình." wide>
-      <EstimateBoard />
+    <AppShell title="Dự toán" subtitle="Mẫu, thêm bớt dòng, xuất Excel." wide>
+      <EstimateBoard initialProject={project || ""} />
     </AppShell>
   );
 }

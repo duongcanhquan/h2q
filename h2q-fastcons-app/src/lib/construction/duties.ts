@@ -18,7 +18,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "kiem_soat",
       label: "Kiểm soát và điều hành",
       detail: "Duyệt và điều hành công trình mình được vào.",
-      opens: "Duyệt phiếu khối lượng đã gửi, xác nhận chấm công, và điều hành đội, máy.",
+      opens: "Xác nhận số khối lượng kỹ sư đã ghi, và xác nhận giờ công.",
       closed: "Không duyệt công trình chưa được phân công. Không thấy đơn giá.",
     }],
   },
@@ -103,16 +103,17 @@ export function allowsDuty(role: string, duties: readonly string[], duty: Duty):
 }
 
 export function pathDuties(pathname: string): Duty[] | "admin" | null {
-  if (pathname.startsWith("/audit")) return "admin";
+  if (pathname.startsWith("/audit") || pathname.startsWith("/directory") || pathname.startsWith("/reports") || pathname.startsWith("/client-quote") || pathname.startsWith("/estimate")) return "admin";
   if (pathname.startsWith("/guide") || pathname.startsWith("/account") || pathname.startsWith("/overview")) return null;
   if (pathname.startsWith("/users")) return ["nhan_su"];
   if (pathname.startsWith("/payments") || pathname.startsWith("/cash")) return ["ke_toan"];
-  if (pathname.startsWith("/approvals") || pathname.startsWith("/control")) return ["kiem_soat"];
+  if (pathname.startsWith("/approvals")) return ["kiem_soat"];
+  if (pathname.startsWith("/control")) return ["nhan_su"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/project")) return ["thi_cong"];
   if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat"];
-  const office = ["/manage", "/estimate", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
+  const office = ["/manage", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
   if (office.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return ["quan_ly"];
   return null;
 }

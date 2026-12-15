@@ -118,7 +118,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
         </p>
       ) : null}
       {admin ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <form onSubmit={onParty} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <h3 className="font-semibold">Thầu phụ</h3>
             <input className={field} placeholder="Tên" required value={party.name} onChange={(e) => setParty({ ...party, name: e.target.value })} />

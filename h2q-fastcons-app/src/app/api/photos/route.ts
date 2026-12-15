@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { requireAnyDuty } from "@/lib/data/people";
-import { shrinkImage } from "@/lib/media/shrink";
 import { fileFolder, storeFile } from "@/lib/storage/files";
 
 export const runtime = "nodejs";
@@ -21,8 +20,7 @@ export async function POST(request: Request) {
 
   try {
     const folder = fileFolder(new URL(request.url).searchParams.get("folder"));
-    const slim = await shrinkImage(new Uint8Array(await file.arrayBuffer()), file.name, file.type || "image/jpeg");
-    const stored = await storeFile(folder, slim.name, slim.bytes, slim.type);
+    const stored = await storeFile(folder, file.name, new Uint8Array(await file.arrayBuffer()), file.type || "image/jpeg");
     return NextResponse.json({ file_url: stored.url, name: stored.key, store: stored.store });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không lưu được tệp.", 400);
