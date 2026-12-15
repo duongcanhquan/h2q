@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,6 +9,7 @@ import {
   Camera,
   FileSpreadsheet,
   FolderKanban,
+  Search,
   type LucideIcon,
 } from "lucide-react";
 import type { ProjectRow } from "@/lib/domain/types";
@@ -20,7 +21,7 @@ import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Progress } from "@/components/ui/progress";
 import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@/components/projects/ProjectCard";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
-import { projectCounts } from "@/lib/construction/rules";
+import { projectCounts, projectShelfRank } from "@/lib/construction/rules";
 import { OpenProject } from "@/components/projects/OpenProject";
 import { LookupField } from "@/components/ui/LookupField";
 
@@ -129,6 +130,8 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   const [error, setError] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [selected, setSelected] = useState(projectCode);
+  const [query, setQuery] = useState("");
+  const [openCustomer, setOpenCustomer] = useState("");
   const [tasks, setTasks] = useState<SiteTask[]>([]);
   const [tasksReady, setTasksReady] = useState(false);
   const [tasksNote, setTasksNote] = useState("");
@@ -160,8 +163,20 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   }, []);
 
   useEffect(() => {
-    setSelected(projectCode);
-  }, [projectCode]);
+    if (!projects.length) return;
+    setSelected((current) => {
+      const asked = projectCode || new URLSearchParams(window.location.search).get("project") || "";
+      if (asked && projects.some((project) => project.name === asked)) return asked;
+      if (current && projects.some((project) => project.name === current)) return current;
+      return "";
+    });
+  }, [projects, projectCode]);
+
+  useEffect(() => {
+    const project = projects.find((item) => item.name === selected);
+    if (!project) return;
+    setOpenCustomer(project.customer?.trim() || "Chưa gắn khách hàng");
+  }, [projects, selected]);
 
   useEffect(() => {
     if (!selected) {
@@ -240,11 +255,17 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
     };
   }, []);
 
+  const visible = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    if (!text) return projects;
+    return projects.filter((project) => `${project.project_name || ""} ${project.name}`.toLowerCase().includes(text));
+  }, [projects, query]);
+
   const current = projects.find((project) => project.name === selected) || null;
   const canOpenNew = access?.role === "admin" || Boolean(access?.duties.includes("quan_ly"));
 
   function remember(code: string) {
-    router.replace(code ? `${pathname}?project=${encodeURIComponent(code)}` : pathname, { scroll: false });
+    router.replace(`${pathname}?project=${encodeURIComponent(code)}`, { scroll: false });
   }
 
   async function opened(code: string) {
@@ -252,6 +273,13 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
     await load();
     setSelected(code);
     remember(code);
+  }
+
+  function chooseCustomer(name: string) {
+    setOpenCustomer(name);
+    const current = projects.find((item) => item.name === selected);
+    const currentName = current?.customer?.trim() || "Chưa gắn khách hàng";
+    if (currentName !== name) setSelected("");
   }
 
   function choose(code: string) {
@@ -277,31 +305,127 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
         />
       ) : null}
 
-      {projects.length > 0 && !current ? (
-        <p className="text-sm text-slate-600">Bấm chữ Công trình ở mép phải để chọn công trình.</p>
-      ) : null}
-      {current ? (
-        <ProjectStatus
-          project={current}
-          live={progressById[current.name]}
-          tasks={tasks}
-          tasksReady={tasksReady}
-          note={tasksNote}
-          access={access}
-          onChanged={(next) => {
-            if (!next) {
-              setSelected("");
-              remember("");
-            } else {
-              choose(next);
-            }
-            invalidate("/api/projects");
-            void load();
-          }}
-        />
+      {projects.length > 0 ? (
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+            <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
+            <input
+              className="min-h-11 w-full bg-transparent text-sm outline-none"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm theo tên công trình"
+              aria-label="Tìm công trình"
+            />
+          </label>
+          <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2" aria-live="polite">
+            {openCustomer ? (
+              <button type="button" className="btn btn-secondary min-h-11 w-full text-sm lg:hidden" onClick={() => { setOpenCustomer(""); setSelected(""); }}>← Khách hàng</button>
+            ) : null}
+            <TreeColumn title="Khách hàng" size="side" phone={openCustomer ? "hide" : "show"}>
+              {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
+              {customerGroups(visible).map(([customer, rows]) => {
+                const on = openCustomer === customer;
+                return (
+                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm font-semibold text-blue-950 ${on ? "bg-blue-50" : ""}`}>
+                    <span className="min-w-0 flex-1 break-words">{customer}</span>
+                    <span className="shrink-0 text-xs font-medium text-blue-800">{rows.length}</span>
+                  </button>
+                );
+              })}
+            </TreeColumn>
+            {openCustomer || query.trim() ? (
+              <TreeColumn title="Công trình" size="jobs" phone="show" compact={Boolean(current)}>
+                {shelfBuckets(query.trim() ? visible : ((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || [])).map((bucket) => (
+                  <section key={bucket.label}>
+                    <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{bucket.label}</p>
+                    {bucket.rows.map((project) => {
+                      const on = project.name === selected;
+                      const trouble = on && tasksReady && (splitTasks(tasks).issues.length > 0 || (progressById[project.name]?.pending_count || 0) > 0);
+                      const tone = projectTone(project.phase_code, trouble);
+                      const done = project.phase_code === "xong";
+                      return (
+                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`flex min-h-11 w-full items-start px-3 py-2 text-left ${on ? "bg-slate-50" : ""} ${tone}`}>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold break-words">{project.project_name || project.name}</span>
+                            <span className="mt-0.5 block text-xs">{done ? "Đã xong" : project.phase_label || projectStatusLabel(project.status)}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </section>
+                ))}
+              </TreeColumn>
+            ) : null}
+            {current ? (
+              <TreeColumn title="Tình trạng" size="status" phone="show">
+                <ProjectStatus
+                  project={current}
+                  live={progressById[current.name]}
+                  tasks={tasks}
+                  tasksReady={tasksReady}
+                  note={tasksNote}
+                  access={access}
+                  onChanged={(next) => {
+                    if (!next) setSelected("");
+                    else setSelected(next);
+                    invalidate("/api/projects");
+                    void load();
+                  }}
+                />
+              </TreeColumn>
+            ) : null}
+          </div>
+        </div>
       ) : null}
     </div>
   );
+}
+
+function customerGroups(projects: ProjectRow[]) {
+  const map = new Map<string, ProjectRow[]>();
+  for (const project of projects) {
+    const key = project.customer?.trim() || "Chưa gắn khách hàng";
+    map.set(key, [...(map.get(key) || []), project]);
+  }
+  const entries = [...map.entries()].map(([customer, rows]) => [customer, [...rows].sort((a, b) => (
+    projectShelfRank(a.phase_code) - projectShelfRank(b.phase_code)
+    || (a.project_name || a.name).localeCompare(b.project_name || b.name, "vi")
+  ))] as [string, ProjectRow[]]);
+  entries.sort((a, b) => {
+    const rank = Math.min(...a[1].map((row) => projectShelfRank(row.phase_code))) - Math.min(...b[1].map((row) => projectShelfRank(row.phase_code)));
+    return rank || a[0].localeCompare(b[0], "vi");
+  });
+  return entries;
+}
+
+function TreeColumn({ title, size, phone = "show", compact = false, children }: { title: string; size: "side" | "jobs" | "status"; phone?: "show" | "hide"; compact?: boolean; children: ReactNode }) {
+  const width = size === "status" ? "lg:w-0 lg:min-w-[32rem] lg:flex-1" : size === "jobs" ? "lg:w-[24rem] lg:shrink-0" : "lg:w-[18rem] lg:shrink-0";
+  return (
+    <section className={`glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] ${phone === "hide" ? "max-lg:hidden" : ""} ${width}`}>
+      <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "max-lg:max-h-64" : "lg:overflow-y-auto"}`}>{children}</div>
+    </section>
+  );
+}
+
+function projectTone(phase: string | undefined, trouble: boolean) {
+  if (phase === "xong") return "text-slate-500";
+  if (trouble || phase === "tam_dung" || phase === "huy") return "text-red-700";
+  if (phase === "dang_trien_khai") return "text-emerald-700";
+  return "text-orange-700";
+}
+
+function shelfBuckets(rows: ProjectRow[]) {
+  const buckets = [
+    { label: "Đang làm", rows: [] as ProjectRow[] },
+    { label: "Chuẩn bị làm", rows: [] as ProjectRow[] },
+    { label: "Đã xong", rows: [] as ProjectRow[] },
+  ];
+  for (const row of rows) {
+    const rank = projectShelfRank(row.phase_code);
+    buckets[rank === 1 ? 1 : rank === 2 ? 2 : 0].rows.push(row);
+  }
+  return buckets.filter((bucket) => bucket.rows.length > 0);
 }
 
 function splitTasks(tasks: SiteTask[]) {
