@@ -30,6 +30,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, warm, warmShell } from "@/lib/api/cache";
 import { PROJECT_JOBS, ProjectLinks } from "@/components/manage/ProjectLinks";
+import { ProjectRail } from "@/components/projects/ProjectRail";
 
 const PREFETCH: Record<string, string[]> = {
   "/overview": ["/api/admin/overview"],
@@ -501,7 +502,7 @@ export function AppShell({
         </header>
 
         <main
-          className="w-full min-w-0 flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-8"
+          className="w-full min-w-0 flex-1 px-4 py-5 !pr-14 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
         >
           {error ? (
             <div className="mb-4">
@@ -655,6 +656,7 @@ export function AppShell({
           </div>
         ) : null}
       </div>
+      <ProjectRail code={openProject} />
     </div>
   );
 }

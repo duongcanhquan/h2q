@@ -83,6 +83,7 @@ export function UserGuide() {
           <li><b>Dự toán</b>, <b>Báo giá</b>, <b>Báo cáo</b>: chỉ admin thấy.</li>
           <li><b>Kho</b>: người có ô Quản lý thấy. Kho vẫn là kho chung, tab này giữ đúng công trình đang mở khi quay lại các cửa khác.</li>
           <li>Tab nào mờ hoặc không có nghĩa là tài khoản chưa được tích ô của cửa đó.</li>
+          <li>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó, để mở cây khách hàng. Gõ tên để tìm, kể cả công trình đã xong. Bấm một tên là chuyển sang công trình đó, vẫn ở cửa đang mở.</li>
         </ol>
       </article>
 
