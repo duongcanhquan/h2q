@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
@@ -487,23 +486,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </section>
 
         <aside className="space-y-2">
-          {opening?.requirement || opening?.proposal || opening?.caution || opening?.photos?.length || opening?.survey ? (
-            <section className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-950">Hiện trạng ban đầu</h3>
-                {opening?.photos?.length ? (
-                  <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Hiện trạng ban đầu", urls: opening.photos!.map((photo) => photo.file_url) })}>
-                    {opening.photos.length} ảnh
-                  </button>
-                ) : null}
-              </div>
-              {opening?.requirement || opening?.proposal || opening?.caution ? (
-                <p className="text-sm text-slate-700">{[opening.requirement, opening.proposal, opening.caution].filter(Boolean).join(" · ")}</p>
-              ) : null}
-              {opening?.survey ? <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]" href={`/surveys/${opening.survey.id}`}>Thực địa {opening.survey.code}</Link> : null}
-            </section>
-          ) : null}
-
           <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <textarea className="field min-h-16 py-2" placeholder="Ghi chú của ngày" value={dayNote} onChange={(event) => setDayNote(event.target.value)} />
             <details>

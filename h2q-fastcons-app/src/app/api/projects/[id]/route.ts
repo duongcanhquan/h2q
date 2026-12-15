@@ -26,15 +26,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!current.data) return jsonError("Không tìm thấy công trình.", 404);
   const projectId = (current.data as { id: string }).id;
   const access = await loadAccess(gate.supabase, gate.user.id);
-  const member = await gate.supabase.from("project_members").select("member_role").eq("project_id", projectId).eq("user_id", gate.user.id).maybeSingle();
-  if (member.error) return jsonError(member.error.message, 400);
-  const siteManager = (member.data as { member_role?: string } | null)?.member_role === "admin";
-  const office = access.role === "admin" || access.duties.includes("quan_ly");
-  if (!office && !siteManager) return jsonError("Bạn không được sửa công trình này.", 403);
-  if (!siteManager) {
-    const scope = await assignedIds(gate.supabase, gate.user.id);
-    if (scope && !scope.has(projectId)) return jsonError("Bạn không được sửa công trình này.", 403);
-  }
+  if (access.role !== "admin") return jsonError("Chỉ admin được sửa hoặc xóa thông tin công trình.", 403);
+  const scope = await assignedIds(gate.supabase, gate.user.id);
+  if (scope && !scope.has(projectId)) return jsonError("Bạn không được sửa công trình này.", 403);
 
   const start = text(body?.expected_start_date);
   const end = text(body?.expected_end_date);

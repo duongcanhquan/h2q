@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
+import { assignedIds, requireAdmin, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import { fileFolder, storeFile } from "@/lib/storage/files";
 
@@ -28,8 +28,18 @@ export async function GET(request: Request) {
   return NextResponse.json({ rows });
 }
 
+export async function DELETE(request: Request) {
+  const gate = await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const id = new URL(request.url).searchParams.get("id") || "";
+  if (!id) return jsonError("Thiếu tài liệu.", 400);
+  const removed = await gate.supabase.from("documents").delete().eq("id", id);
+  if (removed.error) return jsonError(removed.error.message, 400);
+  return NextResponse.json({ id });
+}
+
 export async function POST(request: Request) {
-  const gate = await requireDuty("quan_ly");
+  const gate = await requireAnyDuty(["quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const form = await request.formData();
   const file = form.get("file");
@@ -43,7 +53,7 @@ export async function POST(request: Request) {
   try {
     const projectCode = String(form.get("project_code") || "");
     const project = projectCode ? await projectByCode(gate.supabase, projectCode, gate.user.id) : null;
-    if (projectCode && !project) return jsonError("Không tìm thấy công trình.", 404);
+    if (!project) return jsonError(projectCode ? "Không tìm thấy công trình." : "Chọn công trình trước khi thêm tài liệu.", projectCode ? 404 : 400);
     const taskId = String(form.get("task_id") || "");
     if (taskId) {
       if (!project) return jsonError("Chọn công trình trước khi chọn hạng mục.", 400);

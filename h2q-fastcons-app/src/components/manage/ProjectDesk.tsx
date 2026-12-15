@@ -379,70 +379,7 @@ export function ProjectDesk({ code }: { code: string }) {
         {tasks.length === 0 ? <p className="text-sm text-slate-500">Chưa có hạng mục.</p> : null}
       </section>
 
-      <ProjectFiles code={info.code} />
     </div>
-  );
-}
-
-function ProjectFiles({ code }: { code: string }) {
-  const [rows, setRows] = useState<{ id: string; title: string; file_url: string; taken_on: string }[]>([]);
-  const [note, setNote] = useState("");
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/documents?project=${encodeURIComponent(code)}`, { credentials: "include" })
-        .then(async (response) => {
-          const body = (await response.json().catch(() => ({}))) as { message?: string; rows?: { id: string; title: string; file_url: string; taken_on: string }[] };
-          if (!response.ok) {
-            setNote(body.message || "");
-            return;
-          }
-          setRows(body.rows || []);
-        })
-        .catch(() => setNote(""));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [code]);
-
-  return (
-    <section className="flex flex-wrap items-center gap-2">
-      <h3 className="text-base font-semibold text-slate-900">Tài liệu</h3>
-      {rows.map((row) => (
-        <a key={row.id} href={row.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-white px-3 text-sm font-medium text-slate-800 ring-1 ring-slate-200">
-          {row.title}
-        </a>
-      ))}
-      {rows.length === 0 ? <p className="text-sm text-slate-500">{note || "Chưa có"}</p> : null}
-      <label className="btn btn-secondary cursor-pointer text-sm">
-        Thêm tệp
-        <input
-          type="file"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            const body = new FormData();
-            body.set("file", file);
-            body.set("kind", "tep");
-            body.set("title", file.name || "Tài liệu");
-            body.set("project_code", code);
-            void fetch("/api/documents", { method: "POST", body, credentials: "include" })
-              .then(async (response) => {
-                const data = (await response.json().catch(() => ({}))) as { message?: string };
-                if (!response.ok) {
-                  setNote(data.message || "Không lưu được tệp.");
-                  return;
-                }
-                const fresh = await fetch(`/api/documents?project=${encodeURIComponent(code)}`, { credentials: "include" });
-                const list = (await fresh.json().catch(() => ({}))) as { rows?: { id: string; title: string; file_url: string; taken_on: string }[] };
-                if (fresh.ok) setRows(list.rows || []);
-              })
-              .catch(() => setNote("Không lưu được tệp."));
-          }}
-        />
-      </label>
-    </section>
   );
 }
 

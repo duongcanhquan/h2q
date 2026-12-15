@@ -6,10 +6,12 @@ import { getJson } from "@/lib/api/cache";
 
 export const LEDGER_TABS: { id: string; label: string; priced?: boolean }[] = [
   { id: "ngay", label: "Tiến độ" },
-  { id: "bao-cao", label: "Báo cáo" },
+  { id: "nhat-ky", label: "Nhật ký" },
   { id: "anh", label: "Hình ảnh" },
+  { id: "hoan-thanh", label: "Báo cáo hoàn thành" },
   { id: "tai-lieu", label: "Tài liệu" },
   { id: "thong-tin", label: "Thông tin" },
+  { id: "bao-cao", label: "Báo cáo" },
   { id: "gia", label: "Dự toán hoặc báo giá", priced: true },
 ];
 

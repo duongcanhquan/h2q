@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, type Db } from "@/lib/data/field";
-import { assignedIds, requireAnyDuty, requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAdmin } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -19,12 +19,10 @@ async function projectId(supabase: Db, code: string) {
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireAnyDuty(["thi_cong", "quan_ly"]);
-  if (!gate.user || !gate.supabase || !("access" in gate)) return gate.response ?? jsonError("Không kiểm được quyền.", 400);
+  const gate = await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const manager = gate.access.role === "admin" || gate.access.duties.includes("quan_ly");
-  if (body?.kind !== "task" && !manager) return jsonError("Chỉ quản lý thêm định mức.", 403);
   try {
     const id = await projectId(gate.supabase, code);
     if (!id) return jsonError("Không tìm thấy công trình.", 404);
@@ -73,7 +71,7 @@ export async function POST(request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireDuty("quan_ly");
+  const gate = await requireAdmin();
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -110,7 +108,7 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  const gate = await requireDuty("quan_ly");
+  const gate = await requireAdmin();
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
   const url = new URL(request.url);

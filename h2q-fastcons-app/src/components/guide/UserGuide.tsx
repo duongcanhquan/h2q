@@ -77,10 +77,13 @@ export function UserGuide() {
         <h2>3. Chuyển cửa sổ một công trình</h2>
         <p>Sổ công trình nằm trong Quản lý công trình. Menu Sổ chỉ là lối tắt để vào đúng công trình, cập nhật và nắm kỹ hơn. Hàng tab chỉ đổi phần bên dưới.</p>
         <ol>
-          <li><b>Tiến độ</b>: cập nhật ngày đang chọn. Việc, số, người có mặt.</li>
-          <li><b>Báo cáo</b>: các ngày đã ghi và báo cáo tổng.</li>
-          <li><b>Hình ảnh</b>: ảnh của công trình.</li>
-          <li><b>Thông tin</b>: khách, hạng mục, khối lượng, tài liệu.</li>
+          <li><b>Tiến độ</b>: ghi việc của ngày đang chọn.</li>
+          <li><b>Nhật ký</b>: đọc lại từng ngày. Không sửa ở đây.</li>
+          <li><b>Hình ảnh</b>: xem ảnh khảo sát và ảnh hoàn thành. Không tải ảnh ở đây.</li>
+          <li><b>Báo cáo hoàn thành</b>: thêm ảnh lúc công trình đã xong.</li>
+          <li><b>Tài liệu</b>: thêm và đọc PDF. Không chứa nhật ký.</li>
+          <li><b>Thông tin</b>: khách, hạng mục, khối lượng.</li>
+          <li><b>Báo cáo</b>: nhìn chung tiến độ, vấn đề, và một đường sang nhật ký.</li>
           <li><b>Dự toán hoặc báo giá</b>: chỉ hiện khi được phân quyền Báo giá, hoặc là admin.</li>
           <li>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó, để mở cây khách hàng. Gõ tên để tìm, kể cả công trình đã xong. Bấm một tên là chuyển sang công trình đó, vẫn ở cửa đang mở.</li>
         </ol>

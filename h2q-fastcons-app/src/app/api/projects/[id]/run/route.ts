@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { loadAccess, requireDuty } from "@/lib/data/people";
 import { canStartRun, estimateWorkItems, todayInHoChiMinh } from "@/lib/construction/rules";
 
 export const runtime = "nodejs";
@@ -74,6 +74,8 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   if (action === "heads") {
+    const access = await loadAccess(gate.supabase, gate.user.id);
+    if (access.role !== "admin") return jsonError("Chỉ admin thêm hạng mục.", 403);
     const items = await gate.supabase.from("boq_items").select("code, description").eq("project_id", project.id);
     if (items.error) return jsonError(items.error.message, 400);
     const wanted = estimateWorkItems((items.data || []) as { code: string; description: string }[]);

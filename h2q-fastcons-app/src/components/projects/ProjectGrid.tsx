@@ -708,7 +708,7 @@ function AdminProject({
         {canStart ? <button type="button" className="btn btn-primary text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}>Bắt đầu chạy</button> : null}
         {canPause ? <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("pause")}>Tạm dừng</button> : null}
         {canResume ? <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void run("resume")}>Chạy lại</button> : null}
-        <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button>
+        {admin ? <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button> : null}
         {admin ? <button type="button" className="btn btn-secondary text-sm" onClick={() => setEditing((open) => !open)}>{editing ? "Đóng sửa" : "Sửa"}</button> : null}
         {admin ? <button type="button" className="btn bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}>Xóa</button> : null}
         <button type="button" data-quiet aria-expanded={headsOpen} className={`btn text-sm ${headsOpen ? "btn-primary" : "btn-secondary"}`} onClick={() => setHeadsOpen((open) => !open)}>Hạng mục {leaves}</button>
@@ -742,15 +742,17 @@ function AdminProject({
       ) : null}
       {headsOpen ? (
         <div className="rounded-xl bg-slate-50 px-3 py-2">
-          <div className="flex gap-2">
-            <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
-            <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
-          </div>
+          {admin ? (
+            <div className="flex gap-2">
+              <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
+              <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
+            </div>
+          ) : null}
           <ul>
             {tasks.filter((task) => !task.isGroup).map((task) => (
               <li key={task.id} className="flex items-center justify-between gap-2 py-1 text-sm">
                 <span className="min-w-0 flex-1 break-words">{task.subject}</span>
-                <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
+                {admin ? <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button> : null}
               </li>
             ))}
           </ul>

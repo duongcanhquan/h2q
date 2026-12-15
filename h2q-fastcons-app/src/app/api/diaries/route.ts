@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { assignedIds, requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAnyDuty } from "@/lib/data/people";
 import {
   geofenceRing,
   jsonError,
@@ -99,7 +99,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireDuty("thi_cong");
+  const gate = await requireAnyDuty(["thi_cong", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase, user } = gate;
 
