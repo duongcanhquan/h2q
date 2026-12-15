@@ -213,7 +213,7 @@ export function ProjectDesk({ code }: { code: string }) {
         <Stat label="Thành tiền đã làm" value={money(totals.executedAmount)} />
       </section>
 
-      <DeskTabs initial={2} tabs={["Mở dự án", "Thông tin", "Hạng mục", "Khối lượng"]}>
+      <DeskTabs initial={1} tabs={["Mở dự án", "Thông tin", "Hạng mục", "Khối lượng"]}>
       {[
       <ProjectOpening key="open" code={info.code} />,
       <div key="info" className="grid items-start gap-3 lg:grid-cols-2">
@@ -251,7 +251,8 @@ export function ProjectDesk({ code }: { code: string }) {
             <input className={fieldClass} value={info.code} onChange={(e) => setInfo({ ...info, code: e.target.value })} required />
             <input className={fieldClass} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} required />
             <select className={fieldClass} value={info.status} onChange={(e) => setInfo({ ...info, status: e.target.value })}>
-              <option value="Open">Đang thi công</option>
+              <option value="Preparing">Đang chuẩn bị</option>
+              <option value="Open">Đang chạy</option>
               <option value="On Hold">Tạm dừng</option>
               <option value="Completed">Hoàn thành</option>
             </select>

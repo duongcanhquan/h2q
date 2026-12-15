@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { dutyLabel, type Duty } from "@/lib/construction/duties";
 import { scheduleMark, todayInHoChiMinh, workShift } from "@/lib/construction/rules";
-import { addToLedger, emptyLedger, jsonError, requireUser } from "@/lib/data/field";
+import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, loadAccess } from "@/lib/data/people";
-import type { MeasurementRecord, ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
+import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
 function siteLabel(status: string) {
   const value = (status || "Open").toLowerCase();
+  if (value.includes("prepar")) return "Đang chuẩn bị";
   if (value === "open" || value.includes("progress")) return "Đang thi công";
   if (value.includes("hold")) return "Tạm dừng";
   if (value.includes("complet")) return "Hoàn thành";
@@ -53,10 +54,9 @@ export async function GET() {
     const siteIds = new Set(sites.map((site) => site.id));
     const ids = [...siteIds];
     const empty = Promise.resolve({ data: [], error: null });
-    const [tasks, boq, slips, surveys, attendance, certificates, directory, memberships, photos] = await Promise.all([
+    const [tasks, slips, surveys, attendance, certificates, directory, memberships] = await Promise.all([
       ids.length ? supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false).in("project_id", ids) : empty,
-      ids.length ? supabase.from("boq_items").select("project_id, planned_qty").in("project_id", ids) : empty,
-      ids.length ? supabase.from("measurements").select("project_id, quantity, entry_kind, approval_status").in("approval_status", ["Approved", "Pending Approval"]).in("project_id", ids) : empty,
+      ids.length ? supabase.from("measurements").select("project_id").eq("approval_status", "Pending Approval").in("project_id", ids) : empty,
       supabase.from("surveys").select("status, project_id"),
       ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").gte("work_date", monthStart).lte("work_date", today).in("project_id", ids) : empty,
       seesMoney
@@ -68,28 +68,29 @@ export async function GET() {
       seesPeople
         ? supabase.from("project_members").select("user_id")
         : empty,
-      ids.length ? supabase.from("documents").select("project_id, title, file_url, kind").in("kind", ["hien_trang", "tien_do"]).in("project_id", ids).order("taken_on", { ascending: false }).limit(36) : empty,
     ]);
     if (tasks.error) return jsonError(tasks.error.message, 400);
-    if (boq.error) return jsonError(boq.error.message, 400);
     if (slips.error) return jsonError(slips.error.message, 400);
     const nameOf = new Map(sites.map((site) => [site.id, site]));
 
-    const planned = new Map<string, number>();
-    for (const row of (boq.data || []) as { project_id: string; planned_qty: number }[]) {
-      if (!siteIds.has(row.project_id)) continue;
-      planned.set(row.project_id, (planned.get(row.project_id) || 0) + Number(row.planned_qty || 0));
+    const taskRows = ((tasks.data || []) as Pick<TaskRecord, "project_id" | "subject" | "planned_end" | "actual_end">[])
+      .filter((task) => siteIds.has(task.project_id));
+    const taskCount = new Map<string, { total: number; done: number }>();
+    for (const task of taskRows) {
+      const bucket = taskCount.get(task.project_id) || { total: 0, done: 0 };
+      bucket.total += 1;
+      if (task.actual_end) bucket.done += 1;
+      taskCount.set(task.project_id, bucket);
     }
-    const done = new Map<string, ReturnType<typeof emptyLedger>>();
     const pendingByProject = new Map<string, number>();
-    for (const row of (slips.data || []) as Pick<MeasurementRecord, "project_id" | "quantity" | "entry_kind" | "approval_status">[]) {
+    for (const row of (slips.data || []) as { project_id: string }[]) {
       if (!siteIds.has(row.project_id)) continue;
-      if (row.approval_status === "Pending Approval") {
-        pendingByProject.set(row.project_id, (pendingByProject.get(row.project_id) || 0) + 1);
-      }
-      const ledger = done.get(row.project_id) || emptyLedger();
-      addToLedger(ledger, row);
-      done.set(row.project_id, ledger);
+      pendingByProject.set(row.project_id, (pendingByProject.get(row.project_id) || 0) + 1);
+    }
+    function sitePercent(id: string) {
+      const bucket = taskCount.get(id);
+      if (!bucket?.total) return 0;
+      return Math.round((bucket.done / bucket.total) * 100);
     }
 
     const statusCount = new Map<string, number>();
@@ -101,15 +102,11 @@ export async function GET() {
     const progress = sites
       .filter((site) => siteLabel(site.status) === "Đang thi công")
       .map((site) => {
-        const plan = planned.get(site.id) || 0;
-        const made = done.get(site.id)?.executed || 0;
-        const percent = plan > 0 ? Math.round((made / plan) * 100) : 0;
-        return { code: site.code, name: site.name, customer: site.customer || "", percent, pending: pendingByProject.get(site.id) || 0 };
+        return { code: site.code, name: site.name, customer: site.customer || "", percent: sitePercent(site.id), pending: pendingByProject.get(site.id) || 0 };
       })
       .sort((a, b) => a.percent - b.percent);
 
-    const lateAll = ((tasks.data || []) as Pick<TaskRecord, "project_id" | "code" | "subject" | "planned_end" | "actual_end">[])
-      .filter((task) => siteIds.has(task.project_id))
+    const lateAll = taskRows
       .map((task) => {
         const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
         const site = nameOf.get(task.project_id);
@@ -212,27 +209,14 @@ export async function GET() {
       };
     }
 
-    const gallery: { url: string; title: string; code: string; name: string }[] = [];
-    const cover = new Map<string, string>();
-    if (!photos.error) {
-      for (const row of (photos.data || []) as { project_id: string | null; title: string | null; file_url: string | null; kind: string }[]) {
-        if (!row.file_url || !row.project_id || !siteIds.has(row.project_id)) continue;
-        const site = nameOf.get(row.project_id);
-        if (!cover.has(row.project_id)) cover.set(row.project_id, row.file_url);
-        if (gallery.length < 12) gallery.push({ url: row.file_url, title: row.title || "", code: site?.code || "", name: site?.name || "" });
-      }
-    }
     const works = sites.map((site) => {
-      const plan = planned.get(site.id) || 0;
-      const made = done.get(site.id)?.executed || 0;
       return {
         code: site.code,
         name: site.name,
         customer: site.customer || "",
         status: siteLabel(site.status),
-        percent: plan > 0 ? Math.round((made / plan) * 100) : 0,
+        percent: sitePercent(site.id),
         pending: pendingByProject.get(site.id) || 0,
-        photo: cover.get(site.id) || "",
       };
     });
 
@@ -251,7 +235,6 @@ export async function GET() {
         avatar,
       },
       works,
-      gallery,
       mine: {
         linked: workerIds.size > 0,
         month: monthStart.slice(0, 7),

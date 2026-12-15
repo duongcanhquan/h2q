@@ -18,28 +18,38 @@ export async function GET() {
   const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase } = gate;
-  const withKind = await supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id").order("full_name");
-  const workers = withKind.error && /kind|schema cache/i.test(withKind.error.message)
-    ? await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name")
+  const withKind = await supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id, note").order("full_name");
+  const workers = withKind.error && /kind|note|schema cache|column/i.test(withKind.error.message)
+    ? await supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id").order("full_name")
     : withKind;
-  const [customers, contractors, suppliers, profiles] = await Promise.all([
+  const workersPlain = workers.error && /kind|schema cache/i.test(workers.error.message)
+    ? await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name")
+    : workers;
+  const contractorsNoted = await supabase.from("subcontractors").select("id, name, phone, tax_code, note").order("name");
+  const contractors = contractorsNoted.error && /note|column|schema cache/i.test(contractorsNoted.error.message)
+    ? await supabase.from("subcontractors").select("id, name, phone, tax_code").order("name")
+    : contractorsNoted;
+  const suppliersNoted = await supabase.from("suppliers").select("id, name, phone, tax_code, trade, note").order("name");
+  const suppliers = suppliersNoted.error && /note|column|schema cache/i.test(suppliersNoted.error.message)
+    ? await supabase.from("suppliers").select("id, name, phone, tax_code, trade").order("name")
+    : suppliersNoted;
+  const [customers, profiles] = await Promise.all([
     supabase.from("customers").select("id, name, phone, tax_code, address, note").order("name"),
-    supabase.from("subcontractors").select("id, name, phone, tax_code").order("name"),
-    supabase.from("suppliers").select("id, name, phone, tax_code, trade").order("name"),
     supabase.from("profiles").select("id, full_name, email, app_role, duties").order("full_name"),
   ]);
   if (customers.error && missingTable(customers.error.message)) {
     return jsonError("Chưa chạy file SQL kho dữ liệu trên Supabase.", 400);
   }
-  for (const result of [customers, contractors, suppliers, workers, profiles]) {
+  for (const result of [customers, contractors, suppliers, workersPlain, profiles]) {
     if (result.error) return jsonError(result.error.message, 400);
   }
-  const people = (workers.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "kind" | "profile_id">[];
+  const people = (workersPlain.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "kind" | "profile_id" | "note">[];
   const accounts = ((profiles.data || []) as Pick<ProfileRow, "id" | "full_name" | "email" | "app_role" | "duties">[]).filter((row) => {
     if (row.app_role === "admin") return true;
     return Array.isArray(row.duties) && row.duties.includes("thi_cong");
   });
   return NextResponse.json({
+    can_write: gate.access.role === "admin",
     customers: (customers.data || []) as Pick<CustomerRow, "id" | "name" | "phone" | "tax_code" | "address" | "note">[],
     contractors: (contractors.data || []) as Pick<SubcontractorRow, "id" | "name" | "phone" | "tax_code">[],
     suppliers: (suppliers.data || []) as Pick<SupplierRow, "id" | "name" | "phone" | "tax_code" | "trade">[],
@@ -85,7 +95,10 @@ export async function POST(request: Request) {
     if (((existing.data || []) as { name: string }[]).some((row) => row.name.toLocaleLowerCase("vi") === sameName)) {
       return jsonError("Nhà thầu này đã có trong kho.", 400);
     }
-    const inserted = await supabase.from("subcontractors").insert({ name, phone, tax_code: tax }).select("id").single();
+    let inserted = await supabase.from("subcontractors").insert({ name, phone, tax_code: tax, note: text(body?.note) }).select("id").single();
+    if (inserted.error && /note|column|schema cache/i.test(inserted.error.message)) {
+      return jsonError("Chưa chạy file SQL mô tả kho dữ liệu trên Supabase.", 400);
+    }
     if (inserted.error) return jsonError(inserted.error.message, 400);
     return NextResponse.json({ id: (inserted.data as { id: string }).id });
   }
@@ -100,7 +113,11 @@ export async function POST(request: Request) {
       phone,
       tax_code: tax,
       trade: text(body?.trade),
+      note: text(body?.note),
     }).select("id").single();
+    if (inserted.error && /note|column|schema cache/i.test(inserted.error.message)) {
+      return jsonError("Chưa chạy file SQL mô tả kho dữ liệu trên Supabase.", 400);
+    }
     if (inserted.error) return jsonError(inserted.error.message, 400);
     return NextResponse.json({ id: (inserted.data as { id: string }).id });
   }
@@ -118,11 +135,14 @@ export async function POST(request: Request) {
       role_title: kind === "engineer" ? "Kỹ sư" : text(body?.role_title),
       kind: kind === "engineer" ? "ky_su" : "nhan_cong",
       profile_id: text(body?.profile_id),
+      note: text(body?.note),
     }).select("id").single();
     if (inserted.error) {
-      const message = /kind|schema cache/i.test(inserted.error.message)
-        ? "Chưa chạy file SQL kho dữ liệu trên Supabase."
-        : inserted.error.message;
+      const message = /note|column/i.test(inserted.error.message)
+        ? "Chưa chạy file SQL mô tả kho dữ liệu trên Supabase."
+        : /kind|schema cache/i.test(inserted.error.message)
+          ? "Chưa chạy file SQL kho dữ liệu trên Supabase."
+          : inserted.error.message;
       return jsonError(message, 400);
     }
     return NextResponse.json({ id: (inserted.data as { id: string }).id });

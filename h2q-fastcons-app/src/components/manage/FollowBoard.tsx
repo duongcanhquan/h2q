@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson } from "@/lib/api/cache";
+import { useCarryProject } from "@/lib/construction/use-carry-project";
 
 type Project = { code: string; name: string };
 type Day = { date: string; weather: string; notes: string[]; issues: string[]; photos: string[] };
@@ -18,6 +19,7 @@ export function FollowBoard({ initialProject = "" }: { initialProject?: string }
   const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  useCarryProject(project);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

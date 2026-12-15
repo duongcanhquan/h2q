@@ -132,7 +132,7 @@ export function warm(url: string) {
 
 /** Prefetch common screens after login / on idle. */
 export function warmShell() {
-  warm("/api/projects");
+  warm("/api/projects?lite=1");
   warm("/api/approvals");
   warm("/api/auth/session");
   warm("/api/settings");

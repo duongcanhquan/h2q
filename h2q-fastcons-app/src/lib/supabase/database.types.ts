@@ -194,6 +194,7 @@ export type SubcontractorRow = {
   name: string;
   tax_code: string | null;
   phone: string | null;
+  note?: string | null;
   created_at: string;
 };
 
@@ -246,6 +247,7 @@ export type SupplierRow = {
   tax_code: string | null;
   phone: string | null;
   trade: string | null;
+  note?: string | null;
   created_at: string;
 };
 
@@ -321,6 +323,7 @@ export type WorkerRow = {
   kind?: string;
   phone: string | null;
   photo_url: string | null;
+  note?: string | null;
   created_at: string;
 };
 

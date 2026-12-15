@@ -19,21 +19,82 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("project") || "";
   const date = (url.searchParams.get("date") || "").slice(0, 10);
-  if (!code || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return jsonError("Chọn công trình và ngày.", 400);
+  const from = (url.searchParams.get("from") || "").slice(0, 10);
+  const to = (url.searchParams.get("to") || "").slice(0, 10);
+  const range = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to);
+  if (!code || (!range && !/^\d{4}-\d{2}-\d{2}$/.test(date))) return jsonError("Chọn công trình và ngày.", 400);
+  if (range && (to < from || Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 62 * 86400000)) {
+    return jsonError("Khoảng báo cáo tối đa 62 ngày, và ngày kết thúc không trước ngày bắt đầu.", 400);
+  }
   const projectRes = await gate.supabase.from("projects").select("id").eq("code", code).maybeSingle();
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
   const project = projectRes.data as { id: string } | null;
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(project.id)) return jsonError("Bạn không được xem nhật ký công trình này.", 403);
-  const rows = await gate.supabase
+  let query = gate.supabase
     .from("diaries")
-    .select("id, task_id, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
+    .select("id, task_id, diary_date, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
     .eq("project_id", project.id)
-    .eq("diary_date", date)
-    .order("created_at");
+    .order("diary_date", { ascending: false });
+  query = range ? query.gte("diary_date", from).lte("diary_date", to) : query.eq("diary_date", date);
+  const rows = await query;
   if (rows.error) return jsonError(rows.error.message, 400);
-  return NextResponse.json({ rows: rows.data || [] });
+  const list = rows.data || [];
+  if (!range) return NextResponse.json({ rows: list });
+  const taskIds = [...new Set(list.map((row) => (row as { task_id?: string | null }).task_id).filter(Boolean))] as string[];
+  const tasks = taskIds.length
+    ? await gate.supabase.from("tasks").select("id, subject").in("id", taskIds)
+    : { data: [], error: null };
+  if (tasks.error) return jsonError(tasks.error.message, 400);
+  const names = new Map(((tasks.data || []) as { id: string; subject: string }[]).map((task) => [task.id, task.subject]));
+  const days = new Map<string, {
+    date: string;
+    weather: string;
+    site: string;
+    safety: string;
+    lines: { task: string; note: string; quantity: number | null }[];
+    issues: string[];
+    instructions: string[];
+    remedies: string[];
+    photos: string[];
+  }>();
+  for (const row of list as {
+    diary_date: string;
+    task_id: string | null;
+    work_note: string | null;
+    quantity: number | null;
+    weather: string | null;
+    site_condition: string | null;
+    safety_status: string | null;
+    incident_note: string | null;
+    instruction_note: string | null;
+    remedy_note: string | null;
+    image_urls: string[] | null;
+  }[]) {
+    const key = String(row.diary_date).slice(0, 10);
+    const day = days.get(key) || { date: key, weather: "", site: "", safety: "", lines: [], issues: [], instructions: [], remedies: [], photos: [] };
+    if (!day.weather && row.weather) day.weather = row.weather;
+    if (!day.site && row.site_condition) day.site = row.site_condition;
+    if (!day.safety && row.safety_status) day.safety = row.safety_status;
+    if (row.work_note) day.lines.push({ task: row.task_id ? names.get(row.task_id) || "Việc trong ngày" : "Chung", note: row.work_note, quantity: row.quantity });
+    if (row.incident_note) day.issues.push(row.incident_note);
+    if (row.instruction_note) day.instructions.push(row.instruction_note);
+    if (row.remedy_note) day.remedies.push(row.remedy_note);
+    day.photos.push(...(row.image_urls || []));
+    days.set(key, day);
+  }
+  const report = [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+  return NextResponse.json({
+    from,
+    to,
+    days: report,
+    summary: {
+      days: report.length,
+      issues: report.filter((day) => day.issues.length).length,
+      photos: report.reduce((sum, day) => sum + day.photos.length, 0),
+    },
+  });
 }
 
 export async function POST(request: Request) {
@@ -49,8 +110,6 @@ export async function POST(request: Request) {
   }
   if (!body.project) return jsonError("Thiếu công trình.", 400);
   const date = body.date || new Date().toISOString().slice(0, 10);
-  const line = body.lines?.[0];
-
   const settings = await loadSettings(supabase);
   if (!settings.enable_site_diary) return jsonError("Nhật ký đang tắt.", 400);
   if (settings.gps_required && (num(body.gps_lat) == null || num(body.gps_lng) == null)) {
@@ -90,87 +149,93 @@ export async function POST(request: Request) {
   );
   if (fence.action === "block") return jsonError(`${fence.message} Không gửi được.`, 400);
 
-  const taskId: string | null = line?.task || null;
-  if (taskId) {
-    const taskRes = await supabase
-      .from("tasks")
-      .select("id")
-      .eq("id", taskId)
-      .eq("project_id", project.id)
-      .maybeSingle();
-    if (taskRes.error) return jsonError(taskRes.error.message, 400);
-    if (!taskRes.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
-  }
-
-  const imageUrls = (body.image_urls || []).map((url) => url.trim()).filter(Boolean);
-  const fields = {
-    weather: body.weather || null,
-    site_condition: body.site_condition || null,
-    safety_status: body.safety_status || null,
-    work_note: body.work_note || line?.description || null,
-    task_id: taskId,
-    quantity: num(line?.quantity),
-    labour_count: Number.isFinite(Number(line?.labour_count)) ? Math.round(Number(line?.labour_count)) : null,
-    equipment_note: line?.equipment_note || null,
-    incident_note: body.incident_note?.trim() || null,
-    instruction_note: body.instruction_note?.trim() || null,
-    remedy_note: body.remedy_note?.trim() || null,
-    image_urls: imageUrls,
-    gps_lat: num(body.gps_lat),
-    gps_lng: num(body.gps_lng),
-    gps_accuracy: num(body.gps_accuracy),
-    geofence_outside: fence.outside === 1,
-  };
-
-  let lookup = supabase
-    .from("diaries")
-    .select("id, image_urls")
-    .eq("project_id", project.id)
-    .eq("diary_date", date)
-    .eq("created_by", user.id);
-  lookup = taskId ? lookup.eq("task_id", taskId) : lookup.is("task_id", null);
-  const prior = await lookup.maybeSingle();
-  if (prior.error) return jsonError(prior.error.message, 400);
-
-  if (prior.data) {
-    const existing = prior.data as Pick<DiaryRecord, "id" | "image_urls">;
-    const id = existing.id;
-    fields.image_urls = [...new Set([...(existing.image_urls || []), ...imageUrls])];
-    const updated = await supabase.from("diaries").update(fields).eq("id", id).select("id").single();
-    if (updated.error) return jsonError(updated.error.message, 400);
-    await linkDiaryPhotos(supabase, project.id, taskId, date, user.id, imageUrls);
-    return NextResponse.json({
-      project: project.code,
+  const lines = body.lines?.length ? body.lines : [{}];
+  const ids: string[] = [];
+  for (const entry of lines) {
+    const taskId: string | null = entry.task || null;
+    if (taskId) {
+      const taskRes = await supabase.from("tasks").select("id").eq("id", taskId).eq("project_id", project.id).maybeSingle();
+      if (taskRes.error) return jsonError(taskRes.error.message, 400);
+      if (!taskRes.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
+    }
+    const imageUrls = [...(taskId ? entry.image_urls || [] : body.image_urls || [])].map((url) => url.trim()).filter(Boolean);
+    const saved = await upsertDiary(supabase, {
+      projectId: project.id,
+      userId: user.id,
       date,
-      entries: [id],
-      count: 1,
-      geofence_outside: fence.outside,
-      geofence_reason: fence.reason,
+      clientRequestId: taskId ? null : clientRequestId,
+      taskId,
+      imageUrls,
+      fields: {
+        weather: body.weather || null,
+        site_condition: body.site_condition || null,
+        safety_status: body.safety_status || null,
+        work_note: (taskId ? entry.description : body.work_note || entry.description) || null,
+        task_id: taskId,
+        quantity: num(entry.quantity),
+        labour_count: Number.isFinite(Number(entry.labour_count)) ? Math.round(Number(entry.labour_count)) : null,
+        equipment_note: entry.equipment_note || null,
+        incident_note: taskId ? null : body.incident_note?.trim() || null,
+        instruction_note: taskId ? null : body.instruction_note?.trim() || null,
+        remedy_note: taskId ? null : body.remedy_note?.trim() || null,
+        gps_lat: num(body.gps_lat),
+        gps_lng: num(body.gps_lng),
+        gps_accuracy: num(body.gps_accuracy),
+        geofence_outside: fence.outside === 1,
+      },
     });
+    if (saved.error) return jsonError(saved.error, 400);
+    if (saved.id) ids.push(saved.id);
   }
-
-  const inserted = await supabase
-    .from("diaries")
-    .insert({
-      project_id: project.id,
-      created_by: user.id,
-      diary_date: date,
-      client_request_id: clientRequestId,
-      ...fields,
-    })
-    .select("id")
-    .single();
-  if (inserted.error) return jsonError(inserted.error.message, 400);
-  const id = (inserted.data as Pick<DiaryRecord, "id">).id;
-  await linkDiaryPhotos(supabase, project.id, taskId, date, user.id, imageUrls);
   return NextResponse.json({
     project: project.code,
     date,
-    entries: [id],
-    count: 1,
+    entries: ids,
+    count: ids.length,
     geofence_outside: fence.outside,
     geofence_reason: fence.reason,
   });
+}
+
+async function upsertDiary(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>,
+  input: {
+    projectId: string;
+    userId: string;
+    date: string;
+    clientRequestId: string | null;
+    taskId: string | null;
+    imageUrls: string[];
+    fields: Record<string, unknown>;
+  },
+) {
+  let lookup = supabase.from("diaries").select("id, image_urls").eq("project_id", input.projectId).eq("diary_date", input.date).eq("created_by", input.userId);
+  lookup = input.taskId ? lookup.eq("task_id", input.taskId) : lookup.is("task_id", null);
+  const prior = await lookup.maybeSingle();
+  if (prior.error) return { error: prior.error.message, id: "" };
+  const fields = {
+    ...input.fields,
+    image_urls: input.imageUrls,
+  };
+  if (prior.data) {
+    const existing = prior.data as Pick<DiaryRecord, "id" | "image_urls">;
+    fields.image_urls = [...new Set([...(existing.image_urls || []), ...input.imageUrls])];
+    const updated = await supabase.from("diaries").update(fields).eq("id", existing.id).select("id").single();
+    if (updated.error) return { error: updated.error.message, id: "" };
+    await linkDiaryPhotos(supabase, input.projectId, input.taskId, input.date, input.userId, input.imageUrls);
+    return { error: "", id: existing.id };
+  }
+  const inserted = await supabase.from("diaries").insert({
+    project_id: input.projectId,
+    created_by: input.userId,
+    diary_date: input.date,
+    client_request_id: input.clientRequestId,
+    ...fields,
+  }).select("id").single();
+  if (inserted.error) return { error: inserted.error.message, id: "" };
+  const id = (inserted.data as Pick<DiaryRecord, "id">).id;
+  await linkDiaryPhotos(supabase, input.projectId, input.taskId, input.date, input.userId, input.imageUrls);
+  return { error: "", id };
 }
 
 async function linkDiaryPhotos(

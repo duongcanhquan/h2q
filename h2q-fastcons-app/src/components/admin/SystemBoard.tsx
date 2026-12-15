@@ -6,15 +6,13 @@ import { Search } from "lucide-react";
 import { getJson, peek } from "@/lib/api/cache";
 
 type Slice = { label: string; count: number };
-type Work = { code: string; name: string; customer: string; status: string; percent: number; pending: number; photo: string };
-type Photo = { url: string; title: string; code: string; name: string };
+type Work = { code: string; name: string; customer: string; status: string; percent: number; pending: number };
 type LateRow = { project: string; name: string; task: string; days: number };
 type PendingRow = { project: string; name: string; count: number };
 type Board = {
   company: boolean;
   viewer: { full_name: string; role: string; duties: string[]; opensProjects: boolean; avatar: string };
   works: Work[];
-  gallery: Photo[];
   mine: { linked: boolean; present: number; absent: number; late: number; overtimeMinutes: number };
   cards: { sites: number; openSites: number; pendingSlips: number; lateTasks: number };
   statuses: Slice[];
@@ -109,7 +107,7 @@ export function SystemBoard() {
       </div>
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Tile href="/dashboard" label="Công trình" value={board.cards.sites} />
+        <Tile href="/dashboard" label="Quản lý công trình" value={board.cards.sites} />
         <Tile href="/dashboard" label="Đang làm" value={board.cards.openSites} />
         <Tile href={board.company || board.viewer.duties.some((duty) => duty.startsWith("Kiểm soát")) ? "/approvals" : "/dashboard"} label="Số chờ" value={board.cards.pendingSlips} />
         <Tile href="/dashboard" label="Trễ" value={board.cards.lateTasks} />
@@ -118,18 +116,18 @@ export function SystemBoard() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {works.length === 0 ? <p className="text-sm text-slate-500">Không có công trình trong phạm vi này.</p> : null}
         {works.slice(0, 9).map((work) => (
-          <Link key={work.code} href={href(work.code)} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            <div className="relative aspect-[16/9] bg-slate-100">
-              {work.photo ? <img src={work.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-3xl font-semibold text-slate-300">{work.percent}%</span>}
-              <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-slate-800">{work.status}</span>
-              {work.pending > 0 ? <span className="absolute top-2 right-2 rounded-full bg-[#EA580C] px-2 py-0.5 text-xs font-semibold text-[#111111]">{work.pending}</span> : null}
+          <Link key={work.code} href={href(work.code)} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+            <div className="flex items-start justify-between gap-2">
+              <p className="min-w-0 truncate text-base font-semibold text-slate-950">{work.name}</p>
+              {work.pending > 0 ? <span className="shrink-0 rounded-full bg-[#EA580C] px-2 py-0.5 text-xs font-semibold text-[#111111]">{work.pending}</span> : null}
             </div>
-            <div className="p-3">
-              <p className="truncate text-sm font-semibold text-slate-950">{work.name}</p>
-              <p className="truncate text-xs text-slate-500">{work.customer || work.code}</p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, work.percent))}%` }} />
-              </div>
+            <p className="mt-1 truncate text-sm text-slate-600">{work.customer || "Chưa có khách"}</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">{work.status}</span>
+              <span className="text-xs font-semibold text-slate-500">{work.percent}%</span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, work.percent))}%` }} />
             </div>
           </Link>
         ))}
@@ -177,21 +175,6 @@ export function SystemBoard() {
           </Chart>
         ) : null}
       </section>
-
-      {board.gallery.length > 0 ? (
-        <section>
-          <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Ảnh thực địa</h2>
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
-            {board.gallery.map((photo) => (
-              <li key={photo.url}>
-                <Link href={href(photo.code)} className="block overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
-                  <img src={photo.url} alt={photo.title || photo.name} className="aspect-square w-full object-cover" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
       {board.late.length > 0 || board.pending.length > 0 ? (
         <section className="grid gap-3 lg:grid-cols-2">

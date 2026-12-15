@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds } from "@/lib/data/people";
+import { sheetsLocked } from "@/lib/construction/rules";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { BoqHeaderRow, BoqRecord, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -45,6 +46,9 @@ export async function POST(request: Request) {
   const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
+  const state = await gate.supabase.from("projects").select("status, gate").eq("id", project.id).maybeSingle();
+  const sheet = (state.data || {}) as { status?: string; gate?: string };
+  if (sheetsLocked(sheet.status, sheet.gate)) return jsonError("Công trình đã chạy, không lập thêm dự toán.", 400);
   const code = String(body?.code || "").trim();
   const title = String(body?.title || "").trim();
   if (!code || !title) return jsonError("Nhập mã và tên dự toán.", 400);

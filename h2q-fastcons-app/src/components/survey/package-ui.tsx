@@ -25,7 +25,7 @@ export const PACKAGE_STATUS: Record<string, string> = {
   da_gui: "Đã gửi kiểm tra",
   dang_bao_gia: "Đang báo giá",
   da_bao_gia: "Đã chốt báo giá",
-  trien_khai: "Đã triển khai",
+  trien_khai: "Báo giá đã được chấp nhận",
   khong_lam: "Không làm",
 };
 
@@ -41,10 +41,10 @@ export function packageNextStep(status: string, viewer: { canQuote: boolean; man
   if (status === "dang_bao_gia" && viewer.canQuote && current === "quote") return "Bên trái là ảnh và ghi chú thực địa. Bên phải chia hạng mục, thêm bớt dòng, rồi nhập đơn giá.";
   if (status === "dang_bao_gia" && viewer.canQuote) return "Mở Báo giá của gói. Ảnh thực địa nằm cạnh khung giá.";
   if (status === "dang_bao_gia") return "Đã gửi quản lý. Phần giá không hiện với tài khoản này.";
-  if (status === "da_bao_gia" && viewer.manager) return "Khách đồng ý thì nhập mã công trình, ngày làm và người theo dõi rồi triển khai. Khách không nhận thì ghi lý do và hủy.";
+  if (status === "da_bao_gia" && viewer.manager) return "Khách đồng ý thì bấm Xác nhận làm. Báo giá lúc đó được chấp nhận. Khách không nhận thì ghi lý do và hủy.";
   if (status === "da_bao_gia" && viewer.canQuote) return "Khung giá đã chốt, chỉ xem và tải Excel.";
   if (status === "da_bao_gia") return "Quản lý đang quyết định có triển khai công trình hay không.";
-  if (status === "trien_khai") return "Gói đã thành công trình. Nhật ký là báo cáo từng ngày. Nội dung tổng kết ghi trên sổ công trình. Đơn giá không nằm trên sổ đó.";
+  if (status === "trien_khai") return "Báo giá đã được chấp nhận. Công trình đã mở. Không sửa báo giá nữa.";
   if (status === "khong_lam" && decision === "huy") return "Khách không nhận báo giá. Gói dừng, không triển khai.";
   if (status === "khong_lam") return "Gói đã kết luận không làm.";
   return "";
@@ -132,13 +132,14 @@ export function DeployForm({ id, staff, busy, onRun }: { id: string; staff: Staf
         void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
       }}
     >
-      <p className="text-sm font-semibold text-slate-800">Triển khai dự án từ gói này</p>
+      <p className="text-sm font-semibold text-slate-800">Xác nhận làm</p>
+      <p className="text-sm text-slate-600">Bấm nút này là khách đã nhận báo giá. Báo giá được chấp nhận và không sửa nữa.</p>
       <input className="field" placeholder="Mã công trình, ví dụ CT-15" value={projectCode} onChange={(e) => setProjectCode(e.target.value)} required />
       <label className="block space-y-1 text-sm text-slate-700">Ngày bắt đầu<input className="field" type="date" value={expectedStart} onChange={(e) => setExpectedStart(e.target.value)} /></label>
       <label className="block space-y-1 text-sm text-slate-700">Ngày kết thúc<input className="field" type="date" value={expectedEnd} onChange={(e) => setExpectedEnd(e.target.value)} /></label>
       <p className="text-sm text-slate-600">Chọn ít nhất một người theo dõi. Hạng mục và địa chỉ sang sổ công trình. Đơn giá không sang.</p>
       <PeoplePicker staff={staff} selected={engineers} onToggle={toggle} label="Kỹ sư theo dõi công trình" />
-      <button className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy}>Triển khai dự án</button>
+      <button className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy}>Xác nhận làm</button>
     </form>
   );
 }

@@ -171,7 +171,7 @@ async function markAttendance(body: Record<string, unknown>) {
   const project = await projectByCode(gate.supabase, String(body.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);
   if (!project || !body.worker_id) return jsonError("Chọn công trình và nhân sự.", 400);
-  const saved = await gate.supabase.from("attendance").upsert({
+  const row = {
     project_id: project.id,
     task_id: String(body.task_id || "") || null,
     crew_id: String(body.crew_id || "") || null,
@@ -180,7 +180,11 @@ async function markAttendance(body: Record<string, unknown>) {
     status: ["Có mặt", "Vắng", "Nửa ngày"].includes(String(body.status)) ? String(body.status) : "Có mặt",
     note: String(body.note || "").trim() || null,
     created_by: gate.user.id,
-  }, { onConflict: "worker_id,project_id,work_date" }).select("id").single();
-  if (saved.error) return jsonError(saved.error.message, 400);
-  return NextResponse.json(saved.data);
+  };
+  const inserted = await gate.supabase.from("attendance").insert(row).select("id").single();
+  if (!inserted.error) return NextResponse.json(inserted.data);
+  if (!/duplicate|unique/i.test(inserted.error.message)) return jsonError(inserted.error.message, 400);
+  const updated = await gate.supabase.from("attendance").update(row).eq("worker_id", row.worker_id).eq("project_id", row.project_id).eq("work_date", row.work_date).select("id");
+  if (updated.error) return jsonError(updated.error.message, 400);
+  return NextResponse.json((updated.data || [])[0] || { id: "" });
 }

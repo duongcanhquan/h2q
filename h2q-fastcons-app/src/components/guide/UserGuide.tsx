@@ -1,7 +1,7 @@
 const SECTIONS = [
   ["bat-dau", "1. Đăng nhập"],
   ["man-hinh", "2. Menu và quyền"],
-  ["cong-trinh", "3. Màn Công trình"],
+  ["cong-trinh", "3. Quản lý công trình"],
   ["nhat-ky", "4. Ngày công trường"],
   ["phieu", "5. Số khối lượng trên ngày công trường"],
   ["duyet", "6. Xác nhận số"],
@@ -56,11 +56,11 @@ export function UserGuide() {
 
       <article id="man-hinh" className="guide-section">
         <h2>2. Menu và quyền</h2>
-        <p>Máy tính để menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. Bấm <b>Ghim menu</b> nếu muốn nó đứng yên, bấm <b>Thu menu</b> để trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng, không nằm trong nhóm. Các nhóm khác bấm tên để mở hoặc khép. Điện thoại có thanh dưới cùng, giống app: <b>Tổng quan</b>, <b>Công trình</b>, <b>Duyệt</b>, <b>Tài khoản</b>, <b>Thêm</b>. Mục đang mở đổi màu chữ. Bấm <b>Thêm</b> để kéo tấm menu lên, <b>Bảng điều khiển</b> cũng là dòng đầu, bấm một lần. Bấm <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên. Mỗi người chỉ thấy việc được tích.</p>
+        <p>Máy tính để menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. Bấm <b>Ghim menu</b> nếu muốn nó đứng yên, bấm <b>Thu menu</b> để trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng, không nằm trong nhóm. Các nhóm khác bấm tên để mở hoặc khép. Điện thoại có thanh dưới cùng, giống app: <b>Tổng quan</b>, <b>Quản lý</b>, <b>Tài khoản</b>, <b>Thêm</b>. Mục đang mở đổi màu chữ. Bấm <b>Thêm</b> để kéo tấm menu lên, <b>Bảng điều khiển</b> cũng là dòng đầu, bấm một lần. Bấm <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên. Mỗi người chỉ thấy việc được tích.</p>
         <ol>
-          <li><b>Thi công</b>: Công trình, Chấm công, Thực địa. Trên công trình, <b>Ngày công trường</b> vừa báo cáo, vừa tích tiến độ, vừa gửi số, vừa bật người có mặt. Không duyệt phiếu, không thấy đơn giá.</li>
-          <li><b>Kiểm soát</b>: Xác nhận số. Kỹ sư gõ khối lượng ở ngày công trường. Người kiểm soát xác nhận thì số được tính. Chỉ số nghiệm thu đã xác nhận mới vào thanh toán.</li>
-          <li><b>Quản lý</b>: Sổ công trình, Kho dữ liệu, Kho, Văn thư. Admin và kế toán còn thấy Thanh toán và Sổ quỹ trong nhóm này. Hai mục tiền không nằm trên màn công trình. Quỹ văn phòng chỉ admin.</li>
+          <li><b>Thi công</b>: Quản lý công trình, Chấm công. Thực địa mở từ <b>Mở công trình mới</b>. Trên công trình, <b>Ngày công trường</b> vừa báo cáo, vừa tích tiến độ, vừa gửi số, vừa bật người có mặt.</li>
+          <li><b>Xác nhận số</b> đang ẩn khỏi menu. Đó không phải kiểm soát nhân công hay giờ. Đó là xác nhận khối lượng kỹ sư đã gõ. Ô Số chờ trên bảng điều khiển vẫn mở được trang này.</li>
+          <li><b>Quản lý</b>: Sổ công trình, Kho dữ liệu, Kho. Văn thư tạm ẩn. Admin và kế toán còn thấy Thanh toán và Sổ quỹ trong nhóm này. Hai mục tiền không nằm trên màn công trình. Quỹ văn phòng chỉ admin.</li>
           <li><b>Nhân sự</b>: Người dùng và Điều hành đội. Điều hành đội dành cho admin và nhân sự văn phòng. Cách xếp đội sẽ bổ sung sau. Không sửa admin, không tự tích cho mình, không xóa tài khoản.</li>
           <li>Hướng dẫn và <b>Tài khoản</b> ai cũng thấy. Trong Tài khoản, người đang đăng nhập đổi ảnh đại diện, họ tên hiển thị và mật khẩu. Không tự đổi quyền.</li>
           <li><b>Bảng điều khiển</b> ai cũng có. Admin thấy cả công ty. Người khác thấy công trình được giao. Thẻ có ảnh và thanh tiến độ, bấm để vào. Biểu đồ là trạng thái, công hôm nay, thanh toán hoặc nhân sự tùy ô được tích.</li>
@@ -72,15 +72,15 @@ export function UserGuide() {
       </article>
 
       <article id="cong-trinh" className="guide-section">
-        <h2>3. Màn Công trình</h2>
-        <p>Sau khi đăng nhập, màn đầu là <b>Bảng điều khiển</b>. Nhóm Thi công, bấm <b>Công trình</b> để vào nhật ký và phiếu. Danh sách nằm ở mép phải: đưa chuột vào chữ <b>Công trình</b>, bấm tên khách hàng để sổ các công trình. Đang làm đứng trước, sắp làm ở giữa, đã xong ở dưới. Công trình xong quá 30 ngày được giấu, gõ tên vào ô tìm thì hiện lại. Danh sách chỉ có công trình tài khoản này được phân công. Admin thấy mọi công trình.</p>
+        <h2>3. Quản lý công trình</h2>
+        <p>Nhóm Thi công, bấm <b>Quản lý công trình</b>. Cột đầu là khách hàng. Bấm một khách thì cột bên cạnh hiện công trình của khách đó, chia đang làm, chuẩn bị làm, đã xong. Bấm một công trình thì cột thứ ba hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề. Công trình xong quá 30 ngày được giấu, gõ tên vào ô tìm thì hiện lại.</p>
         <ol>
-          <li>Mép phải là danh sách theo khách hàng. Đưa chuột vào, bấm tên khách, chọn công trình. Đang làm ở trên. Xong quá 30 ngày chỉ hiện khi gõ tìm.</li>
-          <li>Trên điện thoại, danh sách tên nằm phía trên. Mỗi dòng đủ cao để bấm bằng ngón tay.</li>
-          <li>Bấm một tên. Phần còn lại là các cửa của công trình đó, mỗi cửa một icon và một dòng nói cửa đó làm gì.</li>
+          <li>Ba cột nằm cạnh nhau. Trên điện thoại vuốt ngang để xem cột vừa mở.</li>
+          <li>Đang làm đứng trước trong cột công trình. Đã xong ở dưới.</li>
+          <li>Cột tình trạng có lối mở <b>Ngày công trường</b>. Admin còn thấy Dự toán, Báo giá và Báo cáo.</li>
           <li><b>Ngày công trường</b> là một màn: xem hiện trạng ban đầu, tích việc cần làm hoặc đã xong, ghi khối lượng, ảnh, vấn đề của ngày và bật tên người có mặt. Cửa này mở khi có ô Thi công. Menu <b>Chấm công</b> vẫn là sổ giờ cả tháng, dùng khi cần giờ lẻ hoặc xác nhận.</li>
-          <li>Màn công trình không có cửa xác nhận số, điều hành đội hay tiền. Xác nhận số ở menu Kiểm soát. Điều hành đội ở menu Nhân sự. Tiền ở menu Quản lý.</li>
-          <li><b>Theo dõi</b> chỉ admin thấy, gồm hai cửa: <b>Dự toán</b> và <b>Báo cáo</b>. Giao thầu và gói việc chưa đưa lên màn này. Sổ công trình ở menu Quản lý, dùng để lọc công trình rồi mở báo cáo.</li>
+          <li>Màn công trình không có cửa xác nhận số, điều hành đội hay tiền. Xác nhận số tạm ẩn khỏi menu, mở từ ô Số chờ. Điều hành đội ở menu Nhân sự. Tiền ở menu Quản lý.</li>
+          <li><b>Theo dõi</b> chỉ admin thấy, gồm <b>Dự toán</b>, <b>Báo giá</b> và <b>Báo cáo</b>. Giao thầu và gói việc chưa đưa lên màn này. Sổ công trình ở menu Quản lý.</li>
           <li>Bấm <b>Làm mới</b> khi cần số mới. Dòng <b>Đang nối</b> nghĩa là số phiếu chờ có thể tự cập nhật.</li>
         </ol>
         <aside>
@@ -144,8 +144,8 @@ export function UserGuide() {
         <p>Chấm công ghi giờ của từng kỹ sư hoặc công nhân trên một công trình. Không ghi việc trong ngày, không ghi khối lượng, không xếp đội.</p>
         <ol>
           <li>Người phải có trong danh sách nhân sự ở Điều hành đội. Kỹ sư có tài khoản thì gắn tài khoản đó vào dòng nhân sự.</li>
-          <li>Có mặt cả ca thì bật tên ở <b>Ngày công trường</b>, mục Chấm công ngày này, rồi <b>Lưu ngày</b>. Giờ khác 07:30–17:00 thì mở menu <b>Chấm công</b>.</li>
-          <li>Chọn công trình, người, ngày, giờ vào và giờ ra. Ca chuẩn là 07:30 đến 17:00, trừ 90 phút nghỉ trưa, đủ 8 giờ. Vào sau 07:30 là muộn. Làm quá 8 giờ là tăng ca. Vắng thì tích <b>Vắng</b>.</li>
+          <li>Có mặt cả ca thì bật tên ở <b>Ngày công trường</b>, rồi <b>Lưu ngày</b>. Giờ lẻ hoặc thêm ca thì mở menu <b>Chấm công</b>.</li>
+          <li>Chọn khách hàng, công trình, rồi người đang làm ở đó. Ghi giờ vào và giờ ra. Một ngày ghi nhiều ca nếu giờ không chồng nhau, kể cả thêm giờ. Ca qua 12:00–13:30 thì trừ 90 phút nghỉ. Vắng thì bấm <b>Vắng</b>.</li>
           <li>Bấm <b>Ghi chấm công</b>. Cùng người, cùng công trình, cùng ngày thì lần sau cập nhật lần trước và phải xác nhận lại.</li>
           <li>Người có ô Thi công hoặc Kiểm soát, và được vào công trình, thì ghi được giờ. Người có ô Kiểm soát bấm <b>Xác nhận</b> để chốt dòng. Người thi công không chốt hộ.</li>
           <li>Tổng kết tháng nằm ngay trên bảng: tổng giờ, tăng ca, số lần muộn, số dòng chưa xác nhận, và từng người.</li>
@@ -164,9 +164,9 @@ export function UserGuide() {
 
       <article id="thuc-dia" className="guide-section">
         <h2>10. Thực địa</h2>
-        <p>Nhóm Thi công, mục <b>Thực địa</b>, là các gói khảo sát trước khi có công trình. Màn này chỉ ghi chú và ảnh. Không có đơn giá.</p>
+        <p>Thực địa nằm trong <b>Quản lý công trình</b>, nút <b>Mở công trình mới</b>. Chọn giao kỹ sư đi thực địa, hoặc tạo công trình để chuẩn bị. Hạng mục là bắt buộc. Dự toán nếu có thì bấm <b>Lấy hạng mục từ dự toán</b>. Khi đã có ngày bắt đầu, ngày dự kiến kết thúc và ít nhất một hạng mục, bấm <b>Bắt đầu chạy</b>. <b>Tạm dừng dự án</b> giữ hạng mục và hai ngày, ngừng tính trễ. <b>Chạy lại</b> tiếp tục từ mốc cũ.</p>
         <ol>
-          <li>Người có ô Quản lý bấm <b>Mở gói</b>, điền tên gói, khách hàng, địa chỉ, chọn kỹ sư, bấm <b>Tạo gói</b>. Mã dạng KS-00001.</li>
+          <li>Người có ô Quản lý bấm <b>Mở công trình mới</b>, chọn <b>Giao thực địa</b>, điền mã, tên, khách, địa chỉ, chọn kỹ sư, bấm <b>Giao thực địa</b>.</li>
           <li>Kỹ sư được giao thấy gói của mình. Nút trên thẻ là <b>Ghi hiện trường</b> khi còn đang kiểm tra.</li>
           <li>Trong gói, thêm khu vực, ví dụ Móng hoặc Tầng 1. Danh sách vấn đề nằm một bên. Bấm một vấn đề thì bên kia hiện báo cáo để sửa mô tả, ảnh và ghi chú. Điện thoại xếp danh sách trên, báo cáo dưới.</li>
           <li>Thêm vấn đề ngay trong khung có ô <b>Gửi ảnh lên</b>. Viết ghi chú, bấm <b>Chụp ảnh</b> hoặc <b>Ảnh trong máy</b>, rồi bấm nút thêm vấn đề. Ảnh được thu nhỏ trước khi lưu.</li>

@@ -27,6 +27,7 @@ export function ProjectOffice() {
   const [customerId, setCustomerId] = useState("");
   const [mode, setMode] = useState<"thuc_dia" | "truc_tiep">("truc_tiep");
   const [picked, setPicked] = useState("");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [form, setForm] = useState({
     code: "",
     name: "",
@@ -110,8 +111,81 @@ export function ProjectOffice() {
     return <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang tải công trình…</p>;
   }
 
+  function openSheet(project: ProjectRow) {
+    const customerIdMatch = customers.find((customer) => customer.id === project.customer_id)?.id
+      || customers.find((customer) => customer.name === (project.customer || ""))?.id
+      || "";
+    setSheet({
+      code: project.name,
+      name: project.project_name,
+      status: project.status || "Open",
+      customer: project.customer || "",
+      customerId: customerIdMatch,
+      company: project.company || "",
+      address: "",
+      start: (project.expected_start_date || "").slice(0, 10),
+      end: (project.expected_end_date || "").slice(0, 10),
+      summary: "",
+      percent: Math.round(project.percent_complete || 0),
+      phase: project.phase_label || "Đang triển khai",
+    });
+    void fetch(`/api/projects/${encodeURIComponent(project.name)}`, { credentials: "include" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) return;
+        setSheet((current) => current && current.code === project.name ? {
+          ...current,
+          name: body.name || current.name,
+          status: body.status || current.status,
+          customer: body.customer || current.customer,
+          customerId: body.customer_id || current.customerId,
+          company: body.company || "",
+          address: body.site_address || "",
+          start: String(body.expected_start_date || "").slice(0, 10),
+          end: String(body.expected_end_date || "").slice(0, 10),
+          summary: body.summary_note || "",
+        } : current);
+      })
+      .catch(() => undefined);
+  }
+
+  async function saveSheet(event: FormEvent) {
+    event.preventDefault();
+    if (!sheet) return;
+    setSaving(true);
+    setError("");
+    try {
+      const customerName = customers.find((customer) => customer.id === sheet.customerId)?.name || sheet.customer;
+      const response = await fetch(`/api/projects/${encodeURIComponent(sheet.code)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: sheet.code,
+          name: sheet.name,
+          status: sheet.status,
+          customer: customerName,
+          customer_id: sheet.customerId,
+          company: sheet.company,
+          site_address: sheet.address,
+          expected_start_date: sheet.start,
+          expected_end_date: sheet.end,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { message?: string };
+      if (!response.ok) throw new ApiError(data.message || "Không lưu được công trình.", response.status);
+      invalidate("/api/projects");
+      setSheet(null);
+      await reload(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không lưu được công trình.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const list = (
-    <ProjectList groups={groups} shown={shown} picked={picked} setPicked={setPicked} />
+    <ProjectList groups={groups} shown={shown} picked={picked} setPicked={setPicked} onOpen={openSheet} />
   );
   const createForm = (
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-4">
@@ -157,63 +231,154 @@ export function ProjectOffice() {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <DeskTabs tabs={admin ? ["Danh sách", "Mở dự án"] : ["Danh sách"]} children={admin ? [list, createForm] : [list]} />
+      {sheet ? (
+        <ProjectSheet
+          sheet={sheet}
+          admin={admin}
+          saving={saving}
+          customers={customers}
+          onChange={setSheet}
+          onClose={() => setSheet(null)}
+          onSave={saveSheet}
+        />
+      ) : null}
     </div>
   );
 }
+
+const STATUSES: [string, string][] = [
+  ["Preparing", "Đang chuẩn bị"],
+  ["Open", "Đang chạy"],
+  ["On Hold", "Tạm dừng"],
+  ["Completed", "Hoàn thành"],
+];
+
+function ProjectSheet({
+  sheet,
+  admin,
+  saving,
+  customers,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  sheet: Sheet;
+  admin: boolean;
+  saving: boolean;
+  customers: Party[];
+  onChange: (next: Sheet) => void;
+  onClose: () => void;
+  onSave: (event: FormEvent) => void;
+}) {
+  const known = STATUSES.some(([value]) => value === sheet.status) ? STATUSES : [[sheet.status, sheet.status] as [string, string], ...STATUSES];
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label={sheet.name} onClick={onClose}>
+      <div className="max-h-[min(90dvh,40rem)] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-4 shadow-xl" onClick={(event) => event.stopPropagation()}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{sheet.code}</p>
+        <h2 className="text-xl font-bold text-slate-950">{sheet.name}</h2>
+        <p className="mt-1 text-sm text-slate-600">{sheet.phase} · {sheet.percent}%</p>
+        <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+          <div><dt className="text-slate-500">Khách hàng</dt><dd className="font-medium text-slate-900">{sheet.customer || "Chưa gắn"}</dd></div>
+          <div><dt className="text-slate-500">Đơn vị</dt><dd className="font-medium text-slate-900">{sheet.company || "—"}</dd></div>
+          <div><dt className="text-slate-500">Bắt đầu</dt><dd className="font-medium text-slate-900">{sheet.start || "Chưa có"}</dd></div>
+          <div><dt className="text-slate-500">Kết thúc</dt><dd className="font-medium text-slate-900">{sheet.end || "Chưa có"}</dd></div>
+        </dl>
+        {sheet.address ? <p className="mt-2 text-sm text-slate-700">{sheet.address}</p> : null}
+        <p className="mt-2 text-sm text-slate-700">{sheet.summary || "Chưa có nội dung tổng kết."}</p>
+        {admin ? (
+          <form onSubmit={onSave} className="mt-4 grid gap-2 sm:grid-cols-2">
+            <input className={`${fieldClass} sm:col-span-2`} value={sheet.name} onChange={(event) => onChange({ ...sheet, name: event.target.value })} required aria-label="Tên công trình" />
+            <select className={fieldClass} value={sheet.customerId} aria-label="Khách hàng" onChange={(event) => {
+              const customer = customers.find((item) => item.id === event.target.value);
+              onChange({ ...sheet, customerId: event.target.value, customer: customer?.name || sheet.customer });
+            }}>
+              <option value="">{sheet.customer ? `Giữ: ${sheet.customer}` : "Chọn khách hàng"}</option>
+              {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </select>
+            <select className={fieldClass} value={sheet.status} aria-label="Trạng thái" onChange={(event) => onChange({ ...sheet, status: event.target.value })}>
+              {known.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <input className={fieldClass} placeholder="Đơn vị thi công" value={sheet.company} onChange={(event) => onChange({ ...sheet, company: event.target.value })} />
+            <input className={fieldClass} placeholder="Địa chỉ" value={sheet.address} onChange={(event) => onChange({ ...sheet, address: event.target.value })} />
+            <label className="text-xs text-slate-500">Bắt đầu
+              <input className={fieldClass} type="date" value={sheet.start} onChange={(event) => onChange({ ...sheet, start: event.target.value })} />
+            </label>
+            <label className="text-xs text-slate-500">Kết thúc
+              <input className={fieldClass} type="date" value={sheet.end} onChange={(event) => onChange({ ...sheet, end: event.target.value })} />
+            </label>
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
+              <button type="submit" className="btn btn-primary text-sm" disabled={saving}>{saving ? "Đang lưu…" : "Lưu công trình"}</button>
+              <Link href={`/manage/${encodeURIComponent(sheet.code)}`} className="btn btn-secondary text-sm">Mở sổ</Link>
+              <button type="button" className="btn btn-secondary text-sm" data-quiet onClick={onClose}>Đóng</button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href={`/manage/${encodeURIComponent(sheet.code)}`} className="btn btn-secondary text-sm">Mở sổ</Link>
+            <button type="button" className="btn btn-secondary text-sm" data-quiet onClick={onClose}>Đóng</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Sheet = {
+  code: string;
+  name: string;
+  status: string;
+  customer: string;
+  customerId: string;
+  company: string;
+  address: string;
+  start: string;
+  end: string;
+  summary: string;
+  percent: number;
+  phase: string;
+};
 
 function ProjectList({
   groups,
   shown,
   picked,
   setPicked,
+  onOpen,
 }: {
   groups: [string, ProjectRow[]][];
   shown: ProjectRow[];
   picked: string;
   setPicked: (value: string) => void;
+  onOpen: (project: ProjectRow) => void;
 }) {
   return (
     <div className="space-y-3">
       <div className="flex gap-2 overflow-x-auto">
-        <button type="button" onClick={() => setPicked("")} className={`min-h-11 shrink-0 rounded-2xl px-3 text-sm font-semibold ${picked === "" ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`}>Tất cả khách</button>
+        <button type="button" data-quiet onClick={() => setPicked("")} className={`min-h-11 shrink-0 rounded-2xl px-3 text-sm font-semibold ${picked === "" ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`}>Tất cả khách</button>
         {groups.map(([name]) => (
-          <button key={name} type="button" onClick={() => setPicked(name)} className={`min-h-11 shrink-0 rounded-2xl px-3 text-sm font-semibold ${picked === name ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`}>{name}</button>
+          <button key={name} type="button" data-quiet onClick={() => setPicked(name)} className={`min-h-11 shrink-0 rounded-2xl px-3 text-sm font-semibold ${picked === name ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`}>{name}</button>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Mã</th>
-              <th className="px-4 py-3">Công trình</th>
-              <th className="px-4 py-3">Khách hàng</th>
-              <th className="px-4 py-3">Trạng thái</th>
-              <th className="px-4 py-3 text-right">Tiến độ</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((project) => (
-              <tr key={project.name} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-3 font-medium text-slate-900">{project.name}</td>
-                <td className="px-4 py-3">{project.project_name}</td>
-                <td className="px-4 py-3 text-slate-600">{project.customer || "—"}</td>
-                <td className="px-4 py-3">{project.phase_label || "Đang triển khai"}</td>
-                <td className="px-4 py-3 text-right">{Math.round(project.percent_complete || 0)}%</td>
-                <td className="px-4 py-3 text-right">
-                  <span className="space-x-3">
-                    <Link href={`/reports?project=${encodeURIComponent(project.name)}`} className="font-semibold text-[#9A3412]">Báo cáo</Link>
-                    <Link href={`/manage/${encodeURIComponent(project.name)}`} className="font-semibold text-slate-600">Sổ</Link>
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {shown.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Chưa có công trình.</td></tr>
-            ) : null}
-          </tbody>
-        </table>
+      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        {shown.map((project) => {
+          const start = (project.expected_start_date || "").slice(0, 10);
+          const end = (project.expected_end_date || "").slice(0, 10);
+          return (
+            <button key={project.name} type="button" data-quiet onClick={() => onOpen(project)} className="flex w-full items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50">
+              <span>
+                <span className="block font-semibold text-slate-950">{project.project_name}</span>
+                <span className="mt-0.5 block text-sm text-slate-600">{project.name} · {project.customer || "Chưa gắn khách"}</span>
+                <span className="mt-0.5 block text-sm text-slate-500">{start || "Chưa có ngày"}{end ? ` → ${end}` : ""}</span>
+              </span>
+              <span className="shrink-0 text-right text-sm">
+                <span className="block font-medium text-slate-800">{project.phase_label || "Đang triển khai"}</span>
+                <span className="text-slate-500">{Math.round(project.percent_complete || 0)}%</span>
+              </span>
+            </button>
+          );
+        })}
+        {shown.length === 0 ? <p className="px-4 py-8 text-center text-sm text-slate-500">Chưa có công trình.</p> : null}
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ export async function GET() {
   if (!gate.user || !gate.supabase) return gate.response;
   try {
     const directory = await loadDirectory(gate.supabase);
-    return NextResponse.json({ ...directory, me: gate.user.id });
+    return NextResponse.json({ ...directory, me: gate.user.id, actor: gate.access.role });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được danh sách người dùng.", 400);
   }

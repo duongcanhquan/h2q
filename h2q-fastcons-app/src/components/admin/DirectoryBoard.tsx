@@ -16,11 +16,12 @@ const TABS = [
 
 type Kind = (typeof TABS)[number][0];
 
-type Person = { id: string; full_name: string; phone: string | null; role_title: string | null; profile_id: string | null };
+type Person = { id: string; full_name: string; phone: string | null; role_title: string | null; profile_id: string | null; note?: string | null };
 type Party = { id: string; name: string; phone: string | null; tax_code?: string | null; address?: string | null; trade?: string | null; note?: string | null };
 type Account = { id: string; full_name: string | null; email: string | null };
 
 type Payload = {
+  can_write?: boolean;
   customers: Party[];
   contractors: Party[];
   suppliers: Party[];
@@ -89,9 +90,10 @@ export function DirectoryBoard() {
         ))}
       </div>
       {loading ? <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang tải kho dữ liệu…</p> : null}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-      <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <div className={`grid items-start gap-4 ${data?.can_write ? "xl:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]" : ""}`}>
+      {data?.can_write ? <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
         <input className="field text-sm" placeholder="Tên" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+        <input className="field text-sm" placeholder="Mô tả" value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
         <input className="field text-sm" placeholder="Điện thoại" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
         {tab === "customer" || tab === "contractor" || tab === "supplier" ? (
           <input className="field text-sm" placeholder="Mã số thuế" value={form.tax_code} onChange={(event) => setForm({ ...form, tax_code: event.target.value })} />
@@ -108,35 +110,20 @@ export function DirectoryBoard() {
           </select>
         ) : null}
         <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : "Thêm vào kho"}</button>
-      </form>
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Tên</th>
-              <th className="px-4 py-3">Điện thoại</th>
-              <th className="px-4 py-3">Chi tiết</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr><td colSpan={3} className="px-4 py-6 text-slate-500">Chưa có dòng nào.</td></tr>
-            ) : null}
-            {rows.map((row) => {
-              const person = "full_name" in row ? row : null;
-              const party = "name" in row ? row : null;
-              const detail = [person?.role_title, party && "tax_code" in party ? party.tax_code : "", party && "address" in party ? party.address : "", party && "trade" in party ? party.trade : ""].filter(Boolean).join(" · ");
-              return (
-                <tr key={row.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-semibold text-slate-950">{person ? person.full_name : party?.name}</td>
-                  <td className="px-4 py-3 text-slate-600">{person?.phone || party?.phone || "—"}</td>
-                  <td className="px-4 py-3 text-slate-600">{detail || "—"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      </form> : null}
+      <ul className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        {rows.length === 0 ? <li className="px-4 py-6 text-sm text-slate-500">Chưa có dòng nào.</li> : null}
+        {rows.map((row) => {
+          const person = "full_name" in row ? row : null;
+          const party = "name" in row ? row : null;
+          return (
+            <li key={row.id} className="border-b border-slate-100 px-4 py-3 last:border-0">
+              <p className="font-semibold text-slate-950">{person ? person.full_name : party?.name}</p>
+              <p className="mt-0.5 text-sm text-slate-600">{(person?.note || party?.note || "").trim() || "Chưa có mô tả"}</p>
+            </li>
+          );
+        })}
+      </ul>
       </div>
     </div>
   );

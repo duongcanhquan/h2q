@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
 import { useGeolocation } from "@/hooks/useGeolocation";
@@ -10,7 +10,7 @@ import { useH2qSettings } from "@/hooks/useH2qSettings";
 import { useProjectWbs } from "@/hooks/useProjectWbs";
 import { submitMeasurement, submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { parseQuantity } from "@/lib/construction/rules";
+import { parseQuantity, reportRange } from "@/lib/construction/rules";
 import { localDateInput } from "@/lib/date/local";
 import { evaluateGeofence } from "@/lib/geo/geofence";
 
@@ -35,6 +35,8 @@ type Job = {
   accept: boolean;
   boqId: string;
   photos: string[];
+  isGroup: boolean;
+  parentId: string | null;
 };
 
 type Opening = {
@@ -48,6 +50,16 @@ type Opening = {
 };
 
 type Worker = { id: string; full_name: string; role_title?: string | null };
+
+type DayReport = {
+  date: string;
+  weather: string;
+  site: string;
+  safety: string;
+  lines: { task: string; note: string; quantity: number | null }[];
+  issues: string[];
+  photos: string[];
+};
 
 const WEATHER = ["Nắng", "Mưa", "Mưa nhỏ", "Âm u"];
 const CONDITION = ["Tốt", "Trung bình", "Kém"];
@@ -82,6 +94,13 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const [instruction, setInstruction] = useState("");
   const [remedy, setRemedy] = useState("");
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [album, setAlbum] = useState<{ title: string; urls: string[] } | null>(null);
+  const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
+  const [ask, setAsk] = useState<{ id: string; mode: Mode } | null>(null);
+  const [span, setSpan] = useState(() => reportRange("week", date));
+  const [report, setReport] = useState<DayReport[]>([]);
+  const [reportSummary, setReportSummary] = useState({ days: 0, issues: 0, photos: 0 });
+  const [reportNote, setReportNote] = useState("");
   const [newJob, setNewJob] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -97,6 +116,14 @@ export function SiteDay({ projectId }: { projectId: string }) {
     const timer = window.setTimeout(() => capture(), 0);
     return () => window.clearTimeout(timer);
   }, [capture]);
+
+  useEffect(() => {
+    const range = reportRange("week", date);
+    setSpan(range);
+    void readReport(range.from, range.to);
+    // Chỉ mở tuần của ngày đang xem lúc vào công trình.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -172,6 +199,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
             accept: false,
             boqId: "",
             photos: prior?.photos || [],
+            isGroup: Boolean(task.isGroup),
+            parentId: task.parentId ? String(task.parentId) : null,
           };
         });
       const named = new Set(listed.map((job) => job.subject.trim().toLowerCase()));
@@ -197,6 +226,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
           accept: false,
           boqId: "",
           photos: [],
+          isGroup: false,
+          parentId: null,
         });
       }
       setJobs(listed);
@@ -216,6 +247,26 @@ export function SiteDay({ projectId }: { projectId: string }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function readReport(from: string, to: string) {
+    setReportNote("");
+    const response = await fetch(`/api/diaries?project=${encodeURIComponent(projectId)}&from=${from}&to=${to}`, { credentials: "include" });
+    const body = (await response.json().catch(() => ({}))) as { message?: string; days?: DayReport[]; summary?: { days: number; issues: number; photos: number } };
+    if (!response.ok) {
+      setReport([]);
+      setReportNote(body.message || "Không đọc được báo cáo.");
+      return;
+    }
+    setReport(body.days || []);
+    setReportSummary(body.summary || { days: 0, issues: 0, photos: 0 });
+    if (!(body.days || []).length) setReportNote("Khoảng này chưa có báo cáo.");
+  }
+
+  function showRange(kind: "day" | "week" | "month") {
+    const range = reportRange(kind, date);
+    setSpan(range);
+    void readReport(range.from, range.to);
   }
 
   function patchJob(id: string, next: Partial<Job>) {
@@ -288,15 +339,20 @@ export function SiteDay({ projectId }: { projectId: string }) {
         taskId = createdBody.id;
       }
       taskIds.set(job.id, taskId);
-      if (job.mode === job.savedMode && job.delayReason === job.savedDelay && job.recoveryNote === job.savedRecovery) continue;
+    }
+
+    const scheduleWrites = jobs.flatMap((job) => {
+      const taskId = taskIds.get(job.id) || job.id;
+      if (taskId.startsWith("head:") || job.isGroup) return [];
+      if (job.mode === job.savedMode && job.delayReason === job.savedDelay && job.recoveryNote === job.savedRecovery) return [];
       const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
       if (late && !job.delayReason.trim()) {
         problems.push(`${job.subject} đang trễ, cần lý do.`);
-        continue;
+        return [];
       }
       const actualStart = job.mode === "chua" ? null : job.actualStart || date;
       const actualEnd = job.mode === "xong" ? (job.savedMode === "xong" ? job.actualEnd || date : date) : null;
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/schedule`, {
+      return [fetch(`/api/projects/${encodeURIComponent(projectId)}/schedule`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -309,10 +365,13 @@ export function SiteDay({ projectId }: { projectId: string }) {
           delayReason: job.delayReason,
           recoveryNote: job.recoveryNote,
         }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) problems.push(body.message || `Không cập nhật được ${job.subject}.`);
-    }
+      }).then(async (response) => {
+        if (response.ok) return;
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        problems.push(body.message || `Không cập nhật được ${job.subject}.`);
+      })];
+    });
+    await Promise.all(scheduleWrites);
 
     try {
       await submitSiteDiary({
@@ -329,40 +388,35 @@ export function SiteDay({ projectId }: { projectId: string }) {
         gps_lat: fix?.lat,
         gps_lng: fix?.lng,
         gps_accuracy: fix?.accuracy,
-        lines: [{}],
+        lines: [
+          {},
+          ...jobs.flatMap((job) => {
+            const taskId = taskIds.get(job.id) || job.id;
+            if (taskId.startsWith("head:") || job.isGroup) return [];
+            const qty = parseQuantity(job.qty);
+            const hasLine = job.note.trim() || job.photos.length || Number.isFinite(qty);
+            if (!hasLine) return [];
+            return [{
+              task: taskId,
+              description: job.note || modeLabel(job.mode),
+              quantity: Number.isFinite(qty) ? qty : undefined,
+              image_urls: job.photos,
+            }];
+          }),
+        ],
       });
     } catch (err) {
       problems.push(err instanceof ApiError ? err.message : "Không lưu được báo cáo ngày.");
     }
 
-    for (const job of jobs) {
+    const measures = jobs.flatMap((job) => {
       const taskId = taskIds.get(job.id) || job.id;
-      if (taskId.startsWith("head:")) continue;
+      if (taskId.startsWith("head:") || job.isGroup) return [];
       const qty = parseQuantity(job.qty);
+      if (!Number.isFinite(qty) || qty === 0) return [];
       const lines = tasks.find((task) => task.name === job.id)?.boq_items || [];
       const boqId = job.boqId || (lines.length === 1 ? lines[0].name : "");
-      const hasLine = job.note.trim() || job.photos.length || Number.isFinite(qty);
-      if (!hasLine) continue;
-      try {
-        await submitSiteDiary({
-          project: projectId,
-          date,
-          weather,
-          site_condition: siteCondition,
-          safety_status: safety,
-          work_note: job.note || modeLabel(job.mode),
-          image_urls: job.photos,
-          gps_lat: fix?.lat,
-          gps_lng: fix?.lng,
-          gps_accuracy: fix?.accuracy,
-          lines: [{ task: taskId, description: job.note || modeLabel(job.mode), quantity: Number.isFinite(qty) ? qty : undefined }],
-        });
-      } catch (err) {
-        problems.push(err instanceof ApiError ? err.message : `Không lưu ghi chú ${job.subject}.`);
-      }
-      if (!Number.isFinite(qty) || qty === 0) continue;
-      try {
-        await submitMeasurement({
+      return [submitMeasurement({
           project: projectId,
           task: taskId,
           boq_item: boqId || undefined,
@@ -375,16 +429,16 @@ export function SiteDay({ projectId }: { projectId: string }) {
           gps_lng: fix?.lng,
           gps_accuracy: fix?.accuracy,
           client_request_id: `ngay-${projectId}-${job.id}-${date}-${qty}-${job.accept ? "nt" : "th"}`,
-        });
-      } catch (err) {
-        problems.push(err instanceof ApiError ? err.message : `Không gửi số của ${job.subject}.`);
-      }
-    }
+        }).catch((err: unknown) => {
+          problems.push(err instanceof ApiError ? err.message : `Không gửi số của ${job.subject}.`);
+        })];
+    });
+    await Promise.all(measures);
 
-    for (const worker of workers) {
+    const marks = workers.flatMap((worker) => {
       const on = Boolean(present[worker.id]);
-      if (on === Boolean(savedPresent[worker.id])) continue;
-      const response = await fetch("/api/attendance", {
+      if (on === Boolean(savedPresent[worker.id])) return [];
+      return [fetch("/api/attendance", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -397,14 +451,18 @@ export function SiteDay({ projectId }: { projectId: string }) {
           end_time: "17:00",
           note: "Ngày công trường",
         }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) problems.push(body.message || `Không chấm được ${worker.full_name}.`);
-    }
+      }).then(async (response) => {
+        if (response.ok) return;
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        problems.push(body.message || `Không chấm được ${worker.full_name}.`);
+      })];
+    });
+    await Promise.all(marks);
 
     if (problems.length) setError(problems.join(" "));
     else setNotice(jobs.some((job) => { const qty = parseQuantity(job.qty); return Number.isFinite(qty) && qty !== 0; }) ? "Đã lưu ngày. Số đã gõ chờ Xác nhận số." : "Đã lưu ngày.");
     await load(date);
+    void readReport(span.from, span.to);
     setSaving(false);
   }
 
@@ -416,7 +474,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const ordered = [...jobs].sort((a, b) => Number(a.mode === "xong") - Number(b.mode === "xong"));
 
   if (loading && jobs.length === 0) {
-    return <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang mở ngày công trường…</p>;
+    return <p className="text-sm text-slate-600">Đang mở ngày công trường…</p>;
   }
 
   return (
@@ -458,68 +516,74 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </label>
       </div>
 
+      <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("day")}>Ngày này</button>
+          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("week")}>Tuần này</button>
+          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("month")}>Tháng này</button>
+          <label className="text-xs text-slate-500">Từ
+            <input className="field" type="date" value={span.from} onChange={(event) => setSpan({ ...span, from: event.target.value })} />
+          </label>
+          <label className="text-xs text-slate-500">Đến
+            <input className="field" type="date" value={span.to} onChange={(event) => setSpan({ ...span, to: event.target.value })} />
+          </label>
+          <button type="button" data-quiet className="btn btn-primary text-sm" onClick={() => void readReport(span.from, span.to)}>Xem báo cáo</button>
+        </div>
+        <p className="text-sm text-slate-600">{reportSummary.days} ngày có báo cáo · {reportSummary.issues} ngày có sự cố · {reportSummary.photos} ảnh</p>
+        {reportNote ? <p className="text-sm text-slate-500">{reportNote}</p> : null}
+        <div className="space-y-2">
+          {report.map((day) => (
+            <article key={day.date} className="rounded-xl bg-slate-50 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" data-quiet className="text-left text-sm font-semibold text-slate-950" onClick={() => setDate(day.date)}>{day.date}</button>
+                <span className="text-xs text-slate-500">{[day.weather, day.site, day.safety].filter(Boolean).join(" · ")}</span>
+              </div>
+              <ul className="mt-1 space-y-1">
+                {day.lines.slice(0, 4).map((line, index) => (
+                  <li key={`${day.date}-${index}`} className="text-sm text-slate-800">
+                    <span className="font-semibold">{line.task}.</span> {line.note}{line.quantity ? ` · ${line.quantity}` : ""}
+                  </li>
+                ))}
+              </ul>
+              {day.lines.length > 4 ? <p className="text-sm text-slate-500">và {day.lines.length - 4} dòng nữa</p> : null}
+              {day.issues.length ? <p className="text-sm text-red-700">Sự cố: {day.issues.join(" · ")}</p> : null}
+              {day.photos.length ? (
+                <button type="button" data-quiet className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: `Ảnh ${day.date}`, urls: day.photos })}>
+                  Xem {day.photos.length} ảnh
+                </button>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      </section>
+
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.7fr)]">
-        <section className="space-y-3">
-          {ordered.map((job) => {
-            const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
-            const lines = tasks.find((task) => task.name === job.id)?.boq_items || [];
+        <section className="space-y-2">
+          {jobBlocks(ordered).map((block) => {
+            const key = block.head?.id || block.rows[0]?.id || "";
+            const open = Boolean(openIds[key]);
+            const title = block.head?.subject || block.rows[0]?.subject || "";
+            const done = block.rows.filter((job) => job.mode === "xong").length;
             return (
-              <article key={job.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-slate-950">{job.subject}</p>
-                    <p className="text-sm text-slate-500">{job.code}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}{late ? " · trễ" : ""}</p>
-                  </div>
-                  <div className="flex gap-1" role="group" aria-label={`Trạng thái ${job.subject}`}>
-                    {(["chua", "dang", "xong"] as Mode[]).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
-                        onClick={() => patchJob(job.id, { mode })}
-                      >
-                        {modeLabel(mode)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1.4fr)_8rem_auto]">
-                  <input className="field" placeholder="Hôm nay đã làm gì, vướng gì" value={job.note} onChange={(event) => patchJob(job.id, { note: event.target.value })} />
-                  <input className="field" inputMode="decimal" placeholder="Khối lượng" value={job.qty} onChange={(event) => patchJob(job.id, { qty: event.target.value })} />
-                  <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
-                    <input type="checkbox" className="size-4" checked={job.accept} onChange={(event) => patchJob(job.id, { accept: event.target.checked })} />
-                    Nghiệm thu
-                  </label>
-                </div>
-                {lines.length > 1 ? (
-                  <select className="field mt-2" value={job.boqId} onChange={(event) => patchJob(job.id, { boqId: event.target.value })}>
-                    <option value="">Dòng định mức, nếu có số</option>
-                    {lines.map((line) => <option key={line.name} value={line.name}>{line.code} · {line.description}</option>)}
-                  </select>
-                ) : null}
-                {late ? (
-                  <div className="mt-2 grid gap-2 md:grid-cols-2">
-                    <input className="field" placeholder="Lý do trễ" value={job.delayReason} onChange={(event) => patchJob(job.id, { delayReason: event.target.value })} />
-                    <input className="field" placeholder="Cách khắc phục" value={job.recoveryNote} onChange={(event) => patchJob(job.id, { recoveryNote: event.target.value })} />
-                  </div>
-                ) : null}
-                <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#9A3412]">
-                  Thêm ảnh hạng mục
-                  <input
-                    className="sr-only"
-                    type="file"
-                    accept="image/*"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = "";
-                      if (!file) return;
-                      void uploadSitePhoto(file).then((saved) => patchJob(job.id, { photos: [...job.photos, saved.file_url] })).catch((err: unknown) => {
-                        setError(err instanceof ApiError ? err.message : "Không lưu được ảnh.");
-                      });
-                    }}
-                  />
-                </label>
-                {job.photos.length ? <p className="text-sm text-slate-500">{job.photos.length} ảnh của hạng mục này</p> : null}
+              <article key={key} className="rounded-2xl bg-white ring-1 ring-slate-200">
+                <button type="button" data-quiet className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left" onClick={() => setOpenIds((rows) => ({ ...rows, [key]: !rows[key] }))}>
+                  <span className="min-w-0 truncate font-semibold text-slate-950">{title}</span>
+                  <span className="shrink-0 text-sm text-slate-500">{block.head ? `${done}/${block.rows.length}` : modeLabel(block.rows[0].mode)} · {open ? "Thu" : "Xổ"}</span>
+                </button>
+                {open ? block.rows.map((job) => {
+                  const childOpen = !block.head || Boolean(openIds[job.id]);
+                  return (
+                    <div key={job.id} className="border-t border-slate-100 px-3 py-2">
+                      {block.head ? (
+                        <button type="button" data-quiet className="flex min-h-11 w-full items-center justify-between text-left text-sm" onClick={() => setOpenIds((rows) => ({ ...rows, [job.id]: !rows[job.id] }))}>
+                          <span className="truncate">{job.subject}</span>
+                          <span className="text-slate-500">{modeLabel(job.mode)}</span>
+                        </button>
+                      ) : null}
+                      {childOpen ? <JobEditor job={job} date={date} lines={tasks.find((task) => task.name === job.id)?.boq_items || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onAlbum={setAlbum} onError={setError} /> : null}
+                    </div>
+                  );
+                }) : null}
               </article>
             );
           })}
@@ -531,27 +595,22 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </section>
 
         <aside className="space-y-3">
-          <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h3 className="font-semibold text-slate-950">Hiện trạng ban đầu</h3>
-            {opening?.requirement ? <p className="mt-2 text-sm text-slate-700"><b>Yêu cầu.</b> {opening.requirement}</p> : null}
-            {opening?.proposal ? <p className="mt-1 text-sm text-slate-700"><b>Đề xuất.</b> {opening.proposal}</p> : null}
-            {opening?.caution ? <p className="mt-1 text-sm text-slate-700"><b>Lưu ý.</b> {opening.caution}</p> : null}
-            {opening?.heads?.length ? (
-              <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                {opening.heads.map((head) => <li key={head.id}>{head.title}{head.detail ? ` · ${head.detail}` : ""}</li>)}
-              </ul>
-            ) : null}
-            {opening?.photos?.length ? (
-              <div className="mt-3 flex gap-2 overflow-x-auto">
-                {opening.photos.map((photo) => (
-                  <a key={photo.id} href={photo.file_url} target="_blank" rel="noreferrer" className="shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.file_url} alt={photo.title} className="h-20 w-20 rounded-xl object-cover" />
-                  </a>
-                ))}
-              </div>
-            ) : <p className="mt-2 text-sm text-slate-500">Chưa có ảnh hiện trạng lúc mở dự án.</p>}
-            {opening?.survey ? <p className="mt-2 text-sm"><Link className="font-semibold text-[#9A3412]" href={`/surveys/${opening.survey.id}`}>Đánh giá thực địa {opening.survey.code}</Link></p> : null}
+          <section className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-950">Hiện trạng ban đầu</h3>
+              {opening?.photos?.length ? (
+                <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Hiện trạng ban đầu", urls: opening.photos!.map((photo) => photo.file_url) })}>
+                  Xem {opening.photos.length} ảnh
+                </button>
+              ) : null}
+            </div>
+            {opening?.requirement || opening?.proposal || opening?.caution ? (
+              <p className="mt-1 text-sm text-slate-700">
+                {[opening.requirement, opening.proposal, opening.caution].filter(Boolean).join(" · ")}
+              </p>
+            ) : <p className="mt-1 text-sm text-slate-500">Chưa ghi yêu cầu, đề xuất hoặc lưu ý.</p>}
+            {opening?.heads?.length ? <p className="mt-1 text-sm text-slate-600">{opening.heads.map((head) => head.title).join(", ")}</p> : null}
+            {opening?.survey ? <p className="mt-1 text-sm"><Link className="font-semibold text-[#9A3412]" href={`/surveys/${opening.survey.id}`}>Thực địa {opening.survey.code}</Link></p> : null}
           </section>
 
           <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
@@ -560,7 +619,12 @@ export function SiteDay({ projectId }: { projectId: string }) {
             <textarea className="field min-h-16 py-2" placeholder="Sự cố" value={incident} onChange={(event) => setIncident(event.target.value)} />
             <textarea className="field min-h-16 py-2" placeholder="Chỉ đạo" value={instruction} onChange={(event) => setInstruction(event.target.value)} />
             <textarea className="field min-h-16 py-2" placeholder="Cách xử lý" value={remedy} onChange={(event) => setRemedy(event.target.value)} />
-            <PhotoCapture value={photos} onChange={setPhotos} emptyLabel="Ảnh báo cáo ngày" />
+            <PhotoCapture value={photos} onChange={setPhotos} emptyLabel="Chưa có ảnh ngày" compact />
+            {photos.length ? (
+              <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Ảnh của ngày", urls: photos.map((item) => item.previewUrl) })}>
+                Xem ảnh của ngày
+              </button>
+            ) : null}
             <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-800" onClick={() => capture()}>
               <MapPin className="size-4" />
               {gpsLoading ? "Đang lấy GPS…" : fix ? "Đã có GPS" : "Lấy GPS"}
@@ -587,6 +651,145 @@ export function SiteDay({ projectId }: { projectId: string }) {
             </div>
           </section>
         </aside>
+      </div>
+      {album ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label={album.title} onClick={() => setAlbum(null)}>
+          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-semibold text-slate-950">{album.title}</h3>
+              <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum(null)}>Đóng</button>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {album.urls.map((url) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function jobBlocks(rows: Job[]) {
+  const groups = rows.filter((job) => job.isGroup);
+  const used = new Set<string>();
+  const blocks: { head: Job | null; rows: Job[] }[] = [];
+  for (const head of groups) {
+    const children = rows.filter((job) => !job.isGroup && job.parentId === head.id);
+    children.forEach((job) => used.add(job.id));
+    used.add(head.id);
+    blocks.push({ head, rows: children });
+  }
+  const loose = rows.filter((job) => !used.has(job.id) && !job.isGroup);
+  const heads = loose.filter((job) => loose.some((other) => other.id !== job.id && (other.code.startsWith(`${job.code}.`) || other.code.startsWith(`${job.code}/`))));
+  for (const head of heads) {
+    const children = loose.filter((job) => job.id !== head.id && (job.code.startsWith(`${head.code}.`) || job.code.startsWith(`${head.code}/`)));
+    children.forEach((job) => used.add(job.id));
+    used.add(head.id);
+    blocks.push({ head, rows: children });
+  }
+  for (const job of loose) {
+    if (used.has(job.id)) continue;
+    blocks.push({ head: null, rows: [job] });
+  }
+  return blocks.filter((block) => block.rows.length || block.head);
+}
+
+function JobEditor({
+  job,
+  date,
+  lines,
+  ask,
+  onAsk,
+  onPatch,
+  onAlbum,
+  onError,
+}: {
+  job: Job;
+  date: string;
+  lines: { name: string; code?: string; description?: string }[];
+  ask: { id: string; mode: Mode } | null;
+  onAsk: (next: { id: string; mode: Mode } | null) => void;
+  onPatch: (id: string, next: Partial<Job>) => void;
+  onAlbum: (album: { title: string; urls: string[] }) => void;
+  onError: (message: string) => void;
+}) {
+  const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
+  const pending = ask?.id === job.id ? ask.mode : null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-slate-500">{job.code}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}{late ? " · trễ" : ""}</p>
+      <div className="flex gap-1" role="group" aria-label={`Trạng thái ${job.subject}`}>
+        {(["chua", "dang", "xong"] as Mode[]).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            data-quiet
+            className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
+            onClick={() => onAsk(job.mode === mode ? null : { id: job.id, mode })}
+          >
+            {modeLabel(mode)}
+          </button>
+        ))}
+      </div>
+      {pending ? (
+        <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
+          <p className="font-semibold">Chuyển {job.subject} sang {modeLabel(pending)}?</p>
+          <p className="mt-1">{job.code || "Chưa có mã"}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}</p>
+          <p>Ghi chú: {job.note || "chưa có"}</p>
+          <p>Khối lượng: {job.qty || "chưa gõ"}{job.accept ? " · nghiệm thu" : ""}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" data-quiet className="btn btn-primary text-sm" onClick={() => { onPatch(job.id, { mode: pending }); onAsk(null); }}>Xác nhận</button>
+            <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => onAsk(null)}>Huỷ</button>
+          </div>
+        </div>
+      ) : null}
+      <div className="grid gap-2 md:grid-cols-[minmax(0,1.4fr)_8rem_auto]">
+        <input className="field" placeholder="Hôm nay đã làm gì, vướng gì" value={job.note} onChange={(event) => onPatch(job.id, { note: event.target.value })} />
+        <input className="field" inputMode="decimal" placeholder="Khối lượng" value={job.qty} onChange={(event) => onPatch(job.id, { qty: event.target.value })} />
+        <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" className="size-4" checked={job.accept} onChange={(event) => onPatch(job.id, { accept: event.target.checked })} />
+          Nghiệm thu
+        </label>
+      </div>
+      {lines.length > 1 ? (
+        <select className="field" value={job.boqId} onChange={(event) => onPatch(job.id, { boqId: event.target.value })}>
+          <option value="">Dòng định mức, nếu có số</option>
+          {lines.map((line) => <option key={line.name} value={line.name}>{line.code} · {line.description}</option>)}
+        </select>
+      ) : null}
+      {late ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          <input className="field" placeholder="Lý do trễ" value={job.delayReason} onChange={(event) => onPatch(job.id, { delayReason: event.target.value })} />
+          <input className="field" placeholder="Cách khắc phục" value={job.recoveryNote} onChange={(event) => onPatch(job.id, { recoveryNote: event.target.value })} />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#9A3412]">
+          Thêm ảnh
+          <input
+            className="sr-only"
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              void uploadSitePhoto(file).then((saved) => onPatch(job.id, { photos: [...job.photos, saved.file_url] })).catch((err: unknown) => {
+                onError(err instanceof ApiError ? err.message : "Không lưu được ảnh.");
+              });
+            }}
+          />
+        </label>
+        {job.photos.length ? (
+          <button type="button" data-quiet className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => onAlbum({ title: job.subject, urls: job.photos })}>
+            Xem {job.photos.length} ảnh
+          </button>
+        ) : null}
       </div>
     </div>
   );

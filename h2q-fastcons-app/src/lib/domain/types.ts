@@ -159,6 +159,7 @@ export type SiteDiaryLine = {
   description?: string;
   labour_count?: number;
   equipment_note?: string;
+  image_urls?: string[];
 };
 
 export type SiteDiaryPayload = {

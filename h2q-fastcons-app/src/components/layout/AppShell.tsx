@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BarChart3,
   BookOpen,
-  Camera,
-  CheckSquare,
   Clock,
   ChevronDown,
   PanelLeftClose,
@@ -17,7 +15,6 @@ import {
   Building2,
   LayoutDashboard,
   LogOut,
-  Mail,
   Menu,
   ShieldCheck,
   User,
@@ -27,6 +24,7 @@ import {
 } from "lucide-react";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
+import { projectOnScreen, screenHref } from "@/lib/construction/screens";
 import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -34,10 +32,10 @@ import { getJson, warm, warmShell } from "@/lib/api/cache";
 
 const PREFETCH: Record<string, string[]> = {
   "/overview": ["/api/admin/overview"],
-  "/dashboard": ["/api/projects"],
+  "/dashboard": ["/api/projects?lite=1"],
   "/surveys": ["/api/surveys"],
   "/approvals": ["/api/approvals"],
-  "/manage": ["/api/projects?all=1", "/api/auth/session"],
+  "/manage": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/packages": ["/api/registers/packages", "/api/auth/session"],
   "/estimate": ["/api/registers/boq", "/api/auth/session"],
   "/schedule": ["/api/projects?all=1&lite=1", "/api/auth/session"],
@@ -74,15 +72,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Thi công",
     items: [
-      { href: "/dashboard", label: "Công trình", icon: Home },
+      { href: "/dashboard", label: "Quản lý công trình", icon: Home },
       { href: "/attendance", label: "Chấm công", icon: Clock },
-      { href: "/surveys", label: "Thực địa", icon: Camera },
-    ],
-  },
-  {
-    label: "Kiểm soát",
-    items: [
-      { href: "/approvals", label: "Xác nhận số", icon: CheckSquare },
     ],
   },
   {
@@ -91,7 +82,6 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/directory", label: "Kho dữ liệu", icon: Building2 },
       { href: "/stock", label: "Kho", icon: Warehouse },
-      { href: "/letters", label: "Văn thư", icon: Mail },
       { href: "/payments", label: "Thanh toán", icon: Wallet },
       { href: "/cash", label: "Sổ quỹ", icon: Wallet },
     ],
@@ -135,7 +125,6 @@ const SECTIONS: { roots: string[]; links: { href: string; label: string }[] }[] 
   {
     roots: ["/letters", "/archive", "/search"],
     links: [
-      { href: "/letters", label: "Công văn" },
       { href: "/archive", label: "Hồ sơ" },
       { href: "/search", label: "Tìm kiếm" },
     ],
@@ -149,8 +138,7 @@ function sectionFor(pathname: string) {
 
 const PHONE_TABS: NavItem[] = [
   { href: "/overview", label: "Tổng quan", icon: BarChart3 },
-  { href: "/dashboard", label: "Công trình", icon: Home },
-  { href: "/approvals", label: "Xác nhận số", icon: CheckSquare },
+  { href: "/dashboard", label: "Quản lý công trình", icon: Home },
   { href: "/account", label: "Tài khoản", icon: User },
 ];
 
@@ -183,6 +171,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const openProject = projectOnScreen(pathname, searchParams.get("project"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -286,11 +276,14 @@ export function AppShell({
       const target = event.target;
       if (!(target instanceof Element)) return;
       const button = target.closest("button");
-      if (!button || button.disabled || button.closest("nav") || button.closest(".desk-tabs") || button.closest("[role=dialog]") || button.getAttribute("aria-expanded") != null || button.hasAttribute("data-file-trigger")) return;
+      if (!button || button.disabled || button.hasAttribute("data-quiet") || button.closest("nav") || button.closest(".desk-tabs") || button.closest("[role=dialog]") || button.getAttribute("aria-expanded") != null || button.hasAttribute("data-file-trigger")) return;
       button.classList.add("is-working");
       say("Đã nhận");
       window.setTimeout(() => {
-        if (tracked === 0) hideSoon(400);
+        if (tracked === 0) {
+          document.querySelectorAll("button.is-working").forEach((node) => node.classList.remove("is-working"));
+          hideSoon(400);
+        }
       }, 0);
     }
     document.addEventListener("click", onClick, true);
@@ -431,7 +424,7 @@ export function AppShell({
                       return (
                         <Link
                           key={item.href}
-                          href={item.href}
+                          href={screenHref(item.href, openProject)}
                           onMouseEnter={() => warmRoute(item.href)}
                           onFocus={() => warmRoute(item.href)}
                           onTouchStart={() => warmRoute(item.href)}
@@ -537,11 +530,11 @@ export function AppShell({
               {section ? (
                 <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
                   {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {
-                    const on = link.href === "/manage" ? pathname === "/manage" : pathActive(pathname, link.href);
+                    const on = link.href === "/manage" ? pathname.startsWith("/manage") : pathActive(pathname, link.href);
                     return (
                       <Link
                         key={link.href}
-                        href={link.href}
+                        href={screenHref(link.href, openProject)}
                         onMouseEnter={() => warmRoute(link.href)}
                         onFocus={() => warmRoute(link.href)}
                         className={`inline-flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-sm font-semibold ${
@@ -564,11 +557,11 @@ export function AppShell({
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
-              const short = item.href === "/approvals" ? "Xác nhận" : item.label;
+              const short = item.href === "/dashboard" ? "Quản lý" : item.label;
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={item.href === "/dashboard" ? screenHref("/dashboard", openProject) : item.href}
                   aria-current={active ? "page" : undefined}
                   aria-label={item.label}
                   onTouchStart={() => warmRoute(item.href)}
@@ -633,7 +626,7 @@ export function AppShell({
                       return (
                         <Link
                           key={item.href}
-                          href={item.href}
+                          href={screenHref(item.href, openProject)}
                           onClick={() => setMenuOpen(false)}
                           onTouchStart={() => warmRoute(item.href)}
                           className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${

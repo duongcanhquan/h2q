@@ -23,10 +23,12 @@ export function PhotoCapture({
   value,
   onChange,
   emptyLabel = "Chưa có ảnh",
+  compact = false,
 }: {
   value: PhotoItem[];
   onChange: (next: PhotoItem[]) => void;
   emptyLabel?: string;
+  compact?: boolean;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -79,6 +81,19 @@ export function PhotoCapture({
     const target = value.find((p) => p.id === id);
     if (target?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(target.previewUrl);
     onChange(value.filter((p) => p.id !== id));
+  }
+
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => cameraRef.current?.click()}>Chụp ảnh</button>
+        <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => galleryRef.current?.click()}>Tải ảnh</button>
+        <span className="text-sm text-slate-500">{value.length ? `${value.length} ảnh, bấm để xem` : emptyLabel}</span>
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
+        <input ref={galleryRef} type="file" accept="image/*,.pdf,.dwg,.dxf" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
+        {globalError ? <p className="w-full text-sm text-red-600">{globalError}</p> : null}
+      </div>
+    );
   }
 
   return (

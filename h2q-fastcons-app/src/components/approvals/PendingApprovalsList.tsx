@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, CheckCircle2, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, CheckCircle2, X } from "lucide-react";
 import {
   approveMeasurement,
   getPendingApprovals,
@@ -99,18 +99,7 @@ export function PendingApprovalsList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-600">
-          {loading ? "Đang tải…" : `${items.length} số đang chờ`}
-        </p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200 disabled:opacity-60"
-        >
-          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          Làm mới
-        </button>
+        <p className="text-sm text-slate-600">{items.length} số đang chờ</p>
       </div>
 
       {error ? <ErrorBanner message={error} /> : null}
@@ -208,7 +197,7 @@ export function PendingApprovalsList() {
                         onClick={() => void onReject(row.name)}
                         className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-base font-bold text-white disabled:opacity-60"
                       >
-                        {busy ? <Loader2 className="size-5 animate-spin" /> : <X className="size-5" />}
+                        <X className="size-5" />
                         Gửi từ chối
                       </button>
                       <button
@@ -240,7 +229,7 @@ export function PendingApprovalsList() {
                       }}
                       className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-base font-bold text-white disabled:opacity-60"
                     >
-                      {busy ? <Loader2 className="size-5 animate-spin" /> : <Check className="size-5" />}
+                      <Check className="size-5" />
                       {confirming ? "Xác nhận" : "Duyệt"}
                     </button>
                     <button

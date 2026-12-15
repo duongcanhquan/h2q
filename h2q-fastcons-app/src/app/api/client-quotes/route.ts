@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { blankCover, blankIndirect, blankQuoteLines } from "@/lib/construction/client-quote";
+import { sheetsLocked } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
 import { requireAdmin } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
@@ -19,7 +20,9 @@ export async function GET(request: Request) {
     if (rows.error) {
       return jsonError(/schema cache|does not exist|relation/i.test(rows.error.message) ? "Chưa chạy file SQL báo giá khách trên Supabase." : rows.error.message, 400);
     }
-    return NextResponse.json({ project, rows: rows.data || [] });
+    const state = await gate.supabase.from("projects").select("status, gate").eq("id", project.id).maybeSingle();
+    const sheet = (state.data || {}) as { status?: string; gate?: string };
+    return NextResponse.json({ project, locked: sheetsLocked(sheet.status, sheet.gate), rows: rows.data || [] });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được báo giá.", 400);
   }
@@ -32,6 +35,9 @@ export async function POST(request: Request) {
   try {
     const project = await projectByCode(gate.supabase, String(body?.project || ""), gate.user.id);
     if (!project) return jsonError("Không tìm thấy công trình.", 404);
+    const state = await gate.supabase.from("projects").select("status, gate").eq("id", project.id).maybeSingle();
+    const sheet = (state.data || {}) as { status?: string; gate?: string };
+    if (sheetsLocked(sheet.status, sheet.gate)) return jsonError("Công trình đã chạy, không tạo thêm báo giá.", 400);
     const count = await gate.supabase.from("client_quotes").select("id").eq("project_id", project.id);
     if (count.error) {
       return jsonError(/schema cache|does not exist|relation/i.test(count.error.message) ? "Chưa chạy file SQL báo giá khách trên Supabase." : count.error.message, 400);

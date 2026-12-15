@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { ESTIMATE_TEMPLATES, isSectionCode } from "@/lib/construction/estimate-templates";
-import { parseQuantity } from "@/lib/construction/rules";
+import { asQuoteLines } from "@/lib/construction/client-quote";
+import { parseQuantity, sheetsLocked, sharedWorkNames } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
 import { requireAdmin } from "@/lib/data/people";
 
@@ -46,6 +47,21 @@ export async function GET(request: Request, { params }: Params) {
     const header = await headerOf(gate.supabase, id);
     if (!header) return jsonError("Không tìm thấy dự toán.", 404);
     const lines = await linesOf(gate.supabase, id);
+    const state = await gate.supabase.from("projects").select("status, gate").eq("id", header.project_id).maybeSingle();
+    const sheet = (state.data || {}) as { status?: string; gate?: string };
+    const quotes = await gate.supabase.from("client_quotes").select("lines").eq("project_id", header.project_id);
+    const quoteNames = ((quotes.data || []) as { lines: unknown }[]).flatMap((row) => asQuoteLines(row.lines).filter((line) => line.kind === "item").map((line) => line.description));
+    const surveys = await gate.supabase.from("surveys").select("id").eq("project_id", header.project_id);
+    const surveyIds = ((surveys.data || []) as { id: string }[]).map((row) => row.id);
+    if (surveyIds.length) {
+      const packs = await gate.supabase.from("customer_quotes").select("id").in("survey_id", surveyIds);
+      const packIds = ((packs.data || []) as { id: string }[]).map((row) => row.id);
+      if (packIds.length) {
+        const packLines = await gate.supabase.from("customer_quote_lines").select("description").in("quote_id", packIds);
+        quoteNames.push(...((packLines.data || []) as { description: string }[]).map((row) => row.description));
+      }
+    }
+    const same = sharedWorkNames(lines.filter((line) => !isSectionCode(line.code)).map((line) => line.description), quoteNames);
     if (new URL(request.url).searchParams.get("format") === "xlsx") {
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(sheetRows(lines)), "Du toan");
@@ -57,7 +73,7 @@ export async function GET(request: Request, { params }: Params) {
         },
       });
     }
-    return NextResponse.json({ header, lines });
+    return NextResponse.json({ header, lines, locked: sheetsLocked(sheet.status, sheet.gate), same });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được dòng dự toán.", 400);
   }
@@ -71,6 +87,9 @@ export async function POST(request: Request, { params }: Params) {
   try {
     const header = await headerOf(gate.supabase, id);
     if (!header) return jsonError("Không tìm thấy dự toán.", 404);
+    const state = await gate.supabase.from("projects").select("status, gate").eq("id", header.project_id).maybeSingle();
+    const sheet = (state.data || {}) as { status?: string; gate?: string };
+    if (sheetsLocked(sheet.status, sheet.gate)) return jsonError("Công trình đã chạy, không sửa dự toán.", 400);
     if (header.status !== "Draft" && header.status !== "Submitted") {
       return jsonError("Dự toán đã chốt thì không sửa dòng.", 400);
     }

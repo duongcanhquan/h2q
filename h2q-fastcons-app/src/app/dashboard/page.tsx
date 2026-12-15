@@ -4,8 +4,8 @@ import { ProjectGrid } from "@/components/projects/ProjectGrid";
 export default function DashboardPage() {
   return (
     <AppShell
-      title="Công trình"
-      subtitle="Công trình được giao. Mép phải để chọn."
+      title="Quản lý công trình"
+      subtitle="Khách hàng, rồi công trình, rồi tình trạng."
       wide
     >
       <ProjectGrid />

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { useCarryProject } from "@/lib/construction/use-carry-project";
 
 type Project = { name: string; project_name?: string };
 type Slip = { id: string; slipCode: string; description: string; quantity: number; rate: number; amount: number };
@@ -29,6 +30,7 @@ const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "curren
 export function PaymentBoard({ initialProject = "" }: { initialProject?: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState("");
+  useCarryProject(project);
   const [slips, setSlips] = useState<Slip[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);

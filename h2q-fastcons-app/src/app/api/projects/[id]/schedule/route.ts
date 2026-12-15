@@ -36,7 +36,7 @@ export async function GET(_request: Request, { params }: Params) {
 
   const tasks = await gate.supabase
     .from("tasks")
-    .select("id, code, subject, planned_start, planned_end, actual_start, actual_end, delay_reason, recovery_note")
+    .select("id, code, subject, parent_id, is_group, planned_start, planned_end, actual_start, actual_end, delay_reason, recovery_note")
     .eq("project_id", found.project.id)
     .order("code");
   if (tasks.error) return jsonError(tasks.error.message, 400);
@@ -44,13 +44,15 @@ export async function GET(_request: Request, { params }: Params) {
   const today = todayInHoChiMinh();
   const rows = ((tasks.data || []) as Pick<
     TaskRecord,
-    "id" | "code" | "subject" | "planned_start" | "planned_end" | "actual_start" | "actual_end" | "delay_reason" | "recovery_note"
+    "id" | "code" | "subject" | "parent_id" | "is_group" | "planned_start" | "planned_end" | "actual_start" | "actual_end" | "delay_reason" | "recovery_note"
   >[]).map((task) => {
     const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
     return {
       id: task.id,
       code: task.code,
       subject: task.subject,
+      parentId: task.parent_id,
+      isGroup: Boolean(task.is_group),
       plannedStart: task.planned_start,
       plannedEnd: task.planned_end,
       actualStart: task.actual_start,

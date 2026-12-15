@@ -13,6 +13,7 @@ import {
   assertQuoteRejection,
   quoteLinesFromFindings,
   assertScheduleSave,
+  shiftsOverlap,
   workShift,
   assertSurveyDeploy,
   assertSurveyForward,
@@ -34,10 +35,16 @@ import {
   canBillWithAct,
   certificateTotals,
   isCalendarDay,
+  reportRange,
+  sheetsLocked,
+  sharedWorkNames,
   onHand,
   paymentSettlement,
   parseQuantity,
   presentToday,
+  canStartRun,
+  estimateWorkItems,
+  projectCounts,
   projectPhase,
   projectShelfRank,
   finishedTooOld,
@@ -194,6 +201,10 @@ test("ca chuẩn 07:30 đến 17:00 là đúng giờ, vào muộn hoặc quá 8 
   assert.equal(extra.late, false);
   assert.equal(extra.overtimeMinutes, 120);
   assert.throws(() => workShift("17:00", "08:00"), /Giờ ra phải sau giờ vào/);
+  const extraShift = workShift("17:30", "20:00");
+  assert.equal(extraShift.workedMinutes, 150);
+  assert.equal(shiftsOverlap("07:30", "17:00", "17:00", "20:00"), false);
+  assert.equal(shiftsOverlap("07:30", "17:00", "16:00", "18:00"), true);
 });
 
 test("hôm nay chỉ đếm người có mặt", () => {
@@ -378,6 +389,47 @@ test("ngày lịch phải là ngày có thật", () => {
   assert.equal(isCalendarDay("2026-12-14"), true);
   assert.equal(isCalendarDay("2026-02-31"), false);
   assert.equal(isCalendarDay(""), false);
+});
+
+test("công trình đã chạy thì khóa tờ giá, và dòng trùng được nêu tên", () => {
+  assert.equal(sheetsLocked("Preparing", "da_valid"), false);
+  assert.equal(sheetsLocked("Open", "thuc_dia"), false);
+  assert.equal(sheetsLocked("Open", "da_valid"), true);
+  assert.equal(sheetsLocked("On Hold", "da_valid"), true);
+  assert.deepEqual(sharedWorkNames(["Đào móng", "Mục A"], ["đào   móng", "Sơn"]), ["Đào móng"]);
+});
+
+test("báo cáo ngày, tuần và tháng bám vào ngày được chọn", () => {
+  assert.deepEqual(reportRange("day", "2026-12-15"), { from: "2026-12-15", to: "2026-12-15" });
+  assert.deepEqual(reportRange("week", "2026-12-15"), { from: "2026-12-14", to: "2026-12-20" });
+  assert.deepEqual(reportRange("week", "2026-12-14"), { from: "2026-12-14", to: "2026-12-20" });
+  assert.deepEqual(reportRange("month", "2026-12-15"), { from: "2026-12-01", to: "2026-12-31" });
+});
+
+test("công trình chuẩn bị chưa tính, chạy mới tính, tạm dừng thì ngừng tính", () => {
+  const today = "2026-12-15";
+  const preparing = projectPhase({ status: "Preparing", gate: "da_valid", expectedStart: "2026-12-01", today });
+  assert.equal(preparing.code, "chuan_bi");
+  assert.equal(preparing.label, "Đang chuẩn bị");
+  assert.equal(projectShelfRank(preparing.code), 1);
+  assert.equal(projectCounts(preparing.code), false);
+  const running = projectPhase({ status: "Open", gate: "da_valid", expectedStart: "2026-12-15", today });
+  assert.equal(projectCounts(running.code), true);
+  const paused = projectPhase({ status: "On Hold", gate: "da_valid", expectedStart: "2026-12-01", today });
+  assert.equal(paused.label, "Tạm dừng");
+  assert.equal(projectCounts(paused.code), false);
+  assert.equal(canStartRun({ start: "", end: "2026-12-20", heads: 1 }), "Cần ngày bắt đầu và ngày dự kiến kết thúc.");
+  assert.equal(canStartRun({ start: "2026-12-20", end: "2026-12-01", heads: 1 }), "Ngày kết thúc không trước ngày bắt đầu.");
+  assert.equal(canStartRun({ start: "2026-12-01", end: "2026-12-20", heads: 0 }), "Cần ít nhất một hạng mục trước khi chạy.");
+  assert.equal(canStartRun({ start: "2026-12-01", end: "2026-12-20", heads: 2 }), "");
+  assert.deepEqual(
+    estimateWorkItems([
+      { code: "DT/01", description: "Phần thô" },
+      { code: "DT/01.01", description: "Đào móng" },
+      { code: "DT/01.02", description: "  " },
+    ]).map((line) => line.description),
+    ["Đào móng"],
+  );
 });
 
 test("chưa tới ngày bắt đầu thì dự án là sắp bắt đầu", () => {

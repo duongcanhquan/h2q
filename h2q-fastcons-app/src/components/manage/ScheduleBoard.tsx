@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { useCarryProject } from "@/lib/construction/use-carry-project";
 
 type Project = { name: string; project_name?: string };
 type Task = {
@@ -37,6 +38,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  useCarryProject(project);
 
   const span = useMemo(() => {
     const starts = tasks.map((task) => task.plannedStart).filter((day): day is string => Boolean(day));

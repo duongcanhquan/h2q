@@ -7,6 +7,7 @@ import { parseQuantity } from "@/lib/construction/rules";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { useCarryProject } from "@/lib/construction/use-carry-project";
 
 type Project = { id: string; code: string; name: string };
 type Header = { id: string; code: string; title: string; status: string; project_code: string; project_name: string; line_count: number; planned_amount: number };
@@ -28,10 +29,13 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
   const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sheetLocked, setSheetLocked] = useState(false);
+  const [same, setSame] = useState<string[]>([]);
+  useCarryProject(project);
 
   const visible = useMemo(() => rows.filter((row) => !project || row.project_code === project), [rows, project]);
   const current = visible.find((row) => row.id === picked) || null;
-  const open = current && (current.status === "Draft" || current.status === "Submitted");
+  const open = current && (current.status === "Draft" || current.status === "Submitted") && !sheetLocked;
 
   async function reload(force = false) {
     const [res, session] = await Promise.all([getJson("/api/registers/boq", force), getJson("/api/auth/session", force)]);
@@ -45,9 +49,11 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
 
   async function openLines(id: string) {
     const response = await fetch(`/api/registers/boq/${id}/lines`, { credentials: "include" });
-    const body = (await response.json().catch(() => ({}))) as { message?: string; lines?: Line[] };
+    const body = (await response.json().catch(() => ({}))) as { message?: string; lines?: Line[]; locked?: boolean; same?: string[] };
     if (!response.ok) throw new ApiError(body.message || "Không mở được dự toán.", response.status);
     setLines(body.lines || []);
+    setSheetLocked(Boolean(body.locked));
+    setSame(body.same || []);
   }
 
   useEffect(() => {
@@ -198,7 +204,8 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
                 <input className="field text-sm" placeholder="Tên mục mới, ví dụ Mái" value={sectionName} onChange={(event) => setSectionName(event.target.value)} />
                 <button className="btn btn-secondary text-sm">Thêm mục</button>
               </form>
-            ) : <p className="text-sm text-slate-500">Bản đã chốt. Không thêm bớt dòng.</p>}
+            ) : <p className="text-sm text-slate-500">{sheetLocked ? "Công trình đã chạy. Dự toán chỉ xem, không sửa." : "Bản đã chốt. Không thêm bớt dòng."}</p>}
+            {same.length ? <p className="text-sm text-amber-800">Trùng báo giá: {same.join(", ")}</p> : null}
           </section>
           <aside className="space-y-3">
             <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">

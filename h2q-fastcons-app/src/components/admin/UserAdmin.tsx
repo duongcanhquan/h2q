@@ -31,6 +31,7 @@ export function UserAdmin() {
   const [people, setPeople] = useState<Person[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [me, setMe] = useState("");
+  const [actor, setActor] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -44,11 +45,13 @@ export function UserAdmin() {
       users?: Person[];
       projects?: Project[];
       me?: string;
+      actor?: string;
     };
     if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
     setPeople(data.users || []);
     setProjects(data.projects || []);
     setMe(data.me || "");
+    setActor(data.actor || "");
   }
 
   useEffect(() => {
@@ -67,6 +70,10 @@ export function UserAdmin() {
   }
 
   function openEdit(person: Person) {
+    if (actor !== "admin" && person.app_role === "admin") {
+      setError("Nhân sự không sửa tài khoản admin.");
+      return;
+    }
     const assigned: Record<string, Role | ""> = {};
     for (const row of person.assignments) assigned[row.project_id] = row.member_role;
     setEditing(person.id);
@@ -202,7 +209,7 @@ export function UserAdmin() {
               placeholder={editing === "new" ? "Ít nhất 6 ký tự" : "Để trống nếu giữ mật khẩu cũ"}
             />
           </label>
-          <label className="flex items-start gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
+          {actor === "admin" ? <label className="flex items-start gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
             <input
               type="checkbox"
               className="mt-1 size-4"
@@ -217,7 +224,7 @@ export function UserAdmin() {
               }}
             />
             <span>Admin hệ thống. Thấy mọi phần, kể cả kiểm toán và quỹ văn phòng. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
-          </label>
+          </label> : null}
           <fieldset className="grid gap-3 lg:grid-cols-2">
             <legend className="text-sm font-medium text-slate-700 lg:col-span-2">Chức năng được làm</legend>
             {DUTY_GROUPS.map((group) => (
@@ -275,7 +282,7 @@ export function UserAdmin() {
           <button type="submit" disabled={saving} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-amber-500 font-semibold text-slate-900 disabled:opacity-60">
             {saving ? "Đang lưu…" : "Lưu"}
           </button>
-          {editing !== "new" && editing !== me ? (
+          {actor === "admin" && editing !== "new" && editing !== me ? (
             <button type="button" onClick={onDelete} disabled={saving} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-red-50 font-semibold text-red-700 ring-1 ring-red-200 disabled:opacity-60">
               Xóa tài khoản
             </button>

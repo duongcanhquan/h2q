@@ -174,9 +174,10 @@ export async function POST(request: Request) {
   if (start && !isCalendarDay(start)) return jsonError("Ngày bắt đầu không hợp lệ.", 400);
   if (end && !isCalendarDay(end)) return jsonError("Ngày kết thúc không hợp lệ.", 400);
   if (start && end && end < start) return jsonError("Ngày kết thúc không trước ngày bắt đầu.", 400);
-  if (mode === "truc_tiep" && !start) return jsonError("Mở thẳng thì cần ngày bắt đầu triển khai.", 400);
   const engineerId = text(body?.engineer_id);
+  const managerId = text(body?.manager_id);
   if (mode === "thuc_dia" && !engineerId) return jsonError("Chọn kỹ sư đi thực địa.", 400);
+  if (mode === "truc_tiep" && !managerId) return jsonError("Chọn người quản lý công trình.", 400);
 
   let customerId = text(body?.customer_id);
   let customerName = text(body?.customer);
@@ -199,13 +200,13 @@ export async function POST(request: Request) {
   const row = {
     code,
     name,
-    status: "Open",
+    status: mode === "truc_tiep" ? "Preparing" : "Open",
     company: text(body?.company),
     customer: customerName,
     customer_id: customerId,
     lead_id: text(body?.lead_id),
     gate: mode ? gateName : "da_valid",
-    validated_on: mode === "truc_tiep" ? todayInHoChiMinh() : null,
+    validated_on: null,
     expected_start_date: start,
     expected_end_date: end,
     site_address: text(body?.site_address) || "",
@@ -240,11 +241,20 @@ export async function POST(request: Request) {
     user_id: gate.user.id,
     member_role: "admin",
   });
-  if (engineerId && engineerId !== gate.user.id) {
+  const watchId = text(body?.lead_id);
+  const members = [
+    managerId ? { id: managerId, role: "admin" as const } : null,
+    engineerId ? { id: engineerId, role: "engineer" as const } : null,
+    watchId ? { id: watchId, role: "engineer" as const } : null,
+  ].filter((item): item is { id: string; role: "engineer" | "admin" } => Boolean(item));
+  const seen = new Set<string>([gate.user.id]);
+  for (const member of members) {
+    if (seen.has(member.id)) continue;
+    seen.add(member.id);
     await gate.supabase.from("project_members").insert({
       project_id: saved.id,
-      user_id: engineerId,
-      member_role: "engineer",
+      user_id: member.id,
+      member_role: member.role,
     });
   }
 

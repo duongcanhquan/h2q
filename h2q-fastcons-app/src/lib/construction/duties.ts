@@ -8,18 +8,18 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "thi_cong",
       label: "Thi công hiện trường",
       detail: "Làm việc trên công trình được phân công.",
-      opens: "Công trình, nhật ký, phiếu khối lượng, chấm công, khảo sát khi được giao.",
-      closed: "Không duyệt phiếu, không thấy đơn giá, không vào sổ quỹ.",
+      opens: "Quản lý công trình, ngày công trường, chấm công, và phiếu thực địa khi được giao.",
+      closed: "Không xác nhận số, không thấy đơn giá, không vào sổ quỹ.",
     }],
   },
   {
     group: "Kiểm soát",
     items: [{
       id: "kiem_soat",
-      label: "Kiểm soát và điều hành",
-      detail: "Duyệt và điều hành công trình mình được vào.",
-      opens: "Xác nhận số khối lượng kỹ sư đã ghi, và xác nhận giờ công.",
-      closed: "Không duyệt công trình chưa được phân công. Không thấy đơn giá.",
+      label: "Xác nhận số",
+      detail: "Xác nhận khối lượng và giờ. Không phải kiểm soát nhân công hay điều hành đội.",
+      opens: "Ô Số chờ trên bảng điều khiển, và nút Xác nhận trong chấm công.",
+      closed: "Không điều hành đội. Không thấy đơn giá. Không xác nhận công trình chưa được vào.",
     }],
   },
   {
@@ -28,9 +28,9 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       {
         id: "quan_ly",
         label: "Quản lý công trình",
-        detail: "Sổ văn phòng và quyết định gói khảo sát.",
-        opens: "Sổ công trình, kho, văn thư, mở gói, chuyển báo giá, triển khai hoặc dừng gói.",
-        closed: "Không tự thấy đơn giá nếu chưa tích báo giá.",
+        detail: "Sổ văn phòng và mở công trình.",
+        opens: "Sổ công trình, kho dữ liệu, kho vật tư, và nút Mở công trình mới.",
+        closed: "Không thêm dòng vào kho dữ liệu. Không thấy đơn giá nếu chưa tích Báo giá. Văn thư đang ẩn.",
       },
       {
         id: "bao_gia",
@@ -57,8 +57,8 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "nhan_su",
       label: "Nhân sự",
       detail: "Cấp tài khoản và giao việc, không tự nâng quyền.",
-      opens: "Tạo tài khoản thường, phân công công trình, tích các ô cho người khác.",
-      closed: "Không sửa admin, không tự tích cho chính mình, không xóa tài khoản.",
+      opens: "Người dùng và Điều hành đội. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
+      closed: "Không sửa admin, không tự sửa quyền của mình, không xóa tài khoản, không tạo admin.",
     }],
   },
 ];
@@ -103,14 +103,16 @@ export function allowsDuty(role: string, duties: readonly string[], duty: Duty):
 }
 
 export function pathDuties(pathname: string): Duty[] | "admin" | null {
-  if (pathname.startsWith("/audit") || pathname.startsWith("/directory") || pathname.startsWith("/reports") || pathname.startsWith("/client-quote") || pathname.startsWith("/estimate")) return "admin";
+  if (pathname.startsWith("/audit") || pathname.startsWith("/reports") || pathname.startsWith("/client-quote") || pathname.startsWith("/estimate")) return "admin";
+  if (pathname.startsWith("/directory")) return ["quan_ly"];
   if (pathname.startsWith("/guide") || pathname.startsWith("/account") || pathname.startsWith("/overview")) return null;
   if (pathname.startsWith("/users")) return ["nhan_su"];
   if (pathname.startsWith("/payments") || pathname.startsWith("/cash")) return ["ke_toan"];
   if (pathname.startsWith("/approvals")) return ["kiem_soat"];
   if (pathname.startsWith("/control")) return ["nhan_su"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
-  if (pathname.startsWith("/dashboard") || pathname.startsWith("/project")) return ["thi_cong"];
+  if (pathname.startsWith("/dashboard")) return ["thi_cong", "quan_ly"];
+  if (pathname.startsWith("/project")) return ["thi_cong"];
   if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat"];
   const office = ["/manage", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];

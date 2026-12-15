@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { isCalendarDay } from "@/lib/construction/rules";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { assignedIds, requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -26,26 +27,50 @@ export async function PATCH(request: Request, { params }: Params) {
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has((current.data as { id: string }).id)) return jsonError("Bạn không được sửa công trình này.", 403);
 
-  const updated = await gate.supabase
-    .from("projects")
-    .update({
-      code: nextCode,
-      name,
-      status: text(body?.status) || "Open",
-      company: text(body?.company),
-      customer: text(body?.customer),
-      expected_start_date: text(body?.expected_start_date),
-      expected_end_date: text(body?.expected_end_date),
-    })
-    .eq("code", code)
-    .select("code")
-    .maybeSingle();
+  const start = text(body?.expected_start_date);
+  const end = text(body?.expected_end_date);
+  if (start && !isCalendarDay(start)) return jsonError("Ngày bắt đầu không hợp lệ.", 400);
+  if (end && !isCalendarDay(end)) return jsonError("Ngày kết thúc không hợp lệ.", 400);
+  if (start && end && end < start) return jsonError("Ngày kết thúc không trước ngày bắt đầu.", 400);
+  const patch = {
+    code: nextCode,
+    name,
+    status: text(body?.status) || "Open",
+    company: text(body?.company),
+    customer: text(body?.customer),
+    customer_id: text(body?.customer_id),
+    site_address: text(body?.site_address) || "",
+    expected_start_date: start,
+    expected_end_date: end,
+  };
+  let updated = await gate.supabase.from("projects").update(patch).eq("code", code).select("code").maybeSingle();
+  if (updated.error && /customer_id|site_address|column|schema cache/i.test(updated.error.message)) {
+    const { customer_id: _customer, site_address: _address, ...basic } = patch;
+    updated = await gate.supabase.from("projects").update(basic).eq("code", code).select("code").maybeSingle();
+  }
   if (updated.error) {
     const message = updated.error.message.includes("duplicate") ? "Mã công trình đã tồn tại." : updated.error.message;
     return jsonError(message, 400);
   }
   if (!updated.data) return jsonError("Không tìm thấy công trình.", 404);
   return NextResponse.json({ code: (updated.data as Pick<ProjectRecord, "code">).code });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const gate = await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const code = decodeURIComponent((await params).id);
+  const found = await gate.supabase.from("projects").select("id").eq("code", code).maybeSingle();
+  if (found.error) return jsonError(found.error.message, 400);
+  const row = found.data as { id: string } | null;
+  if (!row) return jsonError("Không tìm thấy công trình.", 404);
+  await gate.supabase.from("surveys").update({ project_id: null }).eq("project_id", row.id);
+  const removed = await gate.supabase.from("projects").delete().eq("id", row.id);
+  if (removed.error) {
+    const blocked = /restrict|foreign key|violates/i.test(removed.error.message);
+    return jsonError(blocked ? "Công trình còn sổ quỹ hoặc phiếu kho nên chưa xóa được." : removed.error.message, 400);
+  }
+  return NextResponse.json({ code, deleted: true });
 }
 
 export async function GET(_request: Request, { params }: Params) {

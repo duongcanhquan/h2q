@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { asCover, asIndirect, asQuoteLines, blankCover, blankIndirect, lineMoney, quoteRollup, type QuoteCover, type QuoteIndirect, type QuoteKind, type QuoteLine } from "@/lib/construction/client-quote";
 import { getJson } from "@/lib/api/cache";
+import { useCarryProject } from "@/lib/construction/use-carry-project";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -24,6 +25,9 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [locked, setLocked] = useState(false);
+  const [same, setSame] = useState<string[]>([]);
+  useCarryProject(project);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -49,6 +53,7 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
           const body = await response.json().catch(() => ({}));
           if (!response.ok) throw new ApiError(body.message || "Không tải được báo giá.", response.status);
           setList(body.rows || []);
+          setLocked(Boolean(body.locked));
         })
         .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được báo giá."));
     }, 0);
@@ -68,6 +73,8 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
     setCover(asCover(body.cover));
     setIndirect(asIndirect(body.indirect));
     setLines(asQuoteLines(body.lines));
+    setLocked(Boolean(body.locked));
+    setSame(Array.isArray(body.same) ? body.same : []);
   }
 
   async function createQuote() {
@@ -136,7 +143,7 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
           <option value="">Chọn công trình</option>
           {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
         </select>
-        <button type="button" className="btn btn-primary text-sm" disabled={!project} onClick={() => void createQuote()}>Tạo báo giá</button>
+        <button type="button" className="btn btn-primary text-sm" disabled={!project || locked} onClick={() => void createQuote()}>Tạo báo giá</button>
         {list.map((item) => (
           <button key={item.id} type="button" className={`min-h-11 rounded-2xl px-3 text-sm font-semibold ${id === item.id ? "bg-[#EA580C] text-[#111111]" : "bg-white ring-1 ring-slate-200"}`} onClick={() => void openQuote(item.id)}>{item.code}</button>
         ))}
@@ -145,12 +152,17 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_20rem]">
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <input className="field max-w-xl text-sm" value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Tên công việc" />
+              <input className="field max-w-xl text-sm" value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Tên công việc" readOnly={locked} />
+              {same.length ? <p className="w-full text-sm text-amber-800">Trùng dự toán: {same.join(", ")}</p> : null}
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-secondary text-sm" onClick={() => add("group")}>Thêm nhóm</button>
-                <button type="button" className="btn btn-secondary text-sm" onClick={() => add("area")}>Thêm hạng mục</button>
-                <button type="button" className="btn btn-secondary text-sm" onClick={() => add("item")}>Thêm dòng</button>
-                <button type="button" className="btn btn-primary text-sm" onClick={() => void save()}>Lưu</button>
+                {locked ? <p className="text-sm text-slate-600">Công trình đã chạy. Báo giá chỉ xem.</p> : (
+                  <>
+                    <button type="button" className="btn btn-secondary text-sm" onClick={() => add("group")}>Thêm nhóm</button>
+                    <button type="button" className="btn btn-secondary text-sm" onClick={() => add("area")}>Thêm hạng mục</button>
+                    <button type="button" className="btn btn-secondary text-sm" onClick={() => add("item")}>Thêm dòng</button>
+                    <button type="button" className="btn btn-primary text-sm" onClick={() => void save()}>Lưu</button>
+                  </>
+                )}
                 <a className="btn btn-secondary text-sm" href={`/api/client-quotes/${id}?format=xlsx`}>Xuất Excel</a>
               </div>
             </div>
@@ -171,16 +183,16 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
                 <tbody>
                   {lines.map((line, index) => (
                     <tr key={line.id} className="border-t border-slate-100">
-                      <td className="px-2 py-1"><input className="field text-sm" value={line.stt} onChange={(event) => edit(index, { stt: event.target.value })} /></td>
-                      <td className="px-2 py-1"><input className="field text-sm font-semibold" value={line.description} onChange={(event) => edit(index, { description: event.target.value })} /></td>
-                      <td className="px-2 py-1">{line.kind === "item" ? <textarea className="field min-h-11 py-2 text-sm" value={line.spec} onChange={(event) => edit(index, { spec: event.target.value })} /> : null}</td>
-                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-16 text-sm" value={line.unit} onChange={(event) => edit(index, { unit: event.target.value })} /> : null}</td>
-                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-20 text-sm" inputMode="decimal" value={String(line.qty)} onChange={(event) => edit(index, { qty: Number(event.target.value) || 0 })} /> : null}</td>
-                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-24 text-sm" inputMode="decimal" value={String(line.materialRate)} onChange={(event) => edit(index, { materialRate: Math.round(Number(event.target.value) || 0) })} /> : null}</td>
-                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-24 text-sm" inputMode="decimal" value={String(line.laborRate)} onChange={(event) => edit(index, { laborRate: Math.round(Number(event.target.value) || 0) })} /> : null}</td>
+                      <td className="px-2 py-1"><input className="field text-sm" value={line.stt} readOnly={locked} onChange={(event) => edit(index, { stt: event.target.value })} /></td>
+                      <td className="px-2 py-1"><input className="field text-sm font-semibold" value={line.description} readOnly={locked} onChange={(event) => edit(index, { description: event.target.value })} /></td>
+                      <td className="px-2 py-1">{line.kind === "item" ? <textarea className="field min-h-11 py-2 text-sm" value={line.spec} readOnly={locked} onChange={(event) => edit(index, { spec: event.target.value })} /> : null}</td>
+                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-16 text-sm" value={line.unit} readOnly={locked} onChange={(event) => edit(index, { unit: event.target.value })} /> : null}</td>
+                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-20 text-sm" inputMode="decimal" value={String(line.qty)} readOnly={locked} onChange={(event) => edit(index, { qty: Number(event.target.value) || 0 })} /> : null}</td>
+                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-24 text-sm" inputMode="decimal" value={String(line.materialRate)} readOnly={locked} onChange={(event) => edit(index, { materialRate: Math.round(Number(event.target.value) || 0) })} /> : null}</td>
+                      <td className="px-2 py-1">{line.kind === "item" ? <input className="field w-24 text-sm" inputMode="decimal" value={String(line.laborRate)} readOnly={locked} onChange={(event) => edit(index, { laborRate: Math.round(Number(event.target.value) || 0) })} /> : null}</td>
                       <td className="px-2 py-1 text-right whitespace-nowrap">
                         {line.kind === "item" ? money(lineMoney(line).total) : line.kind === "group" ? "Nhóm" : "Mục"}
-                        <button type="button" className="ml-2 font-semibold text-red-700" onClick={() => setLines(lines.filter((item) => item.id !== line.id))}>Xóa</button>
+                        {locked ? null : <button type="button" className="ml-2 font-semibold text-red-700" onClick={() => setLines(lines.filter((item) => item.id !== line.id))}>Xóa</button>}
                       </td>
                     </tr>
                   ))}
@@ -189,6 +201,7 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
             </div>
           </section>
           <aside className="space-y-3">
+            <fieldset disabled={locked} className="space-y-3 disabled:opacity-80">
             <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
               <h3 className="font-semibold">Bìa</h3>
               <Field label="Số" value={cover.number} onChange={(number) => setCover({ ...cover, number })} />
@@ -217,6 +230,7 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
               <p className="text-sm text-slate-700">Trực tiếp {money(roll.direct)} · VAT {money(roll.vat)}</p>
               <p className="text-sm font-semibold text-slate-950">Tổng làm tròn {money(roll.grand)} đ</p>
             </section>
+            </fieldset>
           </aside>
         </div>
       ) : <p className="text-sm text-slate-600">Chọn công trình rồi tạo báo giá. Nhóm và hạng mục thêm bớt được. Dòng việc có thông số, đơn vị, số lượng, đơn giá vật liệu và đơn giá nhân công.</p>}

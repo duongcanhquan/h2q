@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   Calculator,
@@ -9,32 +10,43 @@ import {
   FileSpreadsheet,
   FolderKanban,
   Radio,
-  RefreshCw,
   Search,
   type LucideIcon,
 } from "lucide-react";
-import { getActiveProjects } from "@/lib/api/client";
 import type { ProjectRow } from "@/lib/domain/types";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ApiError } from "@/lib/api/errors";
-import { getJson, peek } from "@/lib/api/cache";
+import { getJson, invalidate, peek } from "@/lib/api/cache";
 import { getSupabaseBrowserClient } from "@/lib/supabaseClient";
 import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Progress } from "@/components/ui/progress";
 import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@/components/projects/ProjectCard";
-import { ProjectGridSkeleton } from "@/components/projects/ProjectCardSkeleton";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
-import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/construction/rules";
+import { projectCounts, projectShelfRank } from "@/lib/construction/rules";
+import { OpenProject } from "@/components/projects/OpenProject";
+
+const PROJECTS_URL = "/api/projects?lite=1";
 
 function cachedProjects(): ProjectRow[] {
-  const hit = peek("/api/projects");
+  const hit = peek(PROJECTS_URL);
   if (!hit || hit.status < 200 || hit.status >= 300) return [];
   const body = hit.body as { projects?: ProjectRow[] };
   return body.projects || [];
 }
 
 type Access = { role: string; duties: Duty[] };
+
+type SiteTask = {
+  id: string;
+  code: string;
+  subject: string;
+  isGroup?: boolean;
+  actualStart: string | null;
+  actualEnd: string | null;
+  delayReason: string | null;
+  mark: string;
+  lateDays: number;
+};
 
 type Door = {
   label: string;
@@ -52,9 +64,9 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
     items: [
       {
         label: "Ngày công trường",
-        detail: "Việc, ảnh, giờ",
+        detail: "Hiện trạng và việc",
         icon: BookOpen,
-        href: (code) => `/project/${code}/diary`,
+        href: (code) => `/project/${encodeURIComponent(code)}/diary`,
         gate: "/project",
         tone: "door-tile door-tile-accent",
         stat: (project, live) =>
@@ -72,7 +84,7 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
         label: "Dự toán",
         detail: "Nội bộ, xuất Excel",
         icon: Calculator,
-        href: (code) => `/estimate?project=${code}`,
+        href: (code) => `/estimate?project=${encodeURIComponent(code)}`,
         gate: "/estimate",
         tone: "door-tile",
       },
@@ -80,7 +92,7 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
         label: "Báo giá",
         detail: "Gửi khách, xuất Excel",
         icon: FileSpreadsheet,
-        href: (code) => `/client-quote?project=${code}`,
+        href: (code) => `/client-quote?project=${encodeURIComponent(code)}`,
         gate: "/client-quote",
         tone: "door-tile door-tile-accent",
       },
@@ -88,8 +100,21 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
         label: "Báo cáo",
         detail: "Ngày làm và ảnh",
         icon: Camera,
-        href: (code) => `/reports?project=${code}`,
+        href: (code) => `/reports?project=${encodeURIComponent(code)}`,
         gate: "/reports",
+        tone: "door-tile",
+      },
+    ],
+  },
+  {
+    title: "Văn phòng",
+    items: [
+      {
+        label: "Sổ công trình",
+        detail: "Khách, ngày, hạng mục",
+        icon: FolderKanban,
+        href: (code) => `/manage/${encodeURIComponent(code)}`,
+        gate: "/manage",
         tone: "door-tile",
       },
     ],
@@ -97,28 +122,32 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
 ];
 
 export function ProjectGrid() {
+  const router = useRouter();
+  const pathname = usePathname();
   const [projects, setProjects] = useState<ProjectRow[]>(() => cachedProjects());
+  const [ready, setReady] = useState(() => cachedProjects().length > 0);
   const [progressById, setProgressById] = useState<Record<string, ProjectProgressRow>>({});
   const [realtimeOn, setRealtimeOn] = useState(false);
-  const [loading, setLoading] = useState(() => cachedProjects().length === 0);
   const [error, setError] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [openCustomer, setOpenCustomer] = useState("");
-  const [rail, setRail] = useState(false);
+  const [tasks, setTasks] = useState<SiteTask[]>([]);
+  const [tasksReady, setTasksReady] = useState(false);
+  const [tasksNote, setTasksNote] = useState("");
+  const [creating, setCreating] = useState(false);
 
-  async function load(forceSpinner = false) {
-    if (forceSpinner || projects.length === 0) setLoading(true);
+  async function load() {
     setError("");
-    try {
-      const data = await getActiveProjects();
-      setProjects(data.projects || []);
-    } catch (err) {
-      setError(err instanceof ApiError || err instanceof Error ? err.message : "Lỗi tải dự án");
-    } finally {
-      setLoading(false);
+    const entry = await getJson(PROJECTS_URL);
+    const body = (entry.body || {}) as { message?: string; projects?: ProjectRow[] };
+    if (!entry.ok) {
+      setError(body.message || "Lỗi tải dự án");
+      return;
     }
+    setProjects(body.projects || []);
+    setReady(true);
   }
 
   useEffect(() => {
@@ -140,11 +169,47 @@ export function ProjectGrid() {
       if (current && projects.some((project) => project.name === current)) return current;
       const fromUrl = new URLSearchParams(window.location.search).get("project");
       if (fromUrl && projects.some((project) => project.name === fromUrl)) return fromUrl;
-      const today = todayInHoChiMinh();
-      const first = projects.find((project) => !finishedTooOld(project.phase_code, project.expected_end_date, today));
-      return (first || projects[0]).name;
+      return "";
     });
   }, [projects]);
+
+  useEffect(() => {
+    const project = projects.find((item) => item.name === selected);
+    if (!project) return;
+    setOpenCustomer(project.customer?.trim() || "Chưa gắn khách hàng");
+  }, [projects, selected]);
+
+  useEffect(() => {
+    if (!selected) {
+      setTasks([]);
+      setTasksReady(false);
+      setTasksNote("");
+      return;
+    }
+    let cancelled = false;
+    setTasks([]);
+    setTasksReady(false);
+    setTasksNote("");
+    getJson(`/api/projects/${encodeURIComponent(selected)}/schedule`)
+      .then((entry) => {
+        if (cancelled) return;
+        const body = (entry.body || {}) as { message?: string; tasks?: SiteTask[] };
+        if (!entry.ok) {
+          setTasks([]);
+          setTasksReady(true);
+          setTasksNote(body.message || "Không xem được hạng mục.");
+          return;
+        }
+        setTasks(body.tasks || []);
+        setTasksReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setTasksNote("Không xem được hạng mục.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -202,22 +267,34 @@ export function ProjectGrid() {
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const today = todayInHoChiMinh();
-    return projects.filter((project) => {
-      if (!text && finishedTooOld(project.phase_code, project.expected_end_date, today)) return false;
-      if (!text) return true;
-      return `${project.project_name || ""} ${project.name} ${project.customer || ""}`.toLowerCase().includes(text);
-    });
+    if (!text) return projects;
+    return projects.filter((project) => `${project.project_name || ""} ${project.name}`.toLowerCase().includes(text));
   }, [projects, query]);
 
   const current = projects.find((project) => project.name === selected) || null;
+  const canOpenNew = access?.role === "admin" || Boolean(access?.duties.includes("quan_ly"));
+
+  function remember(code: string) {
+    router.replace(`${pathname}?project=${encodeURIComponent(code)}`, { scroll: false });
+  }
+
+  async function opened(code: string) {
+    setCreating(false);
+    await load();
+    setSelected(code);
+    remember(code);
+  }
+
+  function chooseCustomer(name: string) {
+    setOpenCustomer(name);
+    const current = projects.find((item) => item.name === selected);
+    const currentName = current?.customer?.trim() || "Chưa gắn khách hàng";
+    if (currentName !== name) setSelected("");
+  }
 
   function choose(code: string) {
     setSelected(code);
-    setRail(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set("project", code);
-    window.history.replaceState(null, "", url);
+    remember(code);
   }
 
   return (
@@ -227,21 +304,16 @@ export function ProjectGrid() {
           <Radio className={`size-3.5 ${realtimeOn ? "text-emerald-600" : "text-slate-400"}`} />
           {realtimeOn ? `Đang nối · ${liveHint} phiếu chờ duyệt` : "Chưa nối kênh cập nhật"}
         </p>
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          disabled={loading}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200"
-        >
-          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          Làm mới
-        </button>
+        <div className="flex gap-2">
+          {canOpenNew ? (
+            <button type="button" onClick={() => setCreating((open) => !open)} className="btn btn-primary text-sm">{creating ? "Đóng" : "Mở công trình mới"}</button>
+          ) : null}
+        </div>
       </div>
 
+      {creating && canOpenNew ? <OpenProject onCreated={(code) => void opened(code)} onClose={() => setCreating(false)} /> : null}
       {error ? <ErrorBanner message={error} /> : null}
-      {loading ? <ProjectGridSkeleton count={2} /> : null}
-
-      {!loading && !error && projects.length === 0 ? (
+      {ready && !error && projects.length === 0 ? (
         <EmptyState
           icon={<FolderKanban className="size-10 text-slate-400" />}
           title="Chưa có dự án"
@@ -249,85 +321,73 @@ export function ProjectGrid() {
         />
       ) : null}
 
-      {!loading && projects.length > 0 ? (
-        <section className="min-w-0 pr-12" aria-live="polite">
-          {current ? <ProjectPane project={current} live={progressById[current.name]} access={access} /> : null}
-        </section>
-      ) : null}
-      {!loading && projects.length > 0 ? (
-        <div
-          className="fixed right-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] top-16 z-30 lg:top-4 lg:bottom-4"
-          onMouseEnter={() => setRail(true)}
-          onMouseLeave={() => setRail(false)}
-        >
-          <button
-            type="button"
-            aria-label="Công trình theo khách hàng"
-            aria-expanded={rail}
-            onClick={() => setRail((open) => !open)}
-            className="glass-bar absolute top-1/2 right-0 z-10 flex h-36 w-11 -translate-y-1/2 items-center justify-center rounded-l-xl border text-xs font-semibold text-[#9A3412]"
-          >
-            <span className="[writing-mode:vertical-rl]">Công trình</span>
-          </button>
-          <aside className={`glass-bar absolute inset-y-0 right-11 flex w-80 max-w-[calc(100vw-2.75rem)] flex-col border-l ${rail ? "" : "hidden"}`}>
-            <div className="px-3 pt-3 pb-2">
-              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</p>
-              <label className="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-2 ring-1 ring-slate-200">
-                <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
-                <input
-                  className="min-h-11 w-full bg-transparent text-sm outline-none"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Tìm cả công trình đã xong"
-                  aria-label="Tìm công trình"
-                />
-              </label>
-            </div>
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-3" aria-label="Danh sách công trình theo khách hàng">
-              {visible.length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
+      {projects.length > 0 ? (
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+            <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
+            <input
+              className="min-h-11 w-full bg-transparent text-sm outline-none"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm theo tên công trình"
+              aria-label="Tìm công trình"
+            />
+          </label>
+          <div className="flex gap-3 overflow-x-auto pb-2" aria-live="polite">
+            <TreeColumn title="Khách hàng">
+              {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
               {customerGroups(visible).map(([customer, rows]) => {
-                const selectedName = (projects.find((item) => item.name === selected)?.customer || "").trim() || "Chưa gắn khách hàng";
-                const active = openCustomer || selectedName;
-                const open = query.trim() ? true : active === customer && openCustomer !== "__none__";
+                const on = openCustomer === customer;
                 return (
-                <section key={customer} className="overflow-hidden rounded-xl bg-slate-50">
-                  <button type="button" onClick={() => setOpenCustomer(open ? "__none__" : customer)} className="flex min-h-11 w-full items-center px-3 text-left text-sm font-semibold text-slate-800">
-                    {customer}
-                    <span className="ml-2 text-xs font-medium text-slate-500">{rows.length}</span>
+                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`flex min-h-11 w-full items-center px-3 text-left text-sm font-semibold text-blue-950 ${on ? "bg-blue-50" : ""}`}>
+                    <span className="min-w-0 flex-1 truncate">{customer}</span>
+                    <span className="ml-2 text-xs font-medium text-blue-800">{rows.length}</span>
                   </button>
-                  {open ? <ul>
-                    {rows.map((project) => {
-                      const on = project.name === selected;
-                      const pending = progressById[project.name]?.pending_count || 0;
-                      return (
-                        <li key={project.name}>
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => choose(project.name)}
-                            className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left ${on ? "bg-[#EA580C] text-[#111111]" : "text-slate-900"}`}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-sm leading-5 font-semibold break-words">{project.project_name || project.name}</span>
-                              <span className={`mt-0.5 block text-xs leading-5 break-words ${on ? "text-[#431407]" : "text-slate-600"}`}>
-                                {project.phase_label || projectStatusLabel(project.status)}
-                              </span>
-                            </span>
-                            {pending > 0 ? (
-                              <span className={`mt-0.5 shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-[#111111] text-white" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
-                                {pending}
-                              </span>
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul> : null}
-                </section>
                 );
               })}
-            </div>
-          </aside>
+            </TreeColumn>
+            {openCustomer ? (
+              <TreeColumn title="Công trình">
+                {shelfBuckets((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || []).map((bucket) => (
+                  <section key={bucket.label}>
+                    <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{bucket.label}</p>
+                    {bucket.rows.map((project) => {
+                      const on = project.name === selected;
+                      const trouble = on && tasksReady && (splitTasks(tasks).issues.length > 0 || (progressById[project.name]?.pending_count || 0) > 0);
+                      const tone = projectTone(project.phase_code, trouble);
+                      const done = project.phase_code === "xong";
+                      return (
+                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`flex min-h-11 w-full items-start px-3 py-2 text-left ${on ? "bg-slate-50" : ""} ${tone}`}>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold break-words">{project.project_name || project.name}</span>
+                            <span className="mt-0.5 block text-xs">{done ? "Đã xong" : project.phase_label || projectStatusLabel(project.status)}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </section>
+                ))}
+              </TreeColumn>
+            ) : null}
+            {current ? (
+              <TreeColumn title="Tình trạng" wide>
+                <ProjectStatus
+                  project={current}
+                  live={progressById[current.name]}
+                  tasks={tasks}
+                  tasksReady={tasksReady}
+                  note={tasksNote}
+                  access={access}
+                  onChanged={(next) => {
+                    if (!next) setSelected("");
+                    else setSelected(next);
+                    invalidate("/api/projects");
+                    void load();
+                  }}
+                />
+              </TreeColumn>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>
@@ -351,70 +411,120 @@ function customerGroups(projects: ProjectRow[]) {
   return entries;
 }
 
-function ProjectPane({
+function TreeColumn({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <section className={`glass-card flex max-h-[calc(100dvh-13rem)] shrink-0 flex-col overflow-hidden ${wide ? "w-[min(24rem,88vw)]" : "w-[min(18rem,82vw)]"}`}>
+      <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </section>
+  );
+}
+
+function projectTone(phase: string | undefined, trouble: boolean) {
+  if (phase === "xong") return "text-slate-500";
+  if (trouble || phase === "tam_dung" || phase === "huy") return "text-red-700";
+  if (phase === "dang_trien_khai") return "text-emerald-700";
+  return "text-orange-700";
+}
+
+function shelfBuckets(rows: ProjectRow[]) {
+  const buckets = [
+    { label: "Đang làm", rows: [] as ProjectRow[] },
+    { label: "Chuẩn bị làm", rows: [] as ProjectRow[] },
+    { label: "Đã xong", rows: [] as ProjectRow[] },
+  ];
+  for (const row of rows) {
+    const rank = projectShelfRank(row.phase_code);
+    buckets[rank === 1 ? 1 : rank === 2 ? 2 : 0].rows.push(row);
+  }
+  return buckets.filter((bucket) => bucket.rows.length > 0);
+}
+
+function splitTasks(tasks: SiteTask[]) {
+  const leaves = tasks.filter((task) => !task.isGroup);
+  return {
+    done: leaves.filter((task) => Boolean(task.actualEnd)),
+    doing: leaves.filter((task) => !task.actualEnd && Boolean(task.actualStart)),
+    waiting: leaves.filter((task) => !task.actualEnd && !task.actualStart),
+    issues: leaves.filter((task) => task.mark === "tre" || Boolean((task.delayReason || "").trim())),
+    ratio: leaves.length ? Math.round((leaves.filter((task) => task.actualEnd).length / leaves.length) * 100) : null,
+    total: leaves.length,
+  };
+}
+
+function ProjectStatus({
   project,
   live,
+  tasks,
+  tasksReady,
+  note,
   access,
+  onChanged,
 }: {
   project: ProjectRow;
   live?: ProjectProgressRow;
+  tasks: SiteTask[];
+  tasksReady: boolean;
+  note: string;
   access: Access | null;
+  onChanged: (nextCode: string | null) => void;
 }) {
-  const code = encodeURIComponent(project.name);
-  const pct = projectPercent(project);
-  const dates = [project.expected_start_date, project.expected_end_date].filter(Boolean).map((value) => String(value).slice(0, 10));
-  const groups = DOORS.filter((group) => !group.adminOnly || access?.role === "admin");
+  const code = project.name;
+  const groups = splitTasks(tasks);
+  const doneCount = groups.done.length;
+  const ratio = tasksReady && groups.total ? groups.ratio : null;
+  const pending = live?.pending_count || 0;
+  const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "admin");
 
   return (
-    <div className="space-y-4">
-      <header className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-xl leading-snug font-bold break-words text-slate-900">{project.project_name || project.name}</h2>
-            <p className="mt-1 text-sm leading-5 break-words text-slate-600">
-              {project.name}
-              {project.customer ? ` · ${project.customer}` : ""}
-              {dates.length ? ` · ${dates.join(" → ")}` : ""}
-            </p>
-          </div>
-          <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.phase_code || project.status)}`}>
-            {project.phase_label || projectStatusLabel(project.status)}
-          </span>
-        </div>
-        <div className="mt-4">
-          <Progress value={pct} label={`Tiến độ ${progressLabel(project.progress_source)}`} />
-        </div>
-      </header>
-      {groups.map((group) => (
-        <section key={group.title} className="space-y-2">
+    <div className="space-y-4 p-3">
+      <div>
+        <p className="text-base font-semibold break-words text-slate-950">{project.project_name || project.name}</p>
+        <p className="mt-1 text-sm text-slate-600">{project.customer || "Chưa gắn khách hàng"}</p>
+        <span className={`mt-2 inline-flex rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.phase_code || project.status)}`}>
+          {project.phase_label || projectStatusLabel(project.status)}
+        </span>
+      </div>
+      {ratio !== null && (project.phase_code === "dang_trien_khai" || project.phase_code === "sap_bat_dau") ? <Progress value={ratio} label={`Đã xong ${doneCount}/${groups.total} hạng mục`} /> : null}
+      {note ? <p className="text-sm text-slate-600">{note}</p> : null}
+      {access?.role === "admin" || access?.duties.includes("quan_ly") ? (
+        <AdminProject project={project} tasks={tasks} admin={access?.role === "admin"} onChanged={onChanged} />
+      ) : null}
+      {tasksReady ? (
+        <>
+          <TaskBucket title="Đã xong" rows={groups.done} />
+          <TaskBucket title="Đang làm" rows={groups.doing} />
+          <TaskBucket title="Chưa xong" rows={groups.waiting} />
+        </>
+      ) : null}
+      <section>
+        <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Vấn đề</h3>
+        {project.phase_code === "chuan_bi" ? <p className="mt-1 text-sm text-slate-600">Chưa chạy, chưa tính ngày và tiến độ.</p> : null}
+        {project.phase_code === "tam_dung" ? <p className="mt-1 text-sm text-slate-600">Đang tạm dừng, chưa tính trễ.</p> : null}
+        {projectCounts(project.phase_code) && pending > 0 ? <p className="mt-1 text-sm text-slate-800">{pending} số đang chờ xác nhận</p> : null}
+        {projectCounts(project.phase_code) && groups.issues.length === 0 && pending === 0 ? <p className="mt-1 text-sm text-slate-500">Chưa thấy việc trễ.</p> : null}
+        <ul>
+          {projectCounts(project.phase_code) ? groups.issues.map((task) => (
+            <li key={task.id} className="mt-1 text-sm text-slate-800">
+              <span className="font-semibold">{task.subject}</span>
+              {task.lateDays > 0 ? <span className="text-red-700"> · trễ {task.lateDays} ngày</span> : null}
+              {task.delayReason ? <span className="block text-slate-600">{task.delayReason}</span> : null}
+            </li>
+          )) : null}
+        </ul>
+      </section>
+      {doors.map((group) => (
+        <section key={group.title}>
           <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="mt-1">
             {group.items.map((item) => {
-              const Icon = item.icon;
               const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
-              const stat = allowed ? item.stat?.(project, live) : "Chưa được phân quyền";
-              const body = (
-                <>
-                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${allowed ? item.tone : "bg-slate-200 text-slate-500"}`}>
-                    <Icon className="size-5" aria-hidden strokeWidth={1.75} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className={`block font-semibold ${allowed ? "text-slate-900" : "text-slate-600"}`}>{item.label}</span>
-                    <span className="mt-0.5 block text-sm leading-5 text-slate-600">{item.detail}</span>
-                    {stat ? <span className={`mt-1 block text-xs font-semibold ${allowed ? "text-slate-800" : "text-slate-500"}`}>{stat}</span> : null}
-                  </span>
-                </>
-              );
               return (
                 <li key={item.label}>
                   {allowed ? (
-                    <Link href={item.href(code)} className="flex min-h-24 gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-slate-400">
-                      {body}
-                    </Link>
+                    <Link href={item.href(code)} className="flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">{item.label}</Link>
                   ) : (
-                    <div className="flex min-h-24 gap-3 rounded-2xl bg-slate-100 p-3" aria-disabled="true" aria-label={`${item.label}. Chưa được phân quyền`}>
-                      {body}
-                    </div>
+                    <span className="flex min-h-11 items-center text-sm text-slate-400">{item.label}</span>
                   )}
                 </li>
               );
@@ -423,5 +533,196 @@ function ProjectPane({
         </section>
       ))}
     </div>
+  );
+}
+
+function AdminProject({
+  project,
+  tasks,
+  admin,
+  onChanged,
+}: {
+  project: ProjectRow;
+  tasks: SiteTask[];
+  admin: boolean;
+  onChanged: (nextCode: string | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [head, setHead] = useState("");
+  const [form, setForm] = useState({
+    code: project.name,
+    name: project.project_name || project.name,
+    customer: project.customer || "",
+    start: (project.expected_start_date || "").slice(0, 10),
+    end: (project.expected_end_date || "").slice(0, 10),
+    status: project.status || "Open",
+  });
+
+  async function send(path: string, method: string, body?: unknown) {
+    const response = await fetch(path, {
+      method,
+      credentials: "include",
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
+    if (!response.ok) throw new Error(data.message || "Không lưu được.");
+    return data;
+  }
+
+  async function saveProject() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const saved = await send(`/api/projects/${encodeURIComponent(project.name)}`, "PATCH", {
+        code: form.code,
+        name: form.name,
+        customer: form.customer,
+        expected_start_date: form.start,
+        expected_end_date: form.end,
+        status: form.status,
+      });
+      setEditing(false);
+      onChanged(saved.code || form.code);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Không lưu được.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeProject() {
+    if (!window.confirm(`Xóa công trình ${project.project_name || project.name}?`)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await send(`/api/projects/${encodeURIComponent(project.name)}`, "DELETE");
+      onChanged(null);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Không xóa được.");
+      setBusy(false);
+    }
+  }
+
+  async function addHead() {
+    const subject = head.trim();
+    if (!subject) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const code = `HM-${String(tasks.filter((task) => !task.isGroup).length + 1).padStart(2, "0")}`;
+      await send(`/api/projects/${encodeURIComponent(project.name)}/catalog`, "POST", { kind: "task", code, subject });
+      setHead("");
+      onChanged(project.name);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Không thêm được hạng mục.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function run(action: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await send(`/api/projects/${encodeURIComponent(project.name)}/run`, "POST", {
+        action,
+        expected_start_date: form.start,
+        expected_end_date: form.end,
+      });
+      onChanged(project.name);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Không cập nhật được.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeHead(task: SiteTask) {
+    if (!window.confirm(`Bỏ hạng mục ${task.subject}?`)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await send(`/api/projects/${encodeURIComponent(project.name)}/catalog?kind=task&id=${encodeURIComponent(task.id)}`, "DELETE");
+      onChanged(project.name);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Không bỏ được hạng mục.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const phase = project.phase_code;
+  const leaves = tasks.filter((task) => !task.isGroup).length;
+  const canStart = phase === "chuan_bi" || phase === "thuc_dia" || phase === "cho_valid";
+  const canPause = phase === "dang_trien_khai" || phase === "sap_bat_dau";
+  const canResume = phase === "tam_dung";
+
+  return (
+    <section className="space-y-2 rounded-xl bg-slate-50 p-3">
+      {canStart ? (
+        <div className="grid gap-2">
+          <label className="text-xs text-slate-500">Ngày bắt đầu
+            <input className="field text-sm" type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} />
+          </label>
+          <label className="text-xs text-slate-500">Dự kiến kết thúc
+            <input className="field text-sm" type="date" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} />
+          </label>
+          <button type="button" className="btn btn-primary text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}>Bắt đầu chạy</button>
+          {!form.start || !form.end || leaves < 1 ? <p className="text-sm text-slate-600">Cần ngày bắt đầu, ngày dự kiến kết thúc và ít nhất một hạng mục.</p> : null}
+        </div>
+      ) : null}
+      {canPause ? <button type="button" className="btn btn-secondary w-full text-sm" disabled={busy} onClick={() => void run("pause")}>Tạm dừng dự án</button> : null}
+      {canResume ? <button type="button" className="btn btn-primary w-full text-sm" disabled={busy} onClick={() => void run("resume")}>Chạy lại</button> : null}
+      <button type="button" className="btn btn-secondary w-full text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button>
+      {admin ? <div className="flex gap-2">
+        <button type="button" className="btn btn-secondary min-h-11 flex-1 text-sm" onClick={() => setEditing((open) => !open)}>Sửa</button>
+        <button type="button" className="btn min-h-11 flex-1 bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}>Xóa</button>
+      </div> : null}
+      {message ? <p className="text-sm text-red-700">{message}</p> : null}
+      {editing ? (
+        <div className="grid gap-2">
+          <input className="field text-sm" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} aria-label="Mã" />
+          <input className="field text-sm" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} aria-label="Tên" />
+          <input className="field text-sm" value={form.customer} onChange={(event) => setForm({ ...form, customer: event.target.value })} aria-label="Khách hàng" placeholder="Khách hàng" />
+          <input className="field text-sm" type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} aria-label="Bắt đầu" />
+          <input className="field text-sm" type="date" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} aria-label="Kết thúc" />
+          <select className="field text-sm" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} aria-label="Trạng thái">
+            <option value="Open">Đang mở</option>
+            <option value="Completed">Đã xong</option>
+            <option value="On Hold">Tạm dừng</option>
+          </select>
+          <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void saveProject()}>Lưu công trình</button>
+        </div>
+      ) : null}
+      <div className="flex gap-2">
+        <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
+        <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
+      </div>
+      <ul>
+        {tasks.filter((task) => !task.isGroup).map((task) => (
+          <li key={task.id} className="flex min-h-11 items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate">{task.subject}</span>
+            <button type="button" className="shrink-0 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TaskBucket({ title, rows }: { title: string; rows: SiteTask[] }) {
+  return (
+    <section>
+      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title} · {rows.length}</h3>
+      {rows.length === 0 ? <p className="mt-1 text-sm text-slate-500">Không có</p> : null}
+      <ul>
+        {rows.map((task) => (
+          <li key={task.id} className="mt-1 text-sm text-slate-800">{task.subject}</li>
+        ))}
+      </ul>
+    </section>
   );
 }

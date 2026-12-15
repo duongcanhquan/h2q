@@ -60,6 +60,44 @@ export function isCalendarDay(value: string): boolean {
   return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
 }
 
+export function sheetsLocked(status?: string | null, gate?: string | null) {
+  const value = (status || "").toLowerCase();
+  if (value.includes("prepar") || gate === "thuc_dia" || gate === "cho_valid") return false;
+  return value === "open" || value.includes("hold") || value.includes("complet") || value.includes("progress");
+}
+
+export function sharedWorkNames(left: string[], right: string[]) {
+  const key = (value: string) => value.trim().toLocaleLowerCase("vi").replace(/\s+/g, " ");
+  const known = new Set(right.map(key).filter(Boolean));
+  const seen = new Set<string>();
+  const hits: string[] = [];
+  for (const name of left) {
+    const folded = key(name);
+    if (!folded || seen.has(folded) || !known.has(folded)) continue;
+    seen.add(folded);
+    hits.push(name.trim());
+  }
+  return hits;
+}
+
+export function reportRange(kind: "day" | "week" | "month", day: string) {
+  if (kind === "month" && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    const [year, month] = day.split("-").map(Number);
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const stamp = day.slice(0, 7);
+    return { from: `${stamp}-01`, to: `${stamp}-${String(last).padStart(2, "0")}` };
+  }
+  if (kind === "week" && isCalendarDay(day)) {
+    const utc = Date.parse(`${day}T00:00:00Z`);
+    const weekday = new Date(utc).getUTCDay();
+    const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+    const start = utc + mondayOffset * 86400000;
+    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    return { from: iso(start), to: iso(start + 6 * 86400000) };
+  }
+  return { from: day, to: day };
+}
+
 export function todayInHoChiMinh(now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 }
@@ -72,6 +110,7 @@ export function projectPhase(input: {
 }): { code: string; label: string } {
   const status = (input.status || "Open").toLowerCase();
   if (status.includes("complet")) return { code: "xong", label: "Hoàn thành" };
+  if (status.includes("prepar")) return { code: "chuan_bi", label: "Đang chuẩn bị" };
   if (status.includes("hold")) return { code: "tam_dung", label: "Tạm dừng" };
   if (status.includes("cancel")) return { code: "huy", label: "Đã hủy" };
   const gate = input.gate || "da_valid";
@@ -83,9 +122,27 @@ export function projectPhase(input: {
 }
 
 export function projectShelfRank(phase?: string | null) {
-  if (phase === "sap_bat_dau" || phase === "cho_valid") return 1;
+  if (phase === "sap_bat_dau" || phase === "cho_valid" || phase === "chuan_bi") return 1;
   if (phase === "xong") return 2;
   return 0;
+}
+
+export function projectCounts(phase?: string | null) {
+  return phase === "dang_trien_khai";
+}
+
+export function canStartRun(input: { start: string; end: string; heads: number }) {
+  if (!isCalendarDay(input.start) || !isCalendarDay(input.end)) return "Cần ngày bắt đầu và ngày dự kiến kết thúc.";
+  if (input.end < input.start) return "Ngày kết thúc không trước ngày bắt đầu.";
+  if (input.heads < 1) return "Cần ít nhất một hạng mục trước khi chạy.";
+  return "";
+}
+
+export function estimateWorkItems(lines: { code: string; description: string }[]) {
+  return lines.filter((line) => {
+    const local = (line.code || "").split("/").pop() || "";
+    return Boolean(line.description.trim()) && local.includes(".");
+  });
 }
 
 export function finishedTooOld(phase: string | null | undefined, end: string | null | undefined, today: string) {
@@ -126,13 +183,24 @@ export function clockMinutes(value: string): number | null {
   return hour * 60 + minute;
 }
 
+export function shiftsOverlap(start: string, end: string, otherStart: string, otherEnd: string) {
+  const a0 = clockMinutes(start);
+  const a1 = clockMinutes(end);
+  const b0 = clockMinutes(otherStart);
+  const b1 = clockMinutes(otherEnd);
+  if (a0 == null || a1 == null || b0 == null || b1 == null) return false;
+  return a0 < b1 && b0 < a1;
+}
+
 export function workShift(start: string, end: string) {
   const arrived = clockMinutes(start);
   const left = clockMinutes(end);
   const gate = clockMinutes("07:30");
   if (arrived == null || left == null || gate == null) throw new Error("Giờ vào và giờ ra phải theo dạng 07:30.");
-  const worked = left - arrived - 90;
-  if (worked <= 0) throw new Error("Giờ ra phải sau giờ vào, đã trừ 90 phút nghỉ trưa.");
+  if (left <= arrived) throw new Error("Giờ ra phải sau giờ vào.");
+  const breakCut = Math.max(0, Math.min(left, 13 * 60 + 30) - Math.max(arrived, 12 * 60));
+  const worked = left - arrived - breakCut;
+  if (worked <= 0) throw new Error("Giờ ra phải sau giờ vào, đã trừ nghỉ trưa.");
   return {
     workedMinutes: worked,
     overtimeMinutes: Math.max(0, worked - 480),
