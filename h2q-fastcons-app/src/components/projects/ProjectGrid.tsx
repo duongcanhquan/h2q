@@ -7,7 +7,6 @@ import {
   BookOpen,
   Calculator,
   Camera,
-  FileSpreadsheet,
   FolderKanban,
   Search,
   type LucideIcon,
@@ -63,10 +62,10 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
     title: "Hiện trường",
     items: [
       {
-        label: "Ngày công trường",
-        detail: "Hiện trạng và việc",
+        label: "Tiến độ",
+        detail: "Cập nhật ngày làm",
         icon: BookOpen,
-        href: (code) => `/project/${encodeURIComponent(code)}/diary`,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=ngay`,
         gate: "/project",
         tone: "door-tile door-tile-accent",
         stat: (project, live) =>
@@ -74,34 +73,12 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
             ? `${projectPercent(project)}% · phiếu chờ ${live.pending_count}`
             : `${projectPercent(project)}% tiến độ`,
       },
-    ],
-  },
-  {
-    title: "Theo dõi",
-    adminOnly: true,
-    items: [
       {
-        label: "Dự toán",
-        detail: "Nội bộ, xuất Excel",
-        icon: Calculator,
-        href: (code) => `/estimate?project=${encodeURIComponent(code)}`,
-        gate: "/estimate",
-        tone: "door-tile",
-      },
-      {
-        label: "Báo giá",
-        detail: "Gửi khách, xuất Excel",
-        icon: FileSpreadsheet,
-        href: (code) => `/client-quote?project=${encodeURIComponent(code)}`,
-        gate: "/client-quote",
-        tone: "door-tile door-tile-accent",
-      },
-      {
-        label: "Báo cáo",
-        detail: "Ngày làm và ảnh",
-        icon: Camera,
-        href: (code) => `/reports?project=${encodeURIComponent(code)}`,
-        gate: "/reports",
+        label: "Tài liệu",
+        detail: "Mở và đọc tệp",
+        icon: BookOpen,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=tai-lieu`,
+        gate: "/manage",
         tone: "door-tile",
       },
     ],
@@ -113,8 +90,30 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
         label: "Sổ công trình",
         detail: "Khách, ngày, hạng mục",
         icon: FolderKanban,
-        href: (code) => `/manage/${encodeURIComponent(code)}`,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=thong-tin`,
         gate: "/manage",
+        tone: "door-tile",
+      },
+    ],
+  },
+  {
+    title: "Theo dõi",
+    adminOnly: true,
+    items: [
+      {
+        label: "Dự toán hoặc báo giá",
+        detail: "Nội bộ và gửi khách",
+        icon: Calculator,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=gia`,
+        gate: "/estimate",
+        tone: "door-tile",
+      },
+      {
+        label: "Báo cáo",
+        detail: "Ngày làm và ảnh",
+        icon: Camera,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=bao-cao`,
+        gate: "/reports",
         tone: "door-tile",
       },
     ],
@@ -459,16 +458,36 @@ function ProjectStatus({
   const doneCount = groups.done.length;
   const ratio = tasksReady && groups.total ? groups.ratio : null;
   const pending = live?.pending_count || 0;
-  const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "admin");
+  const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "admin").flatMap((group) => group.items);
+  const [openBucket, setOpenBucket] = useState("");
+  const buckets = [
+    { id: "done", title: "Đã xong", rows: groups.done },
+    { id: "doing", title: "Đang làm", rows: groups.doing },
+    { id: "wait", title: "Chưa xong", rows: groups.waiting },
+    { id: "issue", title: "Vấn đề", rows: groups.issues },
+  ];
+  const opened = buckets.find((bucket) => bucket.id === openBucket);
 
   return (
-    <div className="space-y-4 p-3">
-      <div>
-        <p className="text-base font-semibold break-words text-slate-950">{project.project_name || project.name}</p>
-        <p className="mt-1 text-sm text-slate-600">{project.customer || "Chưa gắn khách hàng"}</p>
-        <span className={`mt-2 inline-flex rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.phase_code || project.status)}`}>
+    <div className="space-y-2 p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-base font-semibold break-words text-slate-950">{project.project_name || project.name}</p>
+          <p className="text-sm text-slate-600">{project.customer || "Chưa gắn khách hàng"}</p>
+        </div>
+        <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.phase_code || project.status)}`}>
           {project.phase_label || projectStatusLabel(project.status)}
         </span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {doors.map((item) => {
+          const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
+          return allowed ? (
+            <Link key={item.label} href={item.href(code)} className="btn btn-secondary text-sm">{item.label}</Link>
+          ) : (
+            <span key={item.label} className="btn btn-secondary text-sm text-slate-400" aria-disabled="true">{item.label}</span>
+          );
+        })}
       </div>
       {ratio !== null && (project.phase_code === "dang_trien_khai" || project.phase_code === "sap_bat_dau") ? <Progress value={ratio} label={`Đã xong ${doneCount}/${groups.total} hạng mục`} /> : null}
       {note ? <p className="text-sm text-slate-600">{note}</p> : null}
@@ -476,47 +495,49 @@ function ProjectStatus({
         <AdminProject project={project} tasks={tasks} admin={access?.role === "admin"} onChanged={onChanged} />
       ) : null}
       {tasksReady ? (
-        <>
-          <TaskBucket title="Đã xong" rows={groups.done} />
-          <TaskBucket title="Đang làm" rows={groups.doing} />
-          <TaskBucket title="Chưa xong" rows={groups.waiting} />
-        </>
+        <div className="flex flex-wrap gap-2">
+          {buckets.map((bucket) => {
+            const on = openBucket === bucket.id;
+            const count = bucket.id === "issue" ? bucket.rows.length + pending : bucket.rows.length;
+            return (
+              <button
+                key={bucket.id}
+                type="button"
+                data-quiet
+                aria-expanded={on}
+                onClick={() => setOpenBucket(on ? "" : bucket.id)}
+                className={`btn text-sm ${on ? "btn-primary" : "btn-secondary"}`}
+              >
+                {bucket.title} {count}
+              </button>
+            );
+          })}
+        </div>
       ) : null}
-      <section>
-        <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Vấn đề</h3>
-        {project.phase_code === "chuan_bi" ? <p className="mt-1 text-sm text-slate-600">Chưa chạy, chưa tính ngày và tiến độ.</p> : null}
-        {project.phase_code === "tam_dung" ? <p className="mt-1 text-sm text-slate-600">Đang tạm dừng, chưa tính trễ.</p> : null}
-        {projectCounts(project.phase_code) && pending > 0 ? <p className="mt-1 text-sm text-slate-800">{pending} số đang chờ xác nhận</p> : null}
-        {projectCounts(project.phase_code) && groups.issues.length === 0 && pending === 0 ? <p className="mt-1 text-sm text-slate-500">Chưa thấy việc trễ.</p> : null}
-        <ul>
-          {projectCounts(project.phase_code) ? groups.issues.map((task) => (
-            <li key={task.id} className="mt-1 text-sm text-slate-800">
-              <span className="font-semibold">{task.subject}</span>
-              {task.lateDays > 0 ? <span className="text-red-700"> · trễ {task.lateDays} ngày</span> : null}
-              {task.delayReason ? <span className="block text-slate-600">{task.delayReason}</span> : null}
-            </li>
-          )) : null}
-        </ul>
-      </section>
-      {doors.map((group) => (
-        <section key={group.title}>
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
-          <ul className="mt-1">
-            {group.items.map((item) => {
-              const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
-              return (
-                <li key={item.label}>
-                  {allowed ? (
-                    <Link href={item.href(code)} className="flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">{item.label}</Link>
-                  ) : (
-                    <span className="flex min-h-11 items-center text-sm text-slate-400">{item.label}</span>
-                  )}
-                </li>
-              );
-            })}
+      {opened?.id === "issue" ? (
+        <div className="rounded-xl bg-slate-50 px-3 py-2">
+          {project.phase_code === "chuan_bi" ? <p className="text-sm text-slate-600">Chưa chạy, chưa tính ngày và tiến độ.</p> : null}
+          {project.phase_code === "tam_dung" ? <p className="text-sm text-slate-600">Đang tạm dừng, chưa tính trễ.</p> : null}
+          {pending > 0 ? <p className="text-sm text-slate-800">{pending} số đang chờ xác nhận</p> : null}
+          {projectCounts(project.phase_code) && groups.issues.length === 0 && pending === 0 ? <p className="text-sm text-slate-500">Chưa thấy việc trễ.</p> : null}
+          <ul>
+            {groups.issues.map((task) => (
+              <li key={task.id} className="py-1 text-sm text-slate-800">
+                <span className="font-semibold">{task.subject}</span>
+                {task.lateDays > 0 ? <span className="text-red-700"> · trễ {task.lateDays} ngày</span> : null}
+                {task.delayReason ? <span className="text-slate-600"> · {task.delayReason}</span> : null}
+              </li>
+            ))}
           </ul>
-        </section>
-      ))}
+        </div>
+      ) : opened ? (
+        <ul className="rounded-xl bg-slate-50 px-3 py-2">
+          {opened.rows.length === 0 ? <li className="py-1 text-sm text-slate-500">Không có</li> : null}
+          {opened.rows.map((task) => (
+            <li key={task.id} className="py-1 text-sm text-slate-800">{task.subject}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -533,6 +554,7 @@ function AdminProject({
   onChanged: (nextCode: string | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [headsOpen, setHeadsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [head, setHead] = useState("");
@@ -671,26 +693,27 @@ function AdminProject({
   const canResume = phase === "tam_dung";
 
   return (
-    <section className="space-y-2 rounded-xl bg-slate-50 p-3">
+    <section className="space-y-2">
       {canStart ? (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <label className="text-xs text-slate-500">Ngày bắt đầu
             <input className="field text-sm" type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} />
           </label>
           <label className="text-xs text-slate-500">Dự kiến kết thúc
             <input className="field text-sm" type="date" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} />
           </label>
-          <button type="button" className="btn btn-primary text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}>Bắt đầu chạy</button>
-          {!form.start || !form.end || leaves < 1 ? <p className="text-sm text-slate-600">Cần ngày bắt đầu, ngày dự kiến kết thúc và ít nhất một hạng mục.</p> : null}
         </div>
       ) : null}
-      {canPause ? <button type="button" className="btn btn-secondary w-full text-sm" disabled={busy} onClick={() => void run("pause")}>Tạm dừng dự án</button> : null}
-      {canResume ? <button type="button" className="btn btn-primary w-full text-sm" disabled={busy} onClick={() => void run("resume")}>Chạy lại</button> : null}
-      <button type="button" className="btn btn-secondary w-full text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button>
-      {admin ? <div className="flex gap-2">
-        <button type="button" className="btn btn-secondary min-h-11 flex-1 text-sm" onClick={() => setEditing((open) => !open)}>Sửa</button>
-        <button type="button" className="btn min-h-11 flex-1 bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}>Xóa</button>
-      </div> : null}
+      <div className="flex flex-wrap gap-2">
+        {canStart ? <button type="button" className="btn btn-primary text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}>Bắt đầu chạy</button> : null}
+        {canPause ? <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("pause")}>Tạm dừng</button> : null}
+        {canResume ? <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void run("resume")}>Chạy lại</button> : null}
+        <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button>
+        {admin ? <button type="button" className="btn btn-secondary text-sm" onClick={() => setEditing((open) => !open)}>{editing ? "Đóng sửa" : "Sửa"}</button> : null}
+        {admin ? <button type="button" className="btn bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}>Xóa</button> : null}
+        <button type="button" data-quiet aria-expanded={headsOpen} className={`btn text-sm ${headsOpen ? "btn-primary" : "btn-secondary"}`} onClick={() => setHeadsOpen((open) => !open)}>Hạng mục {leaves}</button>
+      </div>
+      {canStart && (!form.start || !form.end || leaves < 1) ? <p className="text-sm text-slate-600">Cần ngày bắt đầu, ngày dự kiến kết thúc và ít nhất một hạng mục.</p> : null}
       {message ? <p className="text-sm text-red-700">{message}</p> : null}
       {editing ? (
         <div className="grid gap-2">
@@ -717,32 +740,22 @@ function AdminProject({
           <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void saveProject()}>Lưu công trình</button>
         </div>
       ) : null}
-      <div className="flex gap-2">
-        <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
-        <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
-      </div>
-      <ul>
-        {tasks.filter((task) => !task.isGroup).map((task) => (
-          <li key={task.id} className="flex min-h-11 items-center justify-between gap-2 py-1 text-sm">
-            <span className="min-w-0 flex-1 break-words">{task.subject}</span>
-            <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-3 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function TaskBucket({ title, rows }: { title: string; rows: SiteTask[] }) {
-  return (
-    <section>
-      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title} · {rows.length}</h3>
-      {rows.length === 0 ? <p className="mt-1 text-sm text-slate-500">Không có</p> : null}
-      <ul>
-        {rows.map((task) => (
-          <li key={task.id} className="mt-1 text-sm text-slate-800">{task.subject}</li>
-        ))}
-      </ul>
+      {headsOpen ? (
+        <div className="rounded-xl bg-slate-50 px-3 py-2">
+          <div className="flex gap-2">
+            <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
+            <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
+          </div>
+          <ul>
+            {tasks.filter((task) => !task.isGroup).map((task) => (
+              <li key={task.id} className="flex items-center justify-between gap-2 py-1 text-sm">
+                <span className="min-w-0 flex-1 break-words">{task.subject}</span>
+                <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -10,7 +10,7 @@ import { useH2qSettings } from "@/hooks/useH2qSettings";
 import { useProjectWbs } from "@/hooks/useProjectWbs";
 import { submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { parseQuantity, reportRange } from "@/lib/construction/rules";
+import { parseQuantity } from "@/lib/construction/rules";
 import { localDateInput } from "@/lib/date/local";
 import { evaluateGeofence } from "@/lib/geo/geofence";
 
@@ -51,16 +51,6 @@ type Opening = {
 
 type Worker = { id: string; full_name: string; role_title?: string | null };
 
-type DayReport = {
-  date: string;
-  weather: string;
-  site: string;
-  safety: string;
-  lines: { task: string; note: string; quantity: number | null }[];
-  issues: string[];
-  photos: string[];
-};
-
 const WEATHER = ["Nắng", "Mưa", "Mưa nhỏ", "Âm u"];
 const CONDITION = ["Tốt", "Trung bình", "Kém"];
 
@@ -77,7 +67,7 @@ function modeLabel(mode: Mode) {
 }
 
 export function SiteDay({ projectId }: { projectId: string }) {
-  const { tasks, projectName, geofence, reload: reloadWbs } = useProjectWbs(projectId);
+  const { tasks, projectName, geofence } = useProjectWbs(projectId);
   const { settings } = useH2qSettings();
   const { fix, loading: gpsLoading, error: gpsError, capture } = useGeolocation();
   const [date, setDate] = useState(() => localDateInput());
@@ -97,11 +87,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const [album, setAlbum] = useState<{ title: string; urls: string[] } | null>(null);
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [ask, setAsk] = useState<{ id: string; mode: Mode } | null>(null);
-  const [span, setSpan] = useState(() => reportRange("week", date));
-  const [report, setReport] = useState<DayReport[]>([]);
-  const [reportSummary, setReportSummary] = useState({ days: 0, issues: 0, photos: 0 });
-  const [reportNote, setReportNote] = useState("");
-  const [newJob, setNewJob] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -116,14 +101,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
     const timer = window.setTimeout(() => capture(), 0);
     return () => window.clearTimeout(timer);
   }, [capture]);
-
-  useEffect(() => {
-    const range = reportRange("week", date);
-    setSpan(range);
-    void readReport(range.from, range.to);
-    // Chỉ mở tuần của ngày đang xem lúc vào công trình.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -249,53 +226,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
     }
   }
 
-  async function readReport(from: string, to: string) {
-    setReportNote("");
-    const response = await fetch(`/api/diaries?project=${encodeURIComponent(projectId)}&from=${from}&to=${to}`, { credentials: "include" });
-    const body = (await response.json().catch(() => ({}))) as { message?: string; days?: DayReport[]; summary?: { days: number; issues: number; photos: number } };
-    if (!response.ok) {
-      setReport([]);
-      setReportNote(body.message || "Không đọc được báo cáo.");
-      return;
-    }
-    setReport(body.days || []);
-    setReportSummary(body.summary || { days: 0, issues: 0, photos: 0 });
-    if (!(body.days || []).length) setReportNote("Khoảng này chưa có báo cáo.");
-  }
-
-  function showRange(kind: "day" | "week" | "month") {
-    const range = reportRange(kind, date);
-    setSpan(range);
-    void readReport(range.from, range.to);
-  }
-
   function patchJob(id: string, next: Partial<Job>) {
     setJobs((rows) => rows.map((row) => (row.id === id ? { ...row, ...next } : row)));
-  }
-
-  async function addJob(event: FormEvent) {
-    event.preventDefault();
-    const subject = newJob.trim();
-    if (!subject) return;
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/catalog`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "task", code: `NV-${date.slice(8)}-${jobs.length + 1}`, subject }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) throw new ApiError(body.message || "Không thêm được hạng mục.", response.status);
-      setNewJob("");
-      await reloadWbs();
-      await load(date);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thêm được hạng mục.");
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function onSave() {
@@ -473,7 +405,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
     else setNotice(jobs.some((job) => { const qty = parseQuantity(job.qty); return Number.isFinite(qty) && qty !== 0; }) ? "Đã lưu ngày. Số đã gõ chờ Xác nhận số." : "Đã lưu ngày.");
     setSaving(false);
     void load(date);
-    void readReport(span.from, span.to);
   }
 
   const counts = {
@@ -491,21 +422,17 @@ export function SiteDay({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <p className="rounded-2xl bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412]">{notice}</p> : null}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-950">{projectName}</h2>
-          <p className="text-sm text-slate-600">
-            Đã xong {counts.xong} · Đang làm {counts.dang} · Cần làm {counts.chua}
-            {opening?.phase?.label ? ` · ${opening.phase.label}` : ""}
-          </p>
-          <p className="text-xs text-slate-500">Gõ khối lượng thì số chờ xác nhận. Tích Nghiệm thu nếu số đó được đưa đi thanh toán.</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">
+          {projectName} · Đã xong {counts.xong} · Đang làm {counts.dang} · Cần làm {counts.chua}
+          {opening?.phase?.label ? ` · ${opening.phase.label}` : ""}
+        </p>
         <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void onSave()}>
           {saving ? "Đang lưu…" : "Lưu ngày"}
         </button>
       </div>
 
-      <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-4">
+      <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 md:grid-cols-4">
         <label className="text-xs text-slate-500">Ngày
           <input className="field" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
@@ -525,47 +452,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
           </select>
         </label>
       </div>
-
-      <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-        <div className="flex flex-wrap items-end gap-2">
-          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("day")}>Ngày này</button>
-          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("week")}>Tuần này</button>
-          <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => showRange("month")}>Tháng này</button>
-          <label className="text-xs text-slate-500">Từ
-            <input className="field" type="date" value={span.from} onChange={(event) => setSpan({ ...span, from: event.target.value })} />
-          </label>
-          <label className="text-xs text-slate-500">Đến
-            <input className="field" type="date" value={span.to} onChange={(event) => setSpan({ ...span, to: event.target.value })} />
-          </label>
-          <button type="button" data-quiet className="btn btn-primary text-sm" onClick={() => void readReport(span.from, span.to)}>Xem báo cáo</button>
-        </div>
-        <p className="text-sm text-slate-600">{reportSummary.days} ngày có báo cáo · {reportSummary.issues} ngày có sự cố · {reportSummary.photos} ảnh</p>
-        {reportNote ? <p className="text-sm text-slate-500">{reportNote}</p> : null}
-        <div className="space-y-2">
-          {report.map((day) => (
-            <article key={day.date} className="rounded-xl bg-slate-50 px-3 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" data-quiet className="text-left text-sm font-semibold text-slate-950" onClick={() => setDate(day.date)}>{day.date}</button>
-                <span className="text-xs text-slate-500">{[day.weather, day.site, day.safety].filter(Boolean).join(" · ")}</span>
-              </div>
-              <ul className="mt-1 space-y-1">
-                {day.lines.slice(0, 4).map((line, index) => (
-                  <li key={`${day.date}-${index}`} className="text-sm text-slate-800">
-                    <span className="font-semibold">{line.task}.</span> {line.note}{line.quantity ? ` · ${line.quantity}` : ""}
-                  </li>
-                ))}
-              </ul>
-              {day.lines.length > 4 ? <p className="text-sm text-slate-500">và {day.lines.length - 4} dòng nữa</p> : null}
-              {day.issues.length ? <p className="text-sm text-red-700">Sự cố: {day.issues.join(" · ")}</p> : null}
-              {day.photos.length ? (
-                <button type="button" data-quiet className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: `Ảnh ${day.date}`, urls: day.photos })}>
-                  Xem {day.photos.length} ảnh
-                </button>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      </section>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.7fr)]">
         <section className="space-y-2">
@@ -597,44 +483,38 @@ export function SiteDay({ projectId }: { projectId: string }) {
               </article>
             );
           })}
-          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có việc. Quản lý tạo đầu mục khi mở dự án, hoặc thêm hạng mục bên dưới.</p> : null}
-          <form className="flex flex-wrap gap-2" onSubmit={(event) => void addJob(event)}>
-            <input className="field min-w-0 flex-1" placeholder="Thêm hạng mục mới" value={newJob} onChange={(event) => setNewJob(event.target.value)} />
-            <button className="btn btn-secondary" disabled={saving}>Thêm việc</button>
-          </form>
+          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có hạng mục. Thêm hạng mục ở tab Sổ.</p> : null}
         </section>
 
-        <aside className="space-y-3">
-          <section className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-950">Hiện trạng ban đầu</h3>
-              {opening?.photos?.length ? (
-                <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Hiện trạng ban đầu", urls: opening.photos!.map((photo) => photo.file_url) })}>
-                  Xem {opening.photos.length} ảnh
-                </button>
+        <aside className="space-y-2">
+          {opening?.requirement || opening?.proposal || opening?.caution || opening?.photos?.length || opening?.survey ? (
+            <section className="rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-950">Hiện trạng ban đầu</h3>
+                {opening?.photos?.length ? (
+                  <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Hiện trạng ban đầu", urls: opening.photos!.map((photo) => photo.file_url) })}>
+                    {opening.photos.length} ảnh
+                  </button>
+                ) : null}
+              </div>
+              {opening?.requirement || opening?.proposal || opening?.caution ? (
+                <p className="text-sm text-slate-700">{[opening.requirement, opening.proposal, opening.caution].filter(Boolean).join(" · ")}</p>
               ) : null}
-            </div>
-            {opening?.requirement || opening?.proposal || opening?.caution ? (
-              <p className="mt-1 text-sm text-slate-700">
-                {[opening.requirement, opening.proposal, opening.caution].filter(Boolean).join(" · ")}
-              </p>
-            ) : <p className="mt-1 text-sm text-slate-500">Chưa ghi yêu cầu, đề xuất hoặc lưu ý.</p>}
-            {opening?.heads?.length ? <p className="mt-1 text-sm text-slate-600">{opening.heads.map((head) => head.title).join(", ")}</p> : null}
-            {opening?.survey ? <p className="mt-1 text-sm"><Link className="font-semibold text-[#9A3412]" href={`/surveys/${opening.survey.id}`}>Thực địa {opening.survey.code}</Link></p> : null}
-          </section>
+              {opening?.survey ? <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]" href={`/surveys/${opening.survey.id}`}>Thực địa {opening.survey.code}</Link> : null}
+            </section>
+          ) : null}
 
-          <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h3 className="font-semibold text-slate-950">Vấn đề của ngày</h3>
-            <textarea className="field min-h-20 py-2" placeholder="Việc của ngày, ngoài từng hạng mục" value={dayNote} onChange={(event) => setDayNote(event.target.value)} />
-            <textarea className="field min-h-16 py-2" placeholder="Sự cố" value={incident} onChange={(event) => setIncident(event.target.value)} />
-            <textarea className="field min-h-16 py-2" placeholder="Chỉ đạo" value={instruction} onChange={(event) => setInstruction(event.target.value)} />
-            <textarea className="field min-h-16 py-2" placeholder="Cách xử lý" value={remedy} onChange={(event) => setRemedy(event.target.value)} />
+          <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <textarea className="field min-h-16 py-2" placeholder="Ghi chú của ngày" value={dayNote} onChange={(event) => setDayNote(event.target.value)} />
+            <details>
+              <summary className="min-h-11 cursor-pointer text-sm font-semibold text-slate-800">Sự cố, chỉ đạo, cách xử lý</summary>
+              <div className="space-y-2 pt-2">
+                <textarea className="field min-h-16 py-2" placeholder="Sự cố" value={incident} onChange={(event) => setIncident(event.target.value)} />
+                <textarea className="field min-h-16 py-2" placeholder="Chỉ đạo" value={instruction} onChange={(event) => setInstruction(event.target.value)} />
+                <textarea className="field min-h-16 py-2" placeholder="Cách xử lý" value={remedy} onChange={(event) => setRemedy(event.target.value)} />
+              </div>
+            </details>
             <PhotoCapture value={photos} onChange={setPhotos} emptyLabel="Chưa có ảnh ngày" compact />
-            {photos.length ? (
-              <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum({ title: "Ảnh của ngày", urls: photos.map((item) => item.previewUrl) })}>
-                Xem ảnh của ngày
-              </button>
-            ) : null}
             <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-800" onClick={() => capture()}>
               <MapPin className="size-4" />
               {gpsLoading ? "Đang lấy GPS…" : fix ? "Đã có GPS" : "Lấy GPS"}
@@ -643,9 +523,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
             {fence.message ? <p className="text-sm text-slate-600">{fence.message}</p> : null}
           </section>
 
-          <section id="cham-cong" className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h3 className="font-semibold text-slate-950">Chấm công ngày này</h3>
-            <p className="mt-1 text-sm text-slate-600">Bật tên là có mặt, ca 07:30–17:00. Tắt là vắng. Giờ lẻ và xác nhận vẫn ở menu Chấm công.</p>
+          <section id="cham-cong" className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <h3 className="text-sm font-semibold text-slate-950">Có mặt</h3>
             <div className="mt-3 flex flex-wrap gap-2">
               {workers.map((worker) => (
                 <button

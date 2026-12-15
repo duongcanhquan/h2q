@@ -59,10 +59,12 @@ export function FollowBoard({ initialProject = "" }: { initialProject?: string }
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <select className="field max-w-md text-sm" value={project} onChange={(event) => setProject(event.target.value)}>
-          <option value="">Chọn công trình</option>
-          {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-        </select>
+        {initialProject ? null : (
+          <select className="field max-w-md text-sm" value={project} onChange={(event) => setProject(event.target.value)}>
+            <option value="">Chọn công trình</option>
+            {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
+          </select>
+        )}
         {project ? <a className="btn btn-secondary text-sm" href={`/api/reports/follow?project=${encodeURIComponent(project)}&format=xlsx`}>Xuất Excel</a> : null}
       </div>
       {project ? (

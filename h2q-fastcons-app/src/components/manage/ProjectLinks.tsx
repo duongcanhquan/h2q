@@ -1,26 +1,44 @@
-import Link from "next/link";
+"use client";
 
-export const PROJECT_JOBS: { label: string; path: string; href: (code: string) => string }[] = [
-  { label: "Công trình", path: "/dashboard", href: (code) => `/dashboard?project=${encodeURIComponent(code)}` },
-  { label: "Ngày công trường", path: "/project", href: (code) => `/project/${encodeURIComponent(code)}/diary` },
-  { label: "Sổ", path: "/manage", href: (code) => `/manage/${encodeURIComponent(code)}` },
-  { label: "Dự toán", path: "/estimate", href: (code) => `/estimate?project=${encodeURIComponent(code)}` },
-  { label: "Báo giá", path: "/client-quote", href: (code) => `/client-quote?project=${encodeURIComponent(code)}` },
-  { label: "Báo cáo", path: "/reports", href: (code) => `/reports?project=${encodeURIComponent(code)}` },
-  { label: "Kho", path: "/stock", href: (code) => `/stock?project=${encodeURIComponent(code)}` },
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getJson } from "@/lib/api/cache";
+
+export const LEDGER_TABS: { id: string; label: string; priced?: boolean }[] = [
+  { id: "ngay", label: "Tiến độ" },
+  { id: "bao-cao", label: "Báo cáo" },
+  { id: "anh", label: "Hình ảnh" },
+  { id: "tai-lieu", label: "Tài liệu" },
+  { id: "thong-tin", label: "Thông tin" },
+  { id: "gia", label: "Dự toán hoặc báo giá", priced: true },
 ];
 
-export function ProjectLinks({ code, pathname, jobs = PROJECT_JOBS }: { code: string; pathname: string; jobs?: typeof PROJECT_JOBS }) {
-  if (!jobs.length) return null;
+export function ledgerHref(code: string, tab: string) {
+  const base = `/manage/${encodeURIComponent(code)}`;
+  if (!tab || tab === "ngay") return base;
+  return `${base}?tab=${encodeURIComponent(tab)}`;
+}
+
+export function ProjectLinks({ code, tab }: { code: string; tab: string }) {
+  const [price, setPrice] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void getJson("/api/auth/session").then((entry) => {
+        const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
+        setPrice(body.app_role === "admin" || (body.duties || []).includes("bao_gia"));
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const tabs = LEDGER_TABS.filter((item) => !item.priced || price);
   return (
-    <nav
-      className="desk-tabs sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mb-4 lg:top-0"
-      aria-label="Cửa sổ của công trình"
-    >
-      {jobs.map((item) => {
-        const on = pathname === item.path || pathname.startsWith(`${item.path}/`);
+    <nav className="desk-tabs sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mb-4 lg:top-0" aria-label="Sổ công trình">
+      {tabs.map((item) => {
+        const on = item.id === tab;
         return (
-          <Link key={item.path} href={item.href(code)} aria-current={on ? "page" : undefined} className={on ? "is-on" : ""}>
+          <Link key={item.id} href={ledgerHref(code, item.id)} aria-current={on ? "page" : undefined} className={on ? "is-on" : ""} scroll={false}>
             {item.label}
           </Link>
         );

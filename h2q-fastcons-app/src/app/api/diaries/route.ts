@@ -14,16 +14,17 @@ import type { SiteDiaryPayload } from "@/lib/domain/types";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const gate = await requireDuty("thi_cong");
+  const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
   const code = url.searchParams.get("project") || "";
   const date = (url.searchParams.get("date") || "").slice(0, 10);
   const from = (url.searchParams.get("from") || "").slice(0, 10);
   const to = (url.searchParams.get("to") || "").slice(0, 10);
+  const all = url.searchParams.get("all") === "1";
   const range = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to);
-  if (!code || (!range && !/^\d{4}-\d{2}-\d{2}$/.test(date))) return jsonError("Chọn công trình và ngày.", 400);
-  if (range && (to < from || Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 62 * 86400000)) {
+  if (!code || (!all && !range && !/^\d{4}-\d{2}-\d{2}$/.test(date))) return jsonError("Chọn công trình và ngày.", 400);
+  if (!all && range && (to < from || Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 62 * 86400000)) {
     return jsonError("Khoảng báo cáo tối đa 62 ngày, và ngày kết thúc không trước ngày bắt đầu.", 400);
   }
   const projectRes = await gate.supabase.from("projects").select("id").eq("code", code).maybeSingle();
@@ -37,11 +38,11 @@ export async function GET(request: Request) {
     .select("id, task_id, diary_date, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
     .eq("project_id", project.id)
     .order("diary_date", { ascending: false });
-  query = range ? query.gte("diary_date", from).lte("diary_date", to) : query.eq("diary_date", date);
+  query = all ? query.limit(1500) : range ? query.gte("diary_date", from).lte("diary_date", to) : query.eq("diary_date", date);
   const rows = await query;
   if (rows.error) return jsonError(rows.error.message, 400);
   const list = rows.data || [];
-  if (!range) return NextResponse.json({ rows: list });
+  if (!range && !all) return NextResponse.json({ rows: list });
   const taskIds = [...new Set(list.map((row) => (row as { task_id?: string | null }).task_id).filter(Boolean))] as string[];
   const tasks = taskIds.length
     ? await gate.supabase.from("tasks").select("id, subject").in("id", taskIds)

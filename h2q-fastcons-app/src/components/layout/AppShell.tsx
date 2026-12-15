@@ -29,7 +29,6 @@ import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, warm, warmShell } from "@/lib/api/cache";
-import { PROJECT_JOBS, ProjectLinks } from "@/components/manage/ProjectLinks";
 import { ProjectRail } from "@/components/projects/ProjectRail";
 
 const PREFETCH: Record<string, string[]> = {
@@ -75,13 +74,13 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Thi công",
     items: [
       { href: "/dashboard", label: "Quản lý công trình", icon: Home },
+      { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/attendance", label: "Chấm công", icon: Clock },
     ],
   },
   {
     label: "Quản lý",
     items: [
-      { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/directory", label: "Kho dữ liệu", icon: Building2 },
       { href: "/stock", label: "Kho", icon: Warehouse },
       { href: "/payments", label: "Thanh toán", icon: Wallet },
@@ -110,9 +109,6 @@ const SECTIONS: { roots: string[]; links: { href: string; label: string }[] }[] 
     roots: ["/manage", "/estimate", "/reports", "/client-quote", "/schedule", "/cost", "/changes", "/contracts", "/packages"],
     links: [
       { href: "/manage", label: "Sổ công trình" },
-      { href: "/client-quote", label: "Báo giá" },
-      { href: "/estimate", label: "Dự toán" },
-      { href: "/reports", label: "Báo cáo" },
       { href: "/schedule", label: "Tiến độ" },
     ],
   },
@@ -530,13 +526,6 @@ export function AppShell({
             <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800">Bạn không có quyền vào phần này. Menu chỉ hiện việc được giao.</p>
           ) : (
             <>
-              {openProject ? (
-                <ProjectLinks
-                  code={openProject}
-                  pathname={pathname}
-                  jobs={PROJECT_JOBS.filter((item) => !accessReady || canOpenPath(role, duties, item.path))}
-                />
-              ) : null}
               {section && !openProject ? (
                 <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
                   {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {

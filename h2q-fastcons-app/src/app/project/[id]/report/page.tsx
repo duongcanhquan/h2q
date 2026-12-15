@@ -6,5 +6,5 @@ type Props = {
 
 export default async function ProjectReportPage({ params }: Props) {
   const { id } = await params;
-  redirect(`/project/${encodeURIComponent(decodeURIComponent(id))}/diary`);
+  redirect(`/manage/${encodeURIComponent(decodeURIComponent(id))}?tab=ngay`);
 }

@@ -74,7 +74,9 @@ export function ProjectRail({ code }: { code: string }) {
       return;
     }
     if (/^\/manage\/[^/]+/.test(pathname)) {
-      router.replace(`/manage/${encodeURIComponent(next)}`);
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      const nextUrl = `/manage/${encodeURIComponent(next)}`;
+      router.replace(tab && tab !== "so" ? `${nextUrl}?tab=${encodeURIComponent(tab)}` : nextUrl);
       return;
     }
     const stayed = screenHref(pathname, next);

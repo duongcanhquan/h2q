@@ -5,7 +5,7 @@ import { isSectionCode } from "@/lib/construction/estimate-templates";
 import { sheetsLocked, sharedWorkNames } from "@/lib/construction/rules";
 import { buildClientQuoteBook } from "@/lib/construction/client-quote-sheet";
 import { jsonError } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireAdmin, requireAnyDuty } from "@/lib/data/people";
 import type { ClientQuoteRow, Json } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const gate = await requireAnyDuty(["bao_gia"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const { id } = await params;
   const found = await gate.supabase.from("client_quotes").select("*").eq("id", id).maybeSingle();

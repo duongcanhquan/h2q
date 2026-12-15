@@ -77,7 +77,7 @@ export function SystemBoard() {
   const href = (code: string) => {
     if (board.viewer.opensProjects) return `/dashboard?project=${encodeURIComponent(code)}`;
     if (board.money) return `/payments?project=${encodeURIComponent(code)}`;
-    if (board.company) return `/reports?project=${encodeURIComponent(code)}`;
+    if (board.company) return `/manage/${encodeURIComponent(code)}?tab=bao-cao`;
     return "/dashboard";
   };
   const moneyText = new Intl.NumberFormat("vi-VN").format(board.money?.net || 0);

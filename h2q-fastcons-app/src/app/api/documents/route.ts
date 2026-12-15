@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonError } from "@/lib/data/field";
+import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import { fileFolder, storeFile } from "@/lib/storage/files";
@@ -9,11 +9,11 @@ export const runtime = "nodejs";
 const KINDS = ["vat_lieu", "cong_nhan", "cong_trinh", "tien_do", "hoa_don", "tep", "hien_trang"] as const;
 
 export async function GET(request: Request) {
-  const gate = await requireDuty("quan_ly");
-  if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
-  const kind = url.searchParams.get("kind");
   const project = url.searchParams.get("project");
+  const gate = project ? await requireUser() : await requireDuty("quan_ly");
+  if (!gate.user || !gate.supabase) return gate.response;
+  const kind = url.searchParams.get("kind");
   let query = gate.supabase.from("documents").select("*").order("taken_on", { ascending: false }).limit(100);
   if (kind) query = query.eq("kind", kind);
   if (project) {

@@ -140,10 +140,12 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <p className="rounded-2xl bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412]">{notice}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <select className="field max-w-md text-sm" value={project} onChange={(event) => { setProject(event.target.value); setId(""); }}>
-          <option value="">Chọn công trình</option>
-          {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-        </select>
+        {initialProject ? null : (
+          <select className="field max-w-md text-sm" value={project} onChange={(event) => { setProject(event.target.value); setId(""); }}>
+            <option value="">Chọn công trình</option>
+            {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
+          </select>
+        )}
         <button type="button" className="btn btn-primary text-sm" disabled={!project || locked} onClick={() => void createQuote()}>Tạo báo giá</button>
         {list.map((item) => (
           <button key={item.id} type="button" className={`min-h-11 rounded-2xl px-3 text-sm font-semibold ${id === item.id ? "bg-[#EA580C] text-[#111111]" : "bg-white ring-1 ring-slate-200"}`} onClick={() => void openQuote(item.id)}>{item.code}</button>

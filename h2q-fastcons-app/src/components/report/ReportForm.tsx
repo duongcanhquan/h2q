@@ -224,7 +224,7 @@ export function ReportForm({ projectId }: { projectId: string }) {
           <CardTitle className="text-2xl text-slate-900">{projectName}</CardTitle>
           <CardDescription>{projectId}</CardDescription>
           <Link
-            href={`/project/${encodeURIComponent(projectId)}/diary`}
+            href={`/manage/${encodeURIComponent(projectId)}?tab=ngay`}
             className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-amber-800"
           >
             Nhật ký thi công hôm nay

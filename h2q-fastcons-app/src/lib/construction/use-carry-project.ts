@@ -7,7 +7,7 @@ export function useCarryProject(project: string) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (!project) return;
+    if (!project || /^\/manage\/[^/]+/.test(pathname)) return;
     const next = new URLSearchParams(window.location.search);
     if (next.get("project") === project) return;
     next.set("project", project);

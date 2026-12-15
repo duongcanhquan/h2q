@@ -1,14 +1,28 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { ProjectDesk } from "@/components/manage/ProjectDesk";
+import { ProjectDocuments } from "@/components/manage/ProjectDocuments";
+import { ProjectLinks } from "@/components/manage/ProjectLinks";
+import { ProjectPhotos } from "@/components/manage/ProjectPhotos";
+import { ProjectReport } from "@/components/manage/ProjectReport";
+import { QuoteView } from "@/components/manage/QuoteView";
+import { SiteDay } from "@/components/report/SiteDay";
 
-type Props = { params: Promise<{ code: string }> };
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ tab?: string }> };
 
-export default async function ManageProjectPage({ params }: Props) {
+export default async function ManageProjectPage({ params, searchParams }: Props) {
   const { code } = await params;
+  const { tab } = await searchParams;
   const projectCode = decodeURIComponent(code);
+  const current = tab === "so" || tab === "thong-tin" ? "thong-tin" : tab === "bao-cao" || tab === "anh" || tab === "tai-lieu" || tab === "gia" ? tab : "ngay";
   return (
-    <AppShell title="Sổ công trình" subtitle={projectCode} backHref="/manage" wide>
-      <ProjectDesk code={projectCode} />
+    <AppShell title="Quản lý công trình" subtitle={projectCode} backHref={`/dashboard?project=${encodeURIComponent(projectCode)}`} wide>
+      <ProjectLinks code={projectCode} tab={current} />
+      {current === "ngay" ? <SiteDay projectId={projectCode} /> : null}
+      {current === "bao-cao" ? <ProjectReport code={projectCode} /> : null}
+      {current === "anh" ? <ProjectPhotos code={projectCode} /> : null}
+      {current === "tai-lieu" ? <ProjectDocuments code={projectCode} /> : null}
+      {current === "thong-tin" ? <ProjectDesk code={projectCode} /> : null}
+      {current === "gia" ? <QuoteView code={projectCode} /> : null}
     </AppShell>
   );
 }

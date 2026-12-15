@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { blankCover, blankIndirect, blankQuoteLines } from "@/lib/construction/client-quote";
 import { sheetsLocked } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { requireAdmin, requireAnyDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import type { Json } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const gate = await requireAdmin();
+  const gate = await requireAnyDuty(["bao_gia"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const code = new URL(request.url).searchParams.get("project") || "";
   if (!code) return jsonError("Chọn công trình.", 400);

@@ -141,10 +141,12 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-[16rem_1fr_auto]">
-        <select className="field text-sm" value={project} onChange={(event) => { setProject(event.target.value); setPicked(""); }}>
-          <option value="">Mọi công trình</option>
-          {projects.map((item) => <option key={item.id} value={item.code}>{item.code} · {item.name}</option>)}
-        </select>
+        {initialProject ? null : (
+          <select className="field text-sm" value={project} onChange={(event) => { setProject(event.target.value); setPicked(""); }}>
+            <option value="">Mọi công trình</option>
+            {projects.map((item) => <option key={item.id} value={item.code}>{item.code} · {item.name}</option>)}
+          </select>
+        )}
         <input className="field text-sm" placeholder="Tên dự toán mới" value={title} onChange={(event) => setTitle(event.target.value)} />
         <button type="button" className="btn btn-primary text-sm" disabled={!project || !title.trim()} onClick={() => void createEstimate()}>Tạo dự toán</button>
       </div>

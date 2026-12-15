@@ -62,8 +62,8 @@ export function UserGuide() {
         <ol>
           <li>Máy tính: menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng. Các nhóm khác bấm tên để mở hoặc khép.</li>
           <li>Điện thoại có thanh dưới: <b>Tổng quan</b>, <b>Quản lý</b>, <b>Tài khoản</b>, <b>Thêm</b>. <b>Thêm</b> kéo tấm các mục còn lại. <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên.</li>
-          <li><b>Thi công</b>: Quản lý công trình và Chấm công. Đây là hai màn dùng hàng ngày ngoài công trường và khi theo dõi tiến độ.</li>
-          <li><b>Quản lý</b>: Sổ công trình, Kho dữ liệu, Kho. Người có ô Kế toán còn thấy Thanh toán và Sổ quỹ trong nhóm này. Quỹ văn phòng chỉ admin.</li>
+          <li><b>Thi công</b>: Quản lý công trình, Sổ công trình và Chấm công. Sổ công trình là chỗ tìm theo khách hàng và theo công trình để sửa sổ.</li>
+          <li><b>Quản lý</b>: Kho dữ liệu, Kho. Người có ô Kế toán còn thấy Thanh toán và Sổ quỹ trong nhóm này. Quỹ văn phòng chỉ admin.</li>
           <li><b>Nhân sự</b>: Người dùng và Điều hành đội. Dành cho admin và nhân sự văn phòng.</li>
           <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ admin, để xem ai đã thêm, sửa hoặc xóa số. Sổ kiểm toán không dùng để sửa số.</li>
           <li><b>Xác nhận số</b> không nằm trên menu. Đó là chỗ chốt khối lượng kỹ sư đã gõ, không phải kiểm soát giờ. Mở từ ô Số chờ trên bảng điều khiển.</li>
@@ -75,14 +75,13 @@ export function UserGuide() {
 
       <article id="cua-so" className="guide-section">
         <h2>3. Chuyển cửa sổ một công trình</h2>
-        <p>Khi đã chọn một công trình, một hàng tab dính ở trên màn. Tab là lối chuyển giữa các cửa sổ của đúng công trình đó, không phải ra menu tìm lại.</p>
+        <p>Sổ công trình nằm trong Quản lý công trình. Menu Sổ chỉ là lối tắt để vào đúng công trình, cập nhật và nắm kỹ hơn. Hàng tab chỉ đổi phần bên dưới.</p>
         <ol>
-          <li><b>Công trình</b>: cột khách hàng, cột công trình, rồi cột tình trạng. Cột tình trạng là cột rộng.</li>
-          <li><b>Ngày công trường</b>: việc trong ngày, số, ảnh, người có mặt.</li>
-          <li><b>Sổ</b>: thông tin công trình, hạng mục, khối lượng kế hoạch.</li>
-          <li><b>Dự toán</b>, <b>Báo giá</b>, <b>Báo cáo</b>: chỉ admin thấy.</li>
-          <li><b>Kho</b>: người có ô Quản lý thấy. Kho vẫn là kho chung, tab này giữ đúng công trình đang mở khi quay lại các cửa khác.</li>
-          <li>Tab nào mờ hoặc không có nghĩa là tài khoản chưa được tích ô của cửa đó.</li>
+          <li><b>Tiến độ</b>: cập nhật ngày đang chọn. Việc, số, người có mặt.</li>
+          <li><b>Báo cáo</b>: các ngày đã ghi và báo cáo tổng.</li>
+          <li><b>Hình ảnh</b>: ảnh của công trình.</li>
+          <li><b>Thông tin</b>: khách, hạng mục, khối lượng, tài liệu.</li>
+          <li><b>Dự toán hoặc báo giá</b>: chỉ hiện khi được phân quyền Báo giá, hoặc là admin.</li>
           <li>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó, để mở cây khách hàng. Gõ tên để tìm, kể cả công trình đã xong. Bấm một tên là chuyển sang công trình đó, vẫn ở cửa đang mở.</li>
         </ol>
       </article>
@@ -94,7 +93,7 @@ export function UserGuide() {
           <li>Cột <b>Khách hàng</b>: bấm một khách. Cột <b>Công trình</b> hiện các công trình của khách đó, đang làm đứng trước, đã xong ở dưới.</li>
           <li>Ô <b>Tìm theo tên công trình</b> tìm trong toàn bộ danh sách. Bấm một tên là chuyển sang công trình đó.</li>
           <li>Cột <b>Tình trạng</b> hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề.</li>
-          <li>Trong tình trạng, nhóm <b>Hiện trường</b> có <b>Ngày công trường</b>. Nhóm <b>Văn phòng</b> có <b>Sổ công trình</b>. Nhóm <b>Theo dõi</b> chỉ admin thấy: Dự toán, Báo giá, Báo cáo.</li>
+          <li>Ngay dưới tên công trình có hàng nút: <b>Tiến độ</b>, <b>Tài liệu</b>, <b>Sổ công trình</b>. Tài liệu mở danh sách tệp của đúng công trình, bấm <b>Đọc</b> để xem. Admin còn thấy Báo cáo và Dự toán hoặc báo giá.</li>
         </ol>
         <aside>
           <p>Câu <b>Chưa có dự án</b>: tài khoản chưa được cho vào công trình đang thi công. Nhân sự chọn công trình trong Người dùng.</p>
@@ -116,7 +115,7 @@ export function UserGuide() {
         <h2>6. Ngày công trường</h2>
         <p>Đây là màn kỹ sư dùng nhiều nhất trong một ngày. Một lần lưu ghi tiến độ, báo cáo, số khối lượng nếu có, và người có mặt. Danh việc là hạng mục đã tạo lúc mở dự án.</p>
         <ol>
-          <li>Ở Quản lý công trình, chọn tên, bấm <b>Ngày công trường</b>. Hoặc bấm tab <b>Ngày công trường</b> khi công trình đã mở.</li>
+          <li>Ở Quản lý công trình, chọn tên, bấm <b>Tiến độ</b>. Hoặc mở menu <b>Sổ công trình</b> rồi chọn công trình. Tab đầu là Tiến độ.</li>
           <li>Đọc hiện trạng: yêu cầu, đề xuất, lưu ý và ảnh lúc mở dự án.</li>
           <li>Với từng việc, bấm <b>Cần làm</b>, <b>Đang làm</b> hoặc <b>Đã xong</b>. Việc trễ phải có lý do thì mới lưu được.</li>
           <li>Có số đã làm thì gõ khối lượng vào dòng đó. Muốn số dùng để thanh toán thì tích <b>Nghiệm thu</b>. Không gõ số thì chỉ lưu báo cáo và tiến độ.</li>
@@ -212,9 +211,9 @@ export function UserGuide() {
 
       <article id="so-cong-trinh" className="guide-section">
         <h2>14. Sổ công trình</h2>
-        <p>Sổ là hồ sơ giấy tờ của công trình: khách, ngày, hạng mục và khối lượng kế hoạch. Khối lượng kế hoạch nhân đơn giá ra thành tiền. Số đã làm lấy từ phiếu đã xác nhận. Mở từ menu <b>Sổ công trình</b>, hoặc tab <b>Sổ</b> khi đang ở một công trình.</p>
+        <p>Sổ công trình là lối tắt trong nhóm Thi công để vào công trình đang quản lý. Bên trong có tiến độ, báo cáo, hình ảnh và thông tin. Tab <b>Thông tin</b> giữ khách, hạng mục và khối lượng kế hoạch. Khối lượng kế hoạch nhân đơn giá ra thành tiền. Số đã làm lấy từ phiếu đã xác nhận.</p>
         <ol>
-          <li>Danh sách sổ: bấm một dòng để xem tóm tắt và sửa.</li>
+          <li>Mở ra là danh sách công trình kỹ sư đang quản lý. Cột <b>Khách hàng</b> lọc danh sách. Bấm một công trình là vào sổ để sửa, không mở cửa sổ nhỏ.</li>
           <li>Tab <b>Hạng mục</b>: điền mã HM và tên, bấm <b>Thêm hạng mục</b>. Sửa thì bấm <b>Sửa</b> rồi <b>Lưu hạng mục</b>.</li>
           <li>Tab <b>Khối lượng</b>: chọn hạng mục, điền mã việc, tên, đơn vị, khối lượng kế hoạch và đơn giá, bấm <b>Thêm công việc</b>. Đây là số kế hoạch, chưa phải số đã thi công.</li>
           <li>Đổi chủ đầu tư hoặc đơn vị thì sửa đầu trang và bấm <b>Lưu công trình</b>.</li>
@@ -224,11 +223,11 @@ export function UserGuide() {
 
       <article id="du-toan" className="guide-section">
         <h2>15. Dự toán, báo giá và báo cáo</h2>
-        <p>Ba cửa này chỉ admin thấy, trong nhóm Theo dõi của công trình và trên hàng tab. Giao thầu và gói việc chưa đưa lên màn công trình.</p>
+        <p>Tab <b>Dự toán hoặc báo giá</b> chỉ để xem hạng mục báo giá. Tab này chỉ hiện với người được phân quyền Báo giá, hoặc admin. Báo cáo là tab riêng để xem các ngày và báo cáo tổng.</p>
         <h3>Báo giá</h3>
-        <p>Bảng giá gửi khách của một công trình đã có. Có bìa, tổng hợp và chi tiết. Xuất Excel.</p>
+        <p>Bảng giá gửi khách của một công trình đã có. Có bìa, tổng hợp và chi tiết. Xuất Excel. Nằm dưới dự toán trong cùng tab.</p>
         <ol>
-          <li>Bấm <b>Báo giá</b>. Chọn công trình, bấm <b>Tạo báo giá</b>.</li>
+          <li>Mở sổ công trình, bấm tab <b>Dự toán và báo giá</b>, rồi <b>Tạo báo giá</b>.</li>
           <li>Thêm nhóm, hạng mục và dòng. Dòng có thông số kỹ thuật, đơn vị, số lượng, đơn giá vật liệu và đơn giá nhân công.</li>
           <li>Điền bìa và chi phí gián tiếp: thiết kế, vận chuyển, thông quan, bảo hiểm, dự phòng, lợi nhuận, VAT. Tổng làm tròn đến hàng nghìn.</li>
           <li>Bấm <b>Lưu</b>, rồi <b>Xuất Excel</b>. File có 3 sheet: Cover Page, Summary, Civil work.</li>
@@ -236,7 +235,7 @@ export function UserGuide() {
         <h3>Dự toán</h3>
         <p>Bảng giá nội bộ. Dùng mẫu hoặc tự thêm dòng, rồi xuất Excel.</p>
         <ol>
-          <li>Chọn công trình, gõ tên, bấm <b>Tạo dự toán</b>.</li>
+          <li>Ở tab <b>Dự toán và báo giá</b>, gõ tên rồi bấm <b>Tạo dự toán</b>.</li>
           <li>Bấm một mẫu: Phần thô, Hoàn thiện hoặc Điện nước. Bấm lại mẫu đã có thì không tạo trùng.</li>
           <li>Thêm mục, thêm dòng, sửa nội dung, đơn vị, khối lượng, đơn giá, rồi <b>Lưu</b>. Xóa một mục thì xóa luôn các dòng trong mục đó.</li>
           <li>Ảnh thực địa của công trình nằm cạnh bảng. <b>Xuất Excel</b> tải file của bản đang mở.</li>
@@ -244,7 +243,7 @@ export function UserGuide() {
         <h3>Báo cáo</h3>
         <p>Xem lại việc đã ghi và ảnh theo ngày. Không phải chỗ nhập số mới. Số và việc nhập ở Ngày công trường.</p>
         <ol>
-          <li>Bấm <b>Báo cáo</b> của công trình đang mở.</li>
+          <li>Trong sổ, bấm tab <b>Báo cáo</b>.</li>
           <li>Mỗi ngày là việc đã ghi và vấn đề. Cột ảnh là hiện trạng lúc mở dự án và ảnh báo cáo.</li>
           <li>Bấm <b>Xuất Excel</b> để tải báo cáo và danh sách ảnh.</li>
         </ol>
@@ -316,7 +315,7 @@ export function UserGuide() {
           <li><b>Đang tải rất lâu.</b> Tải lại trang. Nhật ký mất mạng vẫn nằm trên máy và gửi khi có mạng. Ảnh lớn được thu nhỏ nên lần sau mở nhanh hơn.</li>
           <li><b>Chưa có dự án</b> ở Công trình. Phân công công trình và để trạng thái đang thi công.</li>
           <li><b>Cửa mờ, chữ Chưa được phân quyền.</b> Thiếu ô. Phụ trách công trình không thay ô Kiểm soát, Quản lý, Báo giá hay Kế toán.</li>
-          <li><b>Không thấy tab Dự toán, Báo giá hoặc Báo cáo.</b> Ba tab này chỉ admin thấy.</li>
+          <li><b>Không sửa được Dự toán và báo giá hoặc Báo cáo.</b> Hai tab này nằm trong sổ, nội dung chỉ admin dùng.</li>
           <li><b>Không xác nhận được số.</b> Cần ô Kiểm soát và được vào đúng công trình. Việc này không nằm ở Điều hành đội.</li>
           <li><b>Chưa có hạng mục</b> khi lưu ngày. Người quản lý thêm ở sổ, tab Hạng mục, hoặc thêm ngay cuối Ngày công trường.</li>
           <li><b>GPS bắt buộc.</b> Bấm Lấy GPS và cho trình duyệt dùng vị trí.</li>
