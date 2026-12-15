@@ -79,6 +79,8 @@ export function PackageBoard() {
       {admin ? (
         <form className="glass-card grid gap-3 p-4 md:grid-cols-3" onSubmit={async (event) => {
           event.preventDefault();
+          if (!attach.package_id || !attach.item_id) return;
+          if (!window.confirm("Gắn đầu việc vào gói này?")) return;
           setError("");
           const res = await fetch("/api/registers/packages", {
             method: "PATCH",

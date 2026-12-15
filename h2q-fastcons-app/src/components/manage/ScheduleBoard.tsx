@@ -100,6 +100,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   }
 
   async function save(task: Task) {
+    if (!window.confirm(`Lưu tiến độ ${task.subject || "hạng mục này"}?`)) return;
     setBusyId(task.id);
     setError("");
     const res = await fetch(`/api/projects/${encodeURIComponent(project)}/schedule`, {

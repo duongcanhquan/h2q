@@ -37,11 +37,11 @@ export function PhotoReview({
         {photos.map((photo, photoIndex) => (
           <li key={photo.id} className={compact ? "w-36 shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" : "overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"}>
             <button type="button" className="block w-full text-left" onClick={() => setIndex(photoIndex)}>
-              <img src={photo.url} alt="" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
+              <img src={photo.url} alt="" loading="lazy" decoding="async" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
               <span className="block px-3 py-2 text-sm leading-snug text-slate-800">{photo.note || photo.caption || "Chưa có ghi chú"}</span>
             </button>
             {onDelete ? (
-              <button type="button" className="min-h-11 w-full px-3 text-left text-sm font-semibold text-rose-700" onClick={() => onDelete(photo.id)}>
+              <button type="button" className="min-h-11 w-full px-3 text-left text-sm font-semibold text-rose-700" onClick={() => { if (!window.confirm("Xóa ảnh này?")) return; onDelete(photo.id); }}>
                 Xóa ảnh
               </button>
             ) : null}

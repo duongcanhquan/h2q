@@ -14,6 +14,7 @@ type Opening = {
   caution: string;
   heads: Head[];
   survey: { id: string; code: string; status: string } | null;
+  photos?: { title: string; file_url: string }[];
 };
 
 const field = "field text-sm";
@@ -41,6 +42,9 @@ export function ProjectOpening({ code }: { code: string }) {
   }, [code]);
 
   async function post(body: Record<string, unknown>) {
+    const ask = body.action === "validate" ? "Xác nhận để triển khai công trình này?" : "Thêm đầu mục này?";
+    if (!String(body.title || "").trim() && body.action === "head") return;
+    if (!window.confirm(ask)) return;
     setSaving(true);
     setError("");
     try {
@@ -68,6 +72,7 @@ export function ProjectOpening({ code }: { code: string }) {
   }
 
   async function onPhoto(file: File) {
+    if (!window.confirm("Lưu ảnh hiện trạng này?")) return;
     const form = new FormData();
     form.set("file", file);
     form.set("kind", "hien_trang");
@@ -110,6 +115,16 @@ export function ProjectOpening({ code }: { code: string }) {
             <li key={item.id} className="rounded-xl bg-slate-50 px-3 py-2">
               <p className="font-semibold text-slate-950">{item.title}</p>
               <p className="text-sm text-slate-600">{[item.detail, item.requirement, item.proposal, item.caution].filter(Boolean).join(" · ")}</p>
+              {(data.photos || []).filter((photo) => photo.title === item.title).length ? (
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {(data.photos || []).filter((photo) => photo.title === item.title).map((photo) => (
+                    <a key={photo.file_url} href={photo.file_url} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.file_url} alt="" loading="lazy" decoding="async" className="aspect-square w-full rounded-lg object-cover" />
+                    </a>
+                  ))}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

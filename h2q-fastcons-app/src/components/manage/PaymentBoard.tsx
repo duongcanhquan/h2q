@@ -85,6 +85,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
+    if (!window.confirm("Lập hồ sơ thanh toán này?")) return;
     setBusy(true);
     setError("");
     const res = await fetch("/api/payments", {
@@ -112,6 +113,12 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
   }
 
   async function act(id: string, action: "submit" | "confirm" | "return" | "cancel", reason = "") {
+    const ask = action === "submit" ? "Trình hồ sơ này?" : action === "confirm" ? "Xác nhận hồ sơ này?" : action === "return" ? "Trả hồ sơ này?" : "Hủy hồ sơ này?";
+    if (action === "return" && !reason.trim()) {
+      setError("Nhập lý do trả hồ sơ.");
+      return;
+    }
+    if (!window.confirm(ask)) return;
     setError("");
     const res = await fetch(`/api/payments/${id}`, {
       method: "POST",

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { LookupField } from "@/components/ui/LookupField";
 
 const TABS = [
   ["customer", "Khách hàng"],
@@ -102,12 +103,13 @@ export function DirectoryBoard() {
         {tab === "supplier" ? <input className="field text-sm" placeholder="Ngành hàng" value={form.trade} onChange={(event) => setForm({ ...form, trade: event.target.value })} /> : null}
         {tab === "worker" ? <input className="field text-sm" placeholder="Việc làm" value={form.role_title} onChange={(event) => setForm({ ...form, role_title: event.target.value })} /> : null}
         {tab === "engineer" ? (
-          <select className="field text-sm" value={form.profile_id} onChange={(event) => setForm({ ...form, profile_id: event.target.value })}>
-            <option value="">Chưa gắn tài khoản đăng nhập</option>
-            {(data?.accounts || []).map((account) => (
-              <option key={account.id} value={account.id}>{account.full_name || account.email}</option>
-            ))}
-          </select>
+          <LookupField
+            label="Tài khoản đăng nhập"
+            placeholder="Gõ tên tài khoản"
+            text={(data?.accounts || []).find((account) => account.id === form.profile_id)?.full_name || (data?.accounts || []).find((account) => account.id === form.profile_id)?.email || ""}
+            options={(data?.accounts || []).map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
+            onPick={(option) => setForm({ ...form, profile_id: option.id })}
+          />
         ) : null}
         <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : "Thêm vào kho"}</button>
       </form> : null}

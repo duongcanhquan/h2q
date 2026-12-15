@@ -68,6 +68,7 @@ export function SupplyBoard() {
   }, []);
 
   async function post(body: unknown) {
+    if (!window.confirm("Lưu thay đổi vật tư này?")) return false;
     const res = await fetch("/api/registers/supply", {
       method: "POST",
       credentials: "include",
@@ -78,24 +79,25 @@ export function SupplyBoard() {
     if (!res.ok) throw new ApiError(data.message || "Không lưu được.", res.status);
     invalidate("/api/registers/supply");
     await reload(true);
+    return true;
   }
 
   async function onSupplier(event: FormEvent) {
     event.preventDefault();
     setError("");
-    try { await post({ kind: "supplier", ...supplier }); setSupplier({ name: "", tax_code: "", phone: "", trade: "" }); }
+    try { if (await post({ kind: "supplier", ...supplier })) setSupplier({ name: "", tax_code: "", phone: "", trade: "" }); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Không lưu được nhà cung cấp."); }
   }
   async function onPrice(event: FormEvent) {
     event.preventDefault();
     setError("");
-    try { await post({ kind: "price", ...price }); setPrice({ ...price, name: "", price: "" }); }
+    try { if (await post({ kind: "price", ...price })) setPrice({ ...price, name: "", price: "" }); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Không lưu được giá."); }
   }
   async function onUse(event: FormEvent) {
     event.preventDefault();
     setError("");
-    try { await post({ kind: "use", ...use }); setUse({ ...use, planned_qty: "", used_qty: "" }); }
+    try { if (await post({ kind: "use", ...use })) setUse({ ...use, planned_qty: "", used_qty: "" }); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Không lưu được kiểm soát."); }
   }
 

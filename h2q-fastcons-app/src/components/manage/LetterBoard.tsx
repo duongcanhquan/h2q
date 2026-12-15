@@ -257,12 +257,12 @@ export function LetterBoard() {
               <button
                 type="button"
                 className="mt-2 text-sm font-medium text-blue-700"
-                onClick={() => void fetch("/api/letters", {
+                onClick={() => { if (!window.confirm("Đánh dấu công văn này đã xong?")) return; void fetch("/api/letters", {
                   method: "POST",
                   credentials: "include",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "progress", id: row.id, status: "da_xong", assignee: row.assignee || "", dueOn: row.dueOn || "" }),
-                }).then(() => load(direction, year))}
+                }).then(() => load(direction, year)); }}
               >
                 Đánh dấu đã xong
               </button>

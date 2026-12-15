@@ -7,6 +7,7 @@ import {
   jsonError,
   loadSettings,
   num,
+  type Db,
 } from "@/lib/data/field";
 import { assignedIds, requireDuty } from "@/lib/data/people";
 import { notifyTelegram } from "@/lib/notify/telegram";
@@ -22,13 +23,46 @@ export async function POST(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase, user } = gate;
 
-  let body: SubmitMeasurementPayload;
+  let raw: SubmitMeasurementPayload & { items?: SubmitMeasurementPayload[] };
   try {
-    body = (await request.json()) as SubmitMeasurementPayload;
+    raw = (await request.json()) as SubmitMeasurementPayload & { items?: SubmitMeasurementPayload[] };
   } catch {
     return jsonError("Dữ liệu phiếu không đọc được.", 400);
   }
+  const items = Array.isArray(raw.items) ? raw.items : [raw];
+  if (!items.length || !items[0]?.project) return jsonError("Thiếu công trình hoặc hạng mục.", 400);
 
+  const [settings, projectRes] = await Promise.all([
+    loadSettings(supabase),
+    supabase.from("projects").select("id, code, name, geofence").eq("code", items[0].project).maybeSingle(),
+  ]);
+  if (!settings.enable_measurement_book) return jsonError("Sổ khối lượng đang tắt.", 400);
+  if (projectRes.error) return jsonError(projectRes.error.message, 400);
+  if (!projectRes.data) return jsonError("Không tìm thấy công trình.", 404);
+  const project = projectRes.data as ProjectRecord;
+  const scope = await assignedIds(supabase, user.id);
+  if (scope && !scope.has(project.id)) return jsonError("Bạn không được gửi phiếu công trình này.", 403);
+
+  const results = await Promise.all(items.map((item) => item.project === project.code
+    ? writeMeasurement(supabase, user.id, settings, project, item)
+    : Promise.resolve({ error: "Phiếu không cùng công trình.", status: 400, body: null })));
+  if (!Array.isArray(raw.items)) {
+    const first = results[0];
+    if (first.error) return jsonError(first.error, first.status || 400);
+    return NextResponse.json(first.body);
+  }
+  const errors = results.flatMap((row) => row.error ? [row.error] : []);
+  if (errors.length === results.length) return jsonError(errors.join(" "), 400);
+  return NextResponse.json({ ok: errors.length === 0, count: results.length - errors.length, errors });
+}
+
+async function writeMeasurement(
+  supabase: Db,
+  userId: string,
+  settings: Awaited<ReturnType<typeof loadSettings>>,
+  project: ProjectRecord,
+  body: SubmitMeasurementPayload,
+): Promise<{ error: string; status: number; body: Record<string, unknown> | null }> {
   const clientRequestId = body.client_request_id?.trim() || null;
   if (clientRequestId) {
     const existing = await supabase
@@ -38,43 +72,25 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (existing.data) {
       const row = existing.data as Pick<MeasurementRecord, "slip_code" | "approval_status">;
-      return NextResponse.json({
+      return { error: "", status: 200, body: {
         measurement_book: row.slip_code,
         approval_status: row.approval_status,
         duplicate: true,
-      });
+      } };
     }
   }
 
   const qty = num(body.quantity);
-  if (qty == null || qty === 0) return jsonError("Nhập khối lượng khác 0.", 400);
-  if (!body.project || !body.task) return jsonError("Thiếu công trình hoặc hạng mục.", 400);
-
-  const [settings, projectRes] = await Promise.all([
-    loadSettings(supabase),
-    supabase
-      .from("projects")
-      .select("id, code, name, geofence")
-      .eq("code", body.project)
-      .maybeSingle(),
-  ]);
-  if (!settings.enable_measurement_book) {
-    return jsonError("Sổ khối lượng đang tắt.", 400);
-  }
+  if (qty == null || qty === 0) return { error: "Nhập khối lượng khác 0.", status: 400, body: null };
+  if (!body.task) return { error: "Thiếu công trình hoặc hạng mục.", status: 400, body: null };
 
   const imageUrls = (body.image_urls || []).map((url) => url.trim()).filter(Boolean);
   if (settings.min_photos_on_submit > 0 && imageUrls.length < settings.min_photos_on_submit) {
-    return jsonError(`Cần tối thiểu ${settings.min_photos_on_submit} ảnh.`, 400);
+    return { error: `Cần tối thiểu ${settings.min_photos_on_submit} ảnh.`, status: 400, body: null };
   }
   if (settings.gps_required && (num(body.gps_lat) == null || num(body.gps_lng) == null)) {
-    return jsonError("GPS bắt buộc.", 400);
+    return { error: "GPS bắt buộc.", status: 400, body: null };
   }
-
-  if (projectRes.error) return jsonError(projectRes.error.message, 400);
-  if (!projectRes.data) return jsonError("Không tìm thấy công trình.", 404);
-  const project = projectRes.data as ProjectRecord;
-  const scope = await assignedIds(supabase, user.id);
-  if (scope && !scope.has(project.id)) return jsonError("Bạn không được gửi phiếu công trình này.", 403);
 
   const [taskRes, boqRes] = await Promise.all([
     supabase
@@ -92,12 +108,12 @@ export async function POST(request: Request) {
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
-  if (taskRes.error) return jsonError(taskRes.error.message, 400);
-  if (!taskRes.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
+  if (taskRes.error) return { error: taskRes.error.message, status: 400, body: null };
+  if (!taskRes.data) return { error: "Hạng mục không thuộc công trình này.", status: 400, body: null };
   const task = taskRes.data as TaskRecord;
-  if (boqRes.error) return jsonError(boqRes.error.message, 400);
+  if (boqRes.error) return { error: boqRes.error.message, status: 400, body: null };
   const boq = (boqRes.data as BoqRecord | null) ?? null;
-  if (body.boq_item && !boq) return jsonError("Đầu việc không thuộc công trình này.", 400);
+  if (body.boq_item && !boq) return { error: "Đầu việc không thuộc công trình này.", status: 400, body: null };
 
   const kind = entryKindOf(body.entry_kind);
   const remarks = cleanRemarks(body.remarks);
@@ -108,7 +124,7 @@ export async function POST(request: Request) {
       .select("quantity, entry_kind, approval_status")
       .eq("boq_item_id", boq.id)
       .in("approval_status", ["Approved", "Pending Approval"]);
-    if (slipRes.error) return jsonError(slipRes.error.message, 400);
+    if (slipRes.error) return { error: slipRes.error.message, status: 400, body: null };
     const ledger = emptyLedger();
     for (const slip of slipRes.data || []) addToLedger(ledger, slip);
     const preview = previewQuantitySlip({
@@ -122,7 +138,7 @@ export async function POST(request: Request) {
       policy: settings.boq_over_limit_policy,
       hasNote: Boolean(remarks),
     });
-    if (preview.action === "block") return jsonError(preview.message, 400);
+    if (preview.action === "block") return { error: preview.message, status: 400, body: null };
     overLimit = preview.over;
   }
 
@@ -132,7 +148,7 @@ export async function POST(request: Request) {
     num(body.gps_lng),
     geofenceRing(project.geofence),
   );
-  if (fence.action === "block") return jsonError(`${fence.message} Không gửi được.`, 400);
+  if (fence.action === "block") return { error: `${fence.message} Không gửi được.`, status: 400, body: null };
 
   const approval = settings.auto_request_approval_default ? "Pending Approval" : "Draft";
   const rate = num(body.rate) ?? (boq ? Number(boq.rate) || null : null);
@@ -144,7 +160,7 @@ export async function POST(request: Request) {
       project_id: project.id,
       task_id: task.id,
       boq_item_id: boq?.id ?? null,
-      created_by: user.id,
+      created_by: userId,
       measurement_date: body.date || new Date().toISOString().slice(0, 10),
       quantity: qty,
       entry_kind: kind,
@@ -166,7 +182,7 @@ export async function POST(request: Request) {
     .select("slip_code, approval_status, quantity")
     .single();
 
-  if (insertError) return jsonError(insertError.message, 400);
+  if (insertError) return { error: insertError.message, status: 400, body: null };
   const saved = inserted as Pick<MeasurementRecord, "slip_code" | "approval_status" | "quantity">;
 
   if (settings.telegram_enabled) {
@@ -176,12 +192,12 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({
+  return { error: "", status: 200, body: {
     measurement_book: saved.slip_code,
     approval_status: saved.approval_status,
     project: project.code,
     task: task.id,
     measured_total: saved.quantity,
     boq_over_limit_warn: overLimit ? 1 : 0,
-  });
+  } };
 }

@@ -134,7 +134,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const projectRes = await supabase.from("projects").select("*").eq("code", body.project).maybeSingle();
+  const projectRes = await supabase.from("projects").select("id, code, name, geofence").eq("code", body.project).maybeSingle();
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
   if (!projectRes.data) return jsonError("Không tìm thấy công trình.", 404);
   const project = projectRes.data as ProjectRecord;
@@ -150,16 +150,16 @@ export async function POST(request: Request) {
   if (fence.action === "block") return jsonError(`${fence.message} Không gửi được.`, 400);
 
   const lines = body.lines?.length ? body.lines : [{}];
-  const ids: string[] = [];
-  for (const entry of lines) {
+  const taskIds = [...new Set(lines.map((entry) => entry.task).filter(Boolean))] as string[];
+  if (taskIds.length) {
+    const foundTasks = await supabase.from("tasks").select("id").in("id", taskIds).eq("project_id", project.id);
+    if (foundTasks.error) return jsonError(foundTasks.error.message, 400);
+    if ((foundTasks.data || []).length !== taskIds.length) return jsonError("Hạng mục không thuộc công trình này.", 400);
+  }
+  const savedLines = await Promise.all(lines.map(async (entry) => {
     const taskId: string | null = entry.task || null;
-    if (taskId) {
-      const taskRes = await supabase.from("tasks").select("id").eq("id", taskId).eq("project_id", project.id).maybeSingle();
-      if (taskRes.error) return jsonError(taskRes.error.message, 400);
-      if (!taskRes.data) return jsonError("Hạng mục không thuộc công trình này.", 400);
-    }
     const imageUrls = [...(taskId ? entry.image_urls || [] : body.image_urls || [])].map((url) => url.trim()).filter(Boolean);
-    const saved = await upsertDiary(supabase, {
+    return upsertDiary(supabase, {
       projectId: project.id,
       userId: user.id,
       date,
@@ -184,9 +184,10 @@ export async function POST(request: Request) {
         geofence_outside: fence.outside === 1,
       },
     });
-    if (saved.error) return jsonError(saved.error, 400);
-    if (saved.id) ids.push(saved.id);
-  }
+  }));
+  const failed = savedLines.find((row) => row.error);
+  if (failed) return jsonError(failed.error, 400);
+  const ids = savedLines.map((row) => row.id).filter(Boolean);
   return NextResponse.json({
     project: project.code,
     date,

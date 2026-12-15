@@ -314,6 +314,12 @@ export type EquipmentRow = {
   created_at: string;
 };
 
+export type ProjectStaffRow = {
+  project_id: string;
+  worker_id: string;
+  role: string;
+};
+
 export type WorkerRow = {
   id: string;
   crew_id: string | null;
@@ -647,6 +653,7 @@ export type Database = {
       crew_jobs: Table<CrewJobRow>;
       equipment: Table<EquipmentRow>;
       workers: Table<WorkerRow>;
+      project_staff: Table<ProjectStaffRow>;
       documents: Table<DocumentRow>;
       attendance: Table<AttendanceRow>;
       stock_locations: Table<StockLocationRow>;

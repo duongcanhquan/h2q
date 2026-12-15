@@ -136,6 +136,7 @@ export function ReportForm({ projectId }: { projectId: string }) {
       setError(`${fence.message} Không gửi được.`);
       return;
     }
+    if (!window.confirm("Gửi số này?")) return;
 
     const rate = Number(selectedBoq?.rate || 0) || undefined;
     const billed = rate ? rate * qty : undefined;

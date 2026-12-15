@@ -8,30 +8,37 @@ import { ApiError } from "@/lib/api/errors";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { LookupField } from "@/components/ui/LookupField";
 import type { ProjectRow } from "@/lib/domain/types";
 
 const fieldClass = "field text-sm";
 
 type Party = { id: string; name: string };
 type Account = { id: string; full_name: string | null; email: string | null };
+type Worker = { id: string; full_name: string; role_title: string | null };
+type Picked = { id: string; name: string };
 
 export function ProjectOffice() {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [customers, setCustomers] = useState<Party[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [workers, setWorkers] = useState<Worker[]>([]);
+  const [crew, setCrew] = useState<Picked[]>([]);
+  const [bosses, setBosses] = useState<Picked[]>([]);
   const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [customerId, setCustomerId] = useState("");
+  const [customerPick, setCustomerPick] = useState({ id: "", name: "", created: false });
+  const [leadName, setLeadName] = useState("");
+  const [engineerName, setEngineerName] = useState("");
   const [mode, setMode] = useState<"thuc_dia" | "truc_tiep">("truc_tiep");
   const [picked, setPicked] = useState("");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [form, setForm] = useState({
     code: "",
     name: "",
-    new_customer_name: "",
     company: "",
     site_address: "",
     expected_start_date: "",
@@ -53,12 +60,13 @@ export function ProjectOffice() {
     const list = (listRes.body || {}) as { message?: string; projects?: ProjectRow[] };
     if (!listRes.ok) throw new ApiError(list.message || "Không tải được công trình.", listRes.status);
     const session = (sessionRes.body || {}) as { app_role?: string };
-    const directory = (directoryRes.body || {}) as { customers?: Party[]; accounts?: Account[] };
+    const directory = (directoryRes.body || {}) as { customers?: Party[]; accounts?: Account[]; workers?: Worker[] };
     setProjects(list.projects || []);
     setAdmin(session.app_role === "admin");
     if (directoryRes.ok) {
       setCustomers(directory.customers || []);
       setAccounts(directory.accounts || []);
+      setWorkers(directory.workers || []);
     }
   }
 
@@ -82,6 +90,18 @@ export function ProjectOffice() {
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
+    if (customerPick.name && !customerPick.id && !customerPick.created) {
+      setError("Chọn khách hàng trong danh sách, hoặc bấm Tạo mới khi không thấy.");
+      return;
+    }
+    if (mode === "thuc_dia" && !form.engineer_id) {
+      setError("Gõ tên và chọn kỹ sư có trong danh sách.");
+      return;
+    }
+    if (mode === "truc_tiep" && !bosses.length) {
+      setError("Gõ tên và chọn kỹ sư quản lý có trong danh sách.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -91,8 +111,13 @@ export function ProjectOffice() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          customer_id: customerId,
+          customer_id: customerPick.id,
+          customer: customerPick.name,
+          new_customer_name: customerPick.created ? customerPick.name : "",
           mode,
+          manager_id: bosses[0]?.id || "",
+          manager_ids: bosses.map((person) => person.id),
+          worker_ids: crew.map((person) => person.id),
           heads: form.head ? [{ title: form.head, detail: form.requirement, requirement: form.requirement, proposal: form.proposal, caution: form.caution }] : [],
         }),
       });
@@ -121,6 +146,7 @@ export function ProjectOffice() {
       status: project.status || "Open",
       customer: project.customer || "",
       customerId: customerIdMatch,
+      customerCreated: false,
       company: project.company || "",
       address: "",
       start: (project.expected_start_date || "").slice(0, 10),
@@ -152,10 +178,12 @@ export function ProjectOffice() {
   async function saveSheet(event: FormEvent) {
     event.preventDefault();
     if (!sheet) return;
+    if (!sheet.name.trim()) return;
+    if (!window.confirm("Lưu thay đổi công trình này?")) return;
     setSaving(true);
     setError("");
     try {
-      const customerName = customers.find((customer) => customer.id === sheet.customerId)?.name || sheet.customer;
+      const customerName = sheet.customerCreated ? sheet.customer : customers.find((customer) => customer.id === sheet.customerId)?.name || sheet.customer;
       const response = await fetch(`/api/projects/${encodeURIComponent(sheet.code)}`, {
         method: "PATCH",
         credentials: "include",
@@ -165,7 +193,8 @@ export function ProjectOffice() {
           name: sheet.name,
           status: sheet.status,
           customer: customerName,
-          customer_id: sheet.customerId,
+          customer_id: sheet.customerCreated ? "" : sheet.customerId,
+          new_customer_name: sheet.customerCreated ? sheet.customer : "",
           company: sheet.company,
           site_address: sheet.address,
           expected_start_date: sheet.start,
@@ -191,11 +220,16 @@ export function ProjectOffice() {
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-4">
           <input className={fieldClass} placeholder="Mã, ví dụ CT-02" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} required />
           <input className={fieldClass} placeholder="Tên công trình" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
-          <select className={fieldClass} value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-            <option value="">Chọn khách hàng trong kho</option>
-            {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-          </select>
-          <input className={fieldClass} placeholder="Hoặc tên khách hàng mới" value={form.new_customer_name} onChange={(event) => setForm({ ...form, new_customer_name: event.target.value })} />
+          <LookupField
+            label="Khách hàng"
+            text={customerPick.name}
+            createKind="customer"
+            options={customers.map((customer) => ({ id: customer.id, label: customer.name }))}
+            onPick={(option) => {
+              setCustomers((rows) => rows.some((row) => row.id === option.id) ? rows : [...rows, { id: option.id, name: option.label }]);
+              setCustomerPick({ id: option.id, name: option.label, created: false });
+            }}
+          />
           <input className={fieldClass} placeholder="Đơn vị thi công" value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} />
           <input className={fieldClass} placeholder="Địa chỉ hiện trường" value={form.site_address} onChange={(event) => setForm({ ...form, site_address: event.target.value })} />
           <label className="text-xs text-slate-500">Bắt đầu
@@ -204,21 +238,55 @@ export function ProjectOffice() {
           <label className="text-xs text-slate-500">Kết thúc
             <input className={fieldClass} type="date" value={form.expected_end_date} onChange={(event) => setForm({ ...form, expected_end_date: event.target.value })} />
           </label>
-          <select className={fieldClass} value={form.lead_id} onChange={(event) => setForm({ ...form, lead_id: event.target.value })}>
-            <option value="">Người phụ trách</option>
-            {accounts.map((account) => <option key={account.id} value={account.id}>{account.full_name || account.email}</option>)}
-          </select>
+          <LookupField
+            label="Người phụ trách"
+            placeholder="Gõ tên người phụ trách"
+            text={leadName}
+            options={accounts.map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
+            onPick={(option) => { setLeadName(option.label); setForm({ ...form, lead_id: option.id }); }}
+          />
           <select className={fieldClass} value={mode} onChange={(event) => setMode(event.target.value === "thuc_dia" ? "thuc_dia" : "truc_tiep")}>
-            <option value="truc_tiep">Mở thẳng, tạo đầu mục</option>
+            <option value="truc_tiep">Tạo chi tiết dự án</option>
             <option value="thuc_dia">Gửi kỹ sư đánh giá thực địa</option>
           </select>
           {mode === "thuc_dia" ? (
-            <select className={fieldClass} value={form.engineer_id} onChange={(event) => setForm({ ...form, engineer_id: event.target.value })} required>
-              <option value="">Kỹ sư thực địa</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.full_name || account.email}</option>)}
-            </select>
+            <LookupField
+              label="Kỹ sư thực địa"
+              placeholder="Gõ tên kỹ sư"
+              text={engineerName}
+              options={accounts.map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
+              onPick={(option) => { setEngineerName(option.label); setForm({ ...form, engineer_id: option.id }); }}
+            />
           ) : (
-            <input className={fieldClass} placeholder="Đầu mục công việc đầu tiên" value={form.head} onChange={(event) => setForm({ ...form, head: event.target.value })} />
+            <>
+              <input className={fieldClass} placeholder="Đầu mục công việc đầu tiên" value={form.head} onChange={(event) => setForm({ ...form, head: event.target.value })} />
+              <div>
+                <LookupField
+                  key={bosses.map((person) => person.id).join()}
+                  label="Kỹ sư quản lý"
+                  placeholder="Gõ tên kỹ sư quản lý"
+                  text=""
+                  options={accounts.filter((account) => !bosses.some((person) => person.id === account.id)).map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
+                  onPick={(option) => setBosses((rows) => [...rows, { id: option.id, name: option.label }])}
+                />
+                <PickedNames rows={bosses} onRemove={(id) => setBosses((rows) => rows.filter((person) => person.id !== id))} />
+              </div>
+              <div>
+                <LookupField
+                  key={crew.map((person) => person.id).join()}
+                  label="Nhân công"
+                  placeholder="Gõ tên nhân công"
+                  text=""
+                  createKind="worker"
+                  options={workers.filter((worker) => !crew.some((person) => person.id === worker.id)).map((worker) => ({ id: worker.id, label: worker.full_name, hint: worker.role_title || "" }))}
+                  onPick={(option) => {
+                    setWorkers((rows) => rows.some((row) => row.id === option.id) ? rows : [...rows, { id: option.id, full_name: option.label, role_title: option.hint || null }]);
+                    setCrew((rows) => rows.some((row) => row.id === option.id) ? rows : [...rows, { id: option.id, name: option.label }]);
+                  }}
+                />
+                <PickedNames rows={crew} onRemove={(id) => setCrew((rows) => rows.filter((person) => person.id !== id))} />
+              </div>
+            </>
           )}
           <input className={fieldClass} placeholder="Yêu cầu" value={form.requirement} onChange={(event) => setForm({ ...form, requirement: event.target.value })} />
           <input className={fieldClass} placeholder="Đề xuất triển khai" value={form.proposal} onChange={(event) => setForm({ ...form, proposal: event.target.value })} />
@@ -237,6 +305,7 @@ export function ProjectOffice() {
           admin={admin}
           saving={saving}
           customers={customers}
+          onRemember={(customer) => setCustomers((rows) => rows.some((row) => row.id === customer.id) ? rows : [...rows, customer])}
           onChange={setSheet}
           onClose={() => setSheet(null)}
           onSave={saveSheet}
@@ -258,6 +327,7 @@ function ProjectSheet({
   admin,
   saving,
   customers,
+  onRemember,
   onChange,
   onClose,
   onSave,
@@ -266,6 +336,7 @@ function ProjectSheet({
   admin: boolean;
   saving: boolean;
   customers: Party[];
+  onRemember: (customer: Party) => void;
   onChange: (next: Sheet) => void;
   onClose: () => void;
   onSave: (event: FormEvent) => void;
@@ -288,13 +359,16 @@ function ProjectSheet({
         {admin ? (
           <form onSubmit={onSave} className="mt-4 grid gap-2 sm:grid-cols-2">
             <input className={`${fieldClass} sm:col-span-2`} value={sheet.name} onChange={(event) => onChange({ ...sheet, name: event.target.value })} required aria-label="Tên công trình" />
-            <select className={fieldClass} value={sheet.customerId} aria-label="Khách hàng" onChange={(event) => {
-              const customer = customers.find((item) => item.id === event.target.value);
-              onChange({ ...sheet, customerId: event.target.value, customer: customer?.name || sheet.customer });
-            }}>
-              <option value="">{sheet.customer ? `Giữ: ${sheet.customer}` : "Chọn khách hàng"}</option>
-              {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-            </select>
+            <LookupField
+              label="Khách hàng"
+              text={sheet.customer}
+              createKind="customer"
+              options={customers.map((customer) => ({ id: customer.id, label: customer.name }))}
+              onPick={(option) => {
+                onRemember({ id: option.id, name: option.label });
+                onChange({ ...sheet, customerId: option.id, customer: option.label, customerCreated: false });
+              }}
+            />
             <select className={fieldClass} value={sheet.status} aria-label="Trạng thái" onChange={(event) => onChange({ ...sheet, status: event.target.value })}>
               {known.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -329,6 +403,7 @@ type Sheet = {
   status: string;
   customer: string;
   customerId: string;
+  customerCreated: boolean;
   company: string;
   address: string;
   start: string;
@@ -381,5 +456,19 @@ function ProjectList({
         {shown.length === 0 ? <p className="px-4 py-8 text-center text-sm text-slate-500">Chưa có công trình.</p> : null}
       </div>
     </div>
+  );
+}
+
+function PickedNames({ rows, onRemove }: { rows: Picked[]; onRemove: (id: string) => void }) {
+  if (!rows.length) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-2">
+      {rows.map((person) => (
+        <li key={person.id} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-50 px-3 text-sm ring-1 ring-slate-200">
+          {person.name}
+          <button type="button" data-quiet className="font-semibold text-[#9A3412]" onClick={() => onRemove(person.id)}>Bỏ</button>
+        </li>
+      ))}
+    </ul>
   );
 }

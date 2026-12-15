@@ -114,7 +114,7 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (pathname.startsWith("/dashboard")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/project")) return ["thi_cong"];
   if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
-  if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat"];
+  if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat", "quan_ly"];
   const office = ["/manage", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
   if (office.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return ["quan_ly"];
   return null;

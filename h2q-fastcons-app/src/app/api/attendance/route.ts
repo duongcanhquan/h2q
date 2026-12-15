@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { shiftsOverlap, workShift } from "@/lib/construction/rules";
-import { jsonError, type Db } from "@/lib/data/field";
-import { requireAnyDuty, requireDuty } from "@/lib/data/people";
+import { jsonError, requireUser, type Db } from "@/lib/data/field";
+import { loadAccess, requireAnyDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 
 export const runtime = "nodejs";
@@ -48,7 +48,7 @@ async function memberOrAdmin(supabase: Db, userId: string, role: string, project
 }
 
 export async function GET(request: Request) {
-  const gate = await requireAnyDuty(["thi_cong", "kiem_soat"]);
+  const gate = await requireAnyDuty(["thi_cong", "kiem_soat", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
   const code = url.searchParams.get("project") || "";
@@ -56,22 +56,44 @@ export async function GET(request: Request) {
   try {
     const project = code ? await projectByCode(gate.supabase, code, gate.user.id) : null;
     if (code && !project) return jsonError("Không tìm thấy công trình.", 404);
-    if (project && !(await memberOrAdmin(gate.supabase, gate.user.id, gate.access.role, project.id))) {
-      return jsonError("Bạn không được xem chấm công công trình này.", 403);
-    }
-    let query = gate.supabase.from("attendance").select("*").order("work_date", { ascending: false }).limit(400);
+    let query = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at").order("work_date", { ascending: false }).limit(400);
     if (project) query = query.eq("project_id", project.id);
     if (/^\d{4}-\d{2}$/.test(month)) {
       query = query.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
     }
-    const [rows, workers, jobs] = await Promise.all([
+    const [rows, jobs, staff, member] = await Promise.all([
       query,
-      gate.supabase.from("workers").select("id, full_name, role_title, crew_id").order("full_name"),
       project ? gate.supabase.from("crew_jobs").select("crew_id").eq("project_id", project.id) : Promise.resolve({ data: [], error: null }),
+      project ? gate.supabase.from("project_staff").select("worker_id, role").eq("project_id", project.id) : Promise.resolve({ data: [], error: null }),
+      project && gate.access.role !== "admin"
+        ? gate.supabase.from("project_members").select("member_role").eq("project_id", project.id).eq("user_id", gate.user.id).maybeSingle()
+        : Promise.resolve({ data: { member_role: "admin" }, error: null }),
     ]);
     if (rows.error) return jsonError(rows.error.message, 400);
-    if (workers.error) return jsonError(workers.error.message, 400);
-    const people = (workers.data || []) as { id: string; full_name: string; role_title: string | null; crew_id: string | null }[];
+    if (member.error) return jsonError(member.error.message, 400);
+    if (project && !member.data) return jsonError("Bạn không được xem chấm công công trình này.", 403);
+    const staffMissing = Boolean(staff.error && /project_staff|schema cache|does not exist/i.test(staff.error.message));
+    if (staff.error && !staffMissing) return jsonError(staff.error.message, 400);
+    const staffRows = staffMissing ? [] : ((staff.data || []) as { worker_id: string; role: string }[]);
+    const markedIds = ((rows.data || []) as { worker_id: string }[]).map((row) => row.worker_id);
+    const wanted = [...new Set([...staffRows.map((row) => row.worker_id), ...markedIds])];
+    const workerQuery = !project || staffMissing
+      ? gate.supabase.from("workers").select("id, full_name, role_title, crew_id, kind").order("full_name")
+      : wanted.length
+        ? gate.supabase.from("workers").select("id, full_name, role_title, crew_id, kind").in("id", wanted)
+        : Promise.resolve({ data: [], error: null });
+    const workers = await workerQuery;
+    const workerRows = workers.error && /kind|schema cache|column/i.test(workers.error.message)
+      ? await (!project || staffMissing
+        ? gate.supabase.from("workers").select("id, full_name, role_title, crew_id").order("full_name")
+        : wanted.length
+          ? gate.supabase.from("workers").select("id, full_name, role_title, crew_id").in("id", wanted)
+          : Promise.resolve({ data: [], error: null }))
+      : workers;
+    if (workerRows.error) return jsonError(workerRows.error.message, 400);
+    const people = (workerRows.data || []) as { id: string; full_name: string; role_title: string | null; crew_id: string | null; kind?: string | null }[];
+    const assigned = Boolean(project) && !staff.error;
+    const assignedRole = new Map(staffRows.map((row) => [row.worker_id, row.role]));
     const names = new Map(people.map((row) => [row.id, row]));
     const lines = ((rows.data || []) as Row[]).map((row) => ({
       ...row,
@@ -93,12 +115,24 @@ export async function GET(request: Request) {
     );
     totals.workedHours = hours(totals.workedHours * 60);
     totals.overtimeHours = hours(totals.overtimeHours * 60);
+    const marked = new Set(lines.map((line) => line.worker_id));
+    const roster = assigned ? people.filter((person) => assignedRole.has(person.id) || marked.has(person.id)) : people;
+    const memberRole = (member.data as { member_role?: string } | null)?.member_role || "";
+    const canCheck = gate.access.role === "admin" || gate.access.duties.includes("kiem_soat") || (Boolean(project) && memberRole === "admin");
     return NextResponse.json({
       rows: lines,
       totals,
-      canCheck: gate.access.role === "admin" || gate.access.duties.includes("kiem_soat"),
-      workers: people.map(({ id, full_name, role_title }) => ({ id, full_name, role_title })),
-      on_site: onSiteIds(people, lines.map((line) => line.worker_id), (jobs.data || []) as { crew_id: string | null }[]),
+      canCheck,
+      assigned,
+      workers: roster.map((person) => ({
+        id: person.id,
+        full_name: person.full_name,
+        role_title: person.role_title,
+        role: assignedRole.get(person.id) || (person.kind === "ky_su" ? "ky_su" : "nhan_cong"),
+      })),
+      on_site: assigned
+        ? staffRows.map((row) => row.worker_id)
+        : onSiteIds(people, lines.map((line) => line.worker_id), (jobs.data || []) as { crew_id: string | null }[]),
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được chấm công.", 400);
@@ -108,89 +142,111 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.kind === "check") return confirmRow(body);
-  const gate = await requireAnyDuty(["thi_cong", "kiem_soat"]);
+  const gate = await requireAnyDuty(["thi_cong", "kiem_soat", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
-  const workDate = String(body?.work_date || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return jsonError("Chọn ngày công.", 400);
-  const absent = String(body?.status || "") === "Vắng";
-  const start = String(body?.start_time || "").trim();
-  const end = String(body?.end_time || "").trim();
-  if (!absent) {
-    try {
-      workShift(start, end);
-    } catch (err) {
-      return jsonError(err instanceof Error ? err.message : "Giờ không hợp lệ.", 400);
-    }
-  }
+  const marks = Array.isArray(body?.marks) ? body.marks as Record<string, unknown>[] : [body || {}];
   try {
-    const project = await projectByCode(gate.supabase, String(body?.project_code || ""), gate.user.id);
-    if (!project || !body?.worker_id) return jsonError("Chọn công trình và người.", 400);
+    const project = await projectByCode(gate.supabase, String(body?.project_code || marks[0]?.project_code || ""), gate.user.id);
+    if (!project) return jsonError("Chọn công trình và người.", 400);
     if (!(await memberOrAdmin(gate.supabase, gate.user.id, gate.access.role, project.id))) {
       return jsonError("Bạn không được chấm công công trình này.", 403);
     }
-    const workerId = String(body.worker_id);
-    const prior = await gate.supabase
-      .from("attendance")
-      .select("id, project_id, start_time, end_time, status")
-      .eq("worker_id", workerId)
-      .eq("work_date", workDate);
-    if (prior.error) return jsonError(prior.error.message, 400);
-    const existing = (prior.data || []) as { id: string; project_id: string; start_time: string | null; end_time: string | null; status: string }[];
-    const clock = (value: string | null) => (value ? String(value).slice(0, 5) : "");
-    const patch = {
-      status: absent ? "Vắng" : "Có mặt",
-      start_time: absent ? null : start,
-      end_time: absent ? null : end,
-      note: String(body.note || "").trim() || null,
-      checked_by: null,
-      checked_at: null,
-    };
-    if (!absent) {
-      for (const row of existing) {
-        if (row.status === "Vắng" || !clock(row.start_time) || !clock(row.end_time)) continue;
-        if (!shiftsOverlap(start, end, clock(row.start_time), clock(row.end_time))) continue;
-        if (row.project_id === project.id && clock(row.start_time) === start && clock(row.end_time) === end) {
-          const updated = await gate.supabase.from("attendance").update(patch).eq("id", row.id).select("id").single();
-          if (updated.error) return jsonError(updated.error.message, 400);
-          return NextResponse.json(updated.data);
-        }
-        return jsonError("Giờ này trùng ca đã ghi.", 400);
-      }
+    const errors: string[] = [];
+    await Promise.all(marks.map(async (mark) => {
+      const message = await applyMark(gate.supabase, gate.user.id, project.id, {
+        ...mark,
+        work_date: mark.work_date || body?.work_date,
+      });
+      if (message) errors.push(message);
+    }));
+    if (!Array.isArray(body?.marks)) {
+      if (errors[0]) return jsonError(errors[0], 400);
+      return NextResponse.json({ ok: true });
     }
-    const here = existing.filter((row) => row.project_id === project.id);
-    const timedHere = here.filter((row) => row.status !== "Vắng" && clock(row.start_time));
-    if (absent && timedHere.length > 1) return jsonError("Đã có nhiều ca. Không ghi vắng cả ngày.", 400);
-    const sameDay = absent ? timedHere[0] || here.find((row) => row.status === "Vắng") : here.find((row) => row.status === "Vắng");
-    const saved = sameDay
-      ? await gate.supabase.from("attendance").update(patch).eq("id", sameDay.id).select("id").single()
-      : await gate.supabase.from("attendance").insert({
-          project_id: project.id,
-          worker_id: workerId,
-          work_date: workDate,
-          ...patch,
-          created_by: gate.user.id,
-        }).select("id").single();
-    if (saved.error && /start_time|end_time|checked_by|schema cache|column/i.test(saved.error.message)) {
-      return jsonError("Chưa có cột giờ công. Hãy chạy file SQL chấm công trên Supabase.", 400);
-    }
-    if (saved.error && /duplicate|unique/i.test(saved.error.message)) {
-      return jsonError("Một ngày đang chỉ lưu một ca. Hãy chạy file SQL chấm công nhiều ca trên Supabase.", 400);
-    }
-    if (saved.error) return jsonError(saved.error.message, 400);
-    return NextResponse.json(saved.data);
+    if (errors.length && errors.length === marks.length) return jsonError(errors.join(" "), 400);
+    return NextResponse.json({ ok: errors.length === 0, errors });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không lưu được chấm công.", 400);
   }
 }
 
+async function applyMark(supabase: Db, userId: string, projectId: string, body: Record<string, unknown>) {
+  const workDate = String(body.work_date || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return "Chọn ngày công.";
+  if (!body.worker_id) return "Chọn công trình và người.";
+  const absent = String(body.status || "") === "Vắng";
+  const start = String(body.start_time || "").trim();
+  const end = String(body.end_time || "").trim();
+  if (!absent) {
+    try {
+      workShift(start, end);
+    } catch (err) {
+      return err instanceof Error ? err.message : "Giờ không hợp lệ.";
+    }
+  }
+  const workerId = String(body.worker_id);
+  const prior = await supabase
+    .from("attendance")
+    .select("id, project_id, start_time, end_time, status")
+    .eq("worker_id", workerId)
+    .eq("work_date", workDate);
+  if (prior.error) return prior.error.message;
+  const existing = (prior.data || []) as { id: string; project_id: string; start_time: string | null; end_time: string | null; status: string }[];
+  const clock = (value: string | null) => (value ? String(value).slice(0, 5) : "");
+  const patch = {
+    status: absent ? "Vắng" : "Có mặt",
+    start_time: absent ? null : start,
+    end_time: absent ? null : end,
+    note: String(body.note || "").trim() || null,
+    checked_by: null,
+    checked_at: null,
+  };
+  if (!absent) {
+    for (const row of existing) {
+      if (row.status === "Vắng" || !clock(row.start_time) || !clock(row.end_time)) continue;
+      if (!shiftsOverlap(start, end, clock(row.start_time), clock(row.end_time))) continue;
+      if (row.project_id === projectId && clock(row.start_time) === start && clock(row.end_time) === end) {
+        const updated = await supabase.from("attendance").update(patch).eq("id", row.id).select("id").single();
+        return updated.error ? updated.error.message : "";
+      }
+      return "Giờ này trùng ca đã ghi.";
+    }
+  }
+  const here = existing.filter((row) => row.project_id === projectId);
+  const timedHere = here.filter((row) => row.status !== "Vắng" && clock(row.start_time));
+  if (absent && timedHere.length > 1) return "Đã có nhiều ca. Không ghi vắng cả ngày.";
+  const sameDay = absent ? timedHere[0] || here.find((row) => row.status === "Vắng") : here.find((row) => row.status === "Vắng");
+  const saved = sameDay
+    ? await supabase.from("attendance").update(patch).eq("id", sameDay.id).select("id").single()
+    : await supabase.from("attendance").insert({
+        project_id: projectId,
+        worker_id: workerId,
+        work_date: workDate,
+        ...patch,
+        created_by: userId,
+      }).select("id").single();
+  if (saved.error && /start_time|end_time|checked_by|schema cache|column/i.test(saved.error.message)) {
+    return "Chưa có cột giờ công. Hãy chạy file SQL chấm công trên Supabase.";
+  }
+  if (saved.error && /duplicate|unique/i.test(saved.error.message)) {
+    return "Một ngày đang chỉ lưu một ca. Hãy chạy file SQL chấm công nhiều ca trên Supabase.";
+  }
+  return saved.error ? saved.error.message : "";
+}
+
 async function confirmRow(body: Record<string, unknown>) {
-  const gate = await requireDuty("kiem_soat");
+  const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const found = await gate.supabase.from("attendance").select("id, project_id").eq("id", String(body.id || "")).maybeSingle();
   if (found.error) return jsonError(found.error.message, 400);
   const row = found.data as { id: string; project_id: string } | null;
   if (!row) return jsonError("Không có dòng chấm công này.", 404);
-  if (!(await memberOrAdmin(gate.supabase, gate.user.id, gate.access.role, row.project_id))) {
+  const access = await loadAccess(gate.supabase, gate.user.id);
+  const member = await gate.supabase.from("project_members").select("member_role").eq("project_id", row.project_id).eq("user_id", gate.user.id).maybeSingle();
+  if (member.error) return jsonError(member.error.message, 400);
+  const siteManager = access.role === "admin" || (member.data as { member_role?: string } | null)?.member_role === "admin";
+  if (!siteManager && !access.duties.includes("kiem_soat")) return jsonError("Bạn không được xác nhận giờ công trình này.", 403);
+  if (!(await memberOrAdmin(gate.supabase, gate.user.id, access.role, row.project_id))) {
     return jsonError("Bạn không kiểm soát công trình này.", 403);
   }
   const saved = await gate.supabase.from("attendance").update({

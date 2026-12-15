@@ -108,6 +108,11 @@ export function ArchiveBoard() {
         const form = event.currentTarget;
         const data = new FormData(form);
         const file = data.get("file");
+        if (!(file instanceof File) || file.size === 0) {
+          setMessage("Chọn ảnh hoặc tệp.");
+          return;
+        }
+        if (!window.confirm("Lưu hồ sơ này?")) return;
         if (file instanceof File && file.type.startsWith("image/")) {
           const { compressImageFile } = await import("@/lib/media/compress");
           const slim = await compressImageFile(file);

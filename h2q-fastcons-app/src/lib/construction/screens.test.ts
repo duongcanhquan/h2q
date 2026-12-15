@@ -10,6 +10,6 @@ test("màn đang mở giữ mã công trình khi sang sổ, dự toán và quay 
   assert.equal(screenHref("/manage", "CT-02"), "/manage/CT-02");
   assert.equal(screenHref("/dashboard", "CT-02"), "/dashboard?project=CT-02");
   assert.equal(screenHref("/estimate", "CT-02"), "/estimate?project=CT-02");
-  assert.equal(screenHref("/stock", "CT-02"), "/stock");
+  assert.equal(screenHref("/stock", "CT-02"), "/stock?project=CT-02");
   assert.equal(screenHref("/manage", ""), "/manage");
 });

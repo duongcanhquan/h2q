@@ -13,18 +13,28 @@ function pack(hit: Hit) {
   return { ok: hit.status >= 200 && hit.status < 300, status: hit.status, body: hit.body };
 }
 
+let persistTimer = 0;
+
+function keepOnDisk(url: string) {
+  if (url.startsWith("/api/auth/session") || url.startsWith("/api/settings") || url.startsWith("/api/directory")) return true;
+  return url.startsWith("/api/projects") && url.includes("lite=1");
+}
+
 function remember(url: string, status: number, body: unknown) {
   memory.set(url, { at: Date.now(), status, body });
-  if (typeof window === "undefined") return;
-  try {
-    const rows = [...memory.entries()]
-      .filter(([, hit]) => Date.now() - hit.at < KEEP_MS)
-      .slice(-40)
-      .map(([key, hit]) => ({ url: key, ...hit }));
-    sessionStorage.setItem(STORE, JSON.stringify(rows));
-  } catch {
-    sessionStorage.removeItem(STORE);
-  }
+  if (typeof window === "undefined" || !keepOnDisk(url)) return;
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(() => {
+    try {
+      const rows = [...memory.entries()]
+        .filter(([key, hit]) => keepOnDisk(key) && Date.now() - hit.at < KEEP_MS)
+        .slice(-12)
+        .map(([key, hit]) => ({ url: key, ...hit }));
+      sessionStorage.setItem(STORE, JSON.stringify(rows));
+    } catch {
+      sessionStorage.removeItem(STORE);
+    }
+  }, 500);
 }
 
 if (typeof window !== "undefined") {

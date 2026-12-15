@@ -95,6 +95,7 @@ export function ClientQuoteBoard({ initialProject = "" }: { initialProject?: str
   }
 
   async function save() {
+    if (!window.confirm("Lưu thay đổi báo giá này?")) return;
     setError("");
     setNotice("");
     const response = await fetch(`/api/client-quotes/${id}`, {

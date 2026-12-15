@@ -5,7 +5,7 @@ export default function GuidePage() {
   return (
     <AppShell
       title="Hướng dẫn"
-      subtitle="Bấm đúng việc đang làm."
+      subtitle="Mỗi phần làm gì và làm ra sao."
       wide
     >
       <UserGuide />

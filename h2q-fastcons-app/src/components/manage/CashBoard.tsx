@@ -75,6 +75,13 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
   }, []);
 
   async function send(payload: Record<string, unknown>) {
+    const action = String(payload.action || "");
+    const ask = action === "opening" ? "Lưu tồn đầu này?" : action === "transfer" ? "Chuyển quỹ này?" : "Ghi phiếu này vào sổ?";
+    if ((action === "entry" || action === "transfer") && !(Number(payload.amount) > 0)) {
+      setError("Nhập số tiền lớn hơn 0.");
+      return false;
+    }
+    if (!window.confirm(ask)) return false;
     setBusy(true);
     setError("");
     const res = await fetch("/api/cash", {
@@ -87,15 +94,17 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
     setBusy(false);
     if (!res.ok) {
       setError(data.message || "Không ghi được sổ quỹ.");
-      return;
+      return false;
     }
     invalidate("/api/cash");
     await load(book);
+    return true;
   }
 
   async function onEntry(event: FormEvent) {
     event.preventDefault();
-    await send({ action: "entry", kind, bookDate, voucherDate, description, counterparty: person, amount: Number(amount) });
+    const saved = await send({ action: "entry", kind, bookDate, voucherDate, description, counterparty: person, amount: Number(amount) });
+    if (!saved) return;
     setDescription("");
     setAmount("");
   }

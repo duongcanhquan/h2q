@@ -6,13 +6,21 @@ export async function shrinkImage(bytes: Uint8Array, name: string, type: string,
     return { bytes, name, type: type || "application/octet-stream" };
   }
   try {
-    const out = await sharp(Buffer.from(bytes), { failOn: "none" })
+    const buffer = Buffer.from(bytes);
+    const meta = await sharp(buffer, { failOn: "none" }).metadata();
+    const edge = Math.max(meta.width || 0, meta.height || 0);
+    const upright = !meta.orientation || meta.orientation <= 1;
+    const alreadyJpeg = (type === "image/jpeg" || meta.format === "jpeg") && upright;
+    if (alreadyJpeg && edge > 0 && edge <= maxEdge && bytes.byteLength <= 700 * 1024) {
+      return { bytes, name, type: "image/jpeg" };
+    }
+    const out = await sharp(buffer, { failOn: "none" })
       .rotate()
       .resize(maxEdge, maxEdge, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 72, mozjpeg: true })
       .toBuffer();
     const displayable = type === "image/jpeg" || type === "image/png" || type === "image/webp";
-    if (displayable && out.length >= bytes.byteLength) return { bytes, name, type };
+    if (edge <= maxEdge && displayable && out.length >= bytes.byteLength) return { bytes, name, type };
     return {
       bytes: new Uint8Array(out),
       name: name.replace(/\.[^.]+$/, "") + ".jpg",

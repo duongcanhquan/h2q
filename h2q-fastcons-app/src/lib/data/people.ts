@@ -41,12 +41,23 @@ export function authFailure(message: string) {
   return message;
 }
 
+const ACCESS_TTL_MS = 20_000;
+const accessCache = new Map<string, { at: number; role: string; duties: Duty[] }>();
+const scopeCache = new Map<string, { at: number; ids: Set<string> | null }>();
+
 export async function assignedIds(supabase: Db, userId: string): Promise<Set<string> | null> {
+  const hit = scopeCache.get(userId);
+  if (hit && Date.now() - hit.at < ACCESS_TTL_MS) return hit.ids;
   const access = await loadAccess(supabase, userId);
-  if (access.role === "admin") return null;
+  if (access.role === "admin") {
+    scopeCache.set(userId, { at: Date.now(), ids: null });
+    return null;
+  }
   const mine = await supabase.from("project_members").select("project_id").eq("user_id", userId);
   if (mine.error) throw new Error(mine.error.message);
-  return new Set(((mine.data || []) as { project_id: string }[]).map((row) => row.project_id));
+  const ids = new Set(((mine.data || []) as { project_id: string }[]).map((row) => row.project_id));
+  scopeCache.set(userId, { at: Date.now(), ids });
+  return ids;
 }
 
 export function seesProject(scope: Set<string> | null, projectId: string | null | undefined) {
@@ -56,6 +67,8 @@ export function seesProject(scope: Set<string> | null, projectId: string | null 
 }
 
 export async function loadAccess(supabase: Db, userId: string) {
+  const hit = accessCache.get(userId);
+  if (hit && Date.now() - hit.at < ACCESS_TTL_MS) return { role: hit.role, duties: hit.duties };
   const found = await supabase.from("profiles").select("app_role, can_quote, duties").eq("id", userId).maybeSingle();
   const row = found.error && /can_quote|duties|schema cache|column/i.test(found.error.message)
     ? await supabase.from("profiles").select("app_role, can_quote").eq("id", userId).maybeSingle()
@@ -64,12 +77,16 @@ export async function loadAccess(supabase: Db, userId: string) {
     const roleOnly = await supabase.from("profiles").select("app_role").eq("id", userId).maybeSingle();
     if (roleOnly.error) throw new Error(roleOnly.error.message);
     const role = (roleOnly.data as { app_role?: string } | null)?.app_role || "engineer";
-    return { role, duties: accessDuties(role, null, false) };
+    const duties = accessDuties(role, null, false);
+    accessCache.set(userId, { at: Date.now(), role, duties });
+    return { role, duties };
   }
   if (row.error) throw new Error(row.error.message);
   const data = row.data as { app_role?: string; can_quote?: boolean; duties?: string[] | null } | null;
   const role = data?.app_role || "engineer";
-  return { role, duties: accessDuties(role, data?.duties, Boolean(data?.can_quote)) };
+  const duties = accessDuties(role, data?.duties, Boolean(data?.can_quote));
+  accessCache.set(userId, { at: Date.now(), role, duties });
+  return { role, duties };
 }
 
 export async function requireAnyDuty(duties: Duty[]) {

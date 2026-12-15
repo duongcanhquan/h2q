@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { DeskTabs } from "@/components/ui/DeskTabs";
-import { ProjectLinks } from "@/components/manage/ProjectLinks";
 import { ProjectOpening } from "@/components/manage/ProjectOpening";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { LookupField } from "@/components/ui/LookupField";
 import type { BoqItemRow, ProjectWbsData, TaskRow } from "@/lib/domain/types";
 
 const fieldClass = "field text-sm";
@@ -42,6 +42,8 @@ export function ProjectDesk({ code }: { code: string }) {
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [wbs, setWbs] = useState<ProjectWbsData | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
+  const [customerCreated, setCustomerCreated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -52,10 +54,11 @@ export function ProjectDesk({ code }: { code: string }) {
   async function reload(force = false) {
     const projectUrl = `/api/projects/${encodeURIComponent(code)}`;
     const wbsUrl = `/api/projects/${encodeURIComponent(code)}/wbs`;
-    const [projectRes, wbsRes, sessionRes] = await Promise.all([
+    const [projectRes, wbsRes, sessionRes, directoryRes] = await Promise.all([
       getJson(projectUrl, force),
       getJson(wbsUrl, force),
       getJson("/api/auth/session", force),
+      getJson("/api/directory", force),
     ]);
     const project = (projectRes.body || {}) as ProjectInfo & { message?: string };
     const book = (wbsRes.body || {}) as ProjectWbsData & { message?: string };
@@ -66,6 +69,9 @@ export function ProjectDesk({ code }: { code: string }) {
     setSummary(project.summary_note || "");
     setWbs(book);
     setAdmin(session.app_role === "admin");
+    const directory = (directoryRes.body || {}) as { customers?: { id: string; name: string }[] };
+    if (directoryRes.ok) setCustomers(directory.customers || []);
+    setCustomerCreated(false);
   }
 
   useEffect(() => {
@@ -111,10 +117,16 @@ export function ProjectDesk({ code }: { code: string }) {
   async function onSaveProject(event: FormEvent) {
     event.preventDefault();
     if (!info) return;
+    if (!window.confirm("Lưu thay đổi công trình này?")) return;
     setSaving(true);
     setError("");
     try {
-      const saved = await send(`/api/projects/${encodeURIComponent(code)}`, "PATCH", info);
+      const matched = customers.find((item) => item.name === info.customer);
+      const saved = await send(`/api/projects/${encodeURIComponent(code)}`, "PATCH", {
+        ...info,
+        customer_id: customerCreated ? "" : matched?.id || "",
+        new_customer_name: customerCreated ? info.customer : "",
+      });
       if (saved.code && saved.code !== code) {
         router.replace(`/manage/${encodeURIComponent(saved.code)}`);
         return;
@@ -129,6 +141,8 @@ export function ProjectDesk({ code }: { code: string }) {
 
   async function onSaveTask(event: FormEvent) {
     event.preventDefault();
+    if (!task.subject.trim()) return;
+    if (!window.confirm(task.id ? "Lưu thay đổi hạng mục này?" : "Thêm hạng mục này?")) return;
     setSaving(true);
     setError("");
     try {
@@ -146,6 +160,8 @@ export function ProjectDesk({ code }: { code: string }) {
 
   async function onSaveBoq(event: FormEvent) {
     event.preventDefault();
+    if (!boq.description.trim()) return;
+    if (!window.confirm(boq.id ? "Lưu thay đổi công việc này?" : "Thêm công việc này?")) return;
     setSaving(true);
     setError("");
     try {
@@ -203,7 +219,6 @@ export function ProjectDesk({ code }: { code: string }) {
           <h2 className="text-2xl font-bold text-slate-900">{info.name}</h2>
           <p className="text-sm text-slate-600">{info.code}{info.site_address ? ` · ${info.site_address}` : ""}</p>
         </div>
-        <ProjectLinks code={info.code} />
       </div>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Khối lượng kế hoạch" value={qty(totals.planned)} />
@@ -256,7 +271,17 @@ export function ProjectDesk({ code }: { code: string }) {
               <option value="On Hold">Tạm dừng</option>
               <option value="Completed">Hoàn thành</option>
             </select>
-            <input className={fieldClass} placeholder="Chủ đầu tư" value={info.customer || ""} onChange={(e) => setInfo({ ...info, customer: e.target.value })} />
+            <LookupField
+              label="Khách hàng"
+              text={info.customer || ""}
+              createKind="customer"
+              options={customers.map((item) => ({ id: item.id, label: item.name }))}
+              onPick={(option) => {
+                setCustomers((rows) => rows.some((row) => row.id === option.id) ? rows : [...rows, { id: option.id, name: option.label }]);
+                setCustomerCreated(false);
+                setInfo({ ...info, customer: option.label });
+              }}
+            />
             <input className={fieldClass} placeholder="Đơn vị thi công" value={info.company || ""} onChange={(e) => setInfo({ ...info, company: e.target.value })} />
             <label className="text-xs text-slate-500">
               Bắt đầu

@@ -100,12 +100,16 @@ function tabClass(on: boolean) {
 }
 
 export function PeoplePicker({ staff, selected, onToggle, label }: { staff: Staff[]; selected: string[]; onToggle: (id: string) => void; label: string }) {
+  const [query, setQuery] = useState("");
+  const shown = staff.filter((person) => `${person.full_name || ""} ${person.email || ""}`.toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
   return (
     <fieldset className="space-y-2 md:col-span-2">
       <legend className="text-sm font-semibold text-slate-800">{label}</legend>
+      <input className="field text-sm" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên để tìm" aria-label={label} />
       {staff.length === 0 ? <p className="text-sm text-slate-500">Chưa có danh sách người.</p> : null}
+      {staff.length > 0 && shown.length === 0 ? <p className="text-sm text-slate-500">Không có trong danh sách.</p> : null}
       <div className="grid gap-2 sm:grid-cols-2">
-        {staff.map((person) => (
+        {shown.map((person) => (
           <label key={person.id} className="flex items-center gap-2 text-sm text-slate-800">
             <input type="checkbox" className="size-4" checked={selected.includes(person.id)} onChange={() => onToggle(person.id)} />
             <span>{person.full_name || person.email}</span>
@@ -129,6 +133,8 @@ export function DeployForm({ id, staff, busy, onRun }: { id: string; staff: Staf
       className="space-y-2"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
+        if (!projectCode.trim() || engineers.length < 1) return;
+        if (!window.confirm("Xác nhận làm? Báo giá được chấp nhận và không sửa nữa.")) return;
         void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
       }}
     >
@@ -147,7 +153,7 @@ export function DeployForm({ id, staff, busy, onRun }: { id: string; staff: Staf
 export function RejectQuote({ id, busy, onRun, label = "Hủy báo giá", hint = "Nếu khách không nhận, ghi lý do" }: { id: string; busy: boolean; onRun: (work: () => Promise<void>) => Promise<void>; label?: string; hint?: string }) {
   const [note, setNote] = useState("");
   return (
-    <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "reject", note }).then(() => undefined)); }}>
+    <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!note.trim() || !window.confirm("Hủy báo giá này?")) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "reject", note }).then(() => undefined)); }}>
       <label className="block space-y-1 text-sm text-slate-700">{hint}<textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} required /></label>
       <button className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" disabled={busy}>{label}</button>
     </form>

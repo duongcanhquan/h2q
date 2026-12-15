@@ -14,6 +14,12 @@ function missingTable(message: string) {
   return /customers|schema cache|does not exist|relation/i.test(message);
 }
 
+function directoryWriteError(message: string) {
+  if (missingTable(message)) return "Chưa chạy file SQL kho dữ liệu trên Supabase.";
+  if (/row-level security|permission denied/i.test(message)) return "Chưa chạy file SQL cho phép quản lý thêm khách hàng và nhân công.";
+  return message;
+}
+
 export async function GET() {
   const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
@@ -60,10 +66,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireAdmin();
-  if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const kind = String(body?.kind || "");
+  const gate = kind === "customer" || kind === "worker" ? await requireDuty("quan_ly") : await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
   const name = String(body?.name || "").trim();
   if (!name) return jsonError("Nhập tên.", 400);
   const sameName = name.toLocaleLowerCase("vi");
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
       note: text(body?.note),
     }).select("id").single();
     if (inserted.error) {
-      return jsonError(missingTable(inserted.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : inserted.error.message, 400);
+      return jsonError(directoryWriteError(inserted.error.message), 400);
     }
     return NextResponse.json({ id: (inserted.data as { id: string }).id });
   }
@@ -142,7 +148,7 @@ export async function POST(request: Request) {
         ? "Chưa chạy file SQL mô tả kho dữ liệu trên Supabase."
         : /kind|schema cache/i.test(inserted.error.message)
           ? "Chưa chạy file SQL kho dữ liệu trên Supabase."
-          : inserted.error.message;
+          : directoryWriteError(inserted.error.message);
       return jsonError(message, 400);
     }
     return NextResponse.json({ id: (inserted.data as { id: string }).id });

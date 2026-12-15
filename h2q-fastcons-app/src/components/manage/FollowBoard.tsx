@@ -84,7 +84,7 @@ export function FollowBoard({ initialProject = "" }: { initialProject?: string }
               {photos.map((photo) => (
                 <a key={photo.id} href={photo.file_url} target="_blank" rel="noreferrer" className="block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.file_url} alt={photo.title} className="h-24 w-full rounded-lg object-cover" />
+                  <img src={photo.file_url} alt={photo.title} loading="lazy" decoding="async" className="h-24 w-full rounded-lg object-cover" />
                   <span className="mt-1 block text-xs text-slate-500">{photo.kind === "hien_trang" ? "Hiện trạng" : "Tiến độ"} · {String(photo.taken_on).slice(0, 10)}</span>
                 </a>
               ))}

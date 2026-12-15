@@ -1,4 +1,4 @@
-const CARRIED = new Set(["/estimate", "/client-quote", "/reports", "/schedule", "/payments", "/attendance"]);
+const CARRIED = new Set(["/estimate", "/client-quote", "/reports", "/schedule", "/payments", "/attendance", "/stock"]);
 
 export function projectOnScreen(pathname: string, query: string | null): string {
   const asked = (query || "").trim();

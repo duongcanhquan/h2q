@@ -92,6 +92,7 @@ export function StockBoard() {
   }, []);
 
   async function send(payload: Record<string, unknown>) {
+    if (!window.confirm("Ghi thay đổi kho này?")) return false;
     setBusy(true);
     const response = await fetch("/api/registers/stock", {
       method: "POST",

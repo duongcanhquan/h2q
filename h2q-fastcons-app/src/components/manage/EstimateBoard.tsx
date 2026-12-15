@@ -86,6 +86,14 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
   }, [picked]);
 
   async function mutate(body: Record<string, unknown>) {
+    const action = String(body.action || "");
+    const ask = action === "delete" ? "Xóa dòng này?"
+      : action === "save" ? "Lưu thay đổi dòng này?"
+        : action === "line" ? "Thêm dòng này?"
+          : action === "section" ? "Thêm mục này?"
+            : action === "template" ? "Thêm mẫu này vào dự toán?"
+              : "";
+    if (ask && !window.confirm(ask)) return;
     setError("");
     const response = await fetch(`/api/registers/boq/${picked}/lines`, {
       method: "POST",
@@ -226,7 +234,7 @@ export function EstimateBoard({ initialProject = "" }: { initialProject?: string
                   {photos.map((photo) => (
                     <a key={photo.id} href={photo.file_url} target="_blank" rel="noreferrer">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photo.file_url} alt={photo.title} className="h-16 w-full rounded-lg object-cover" />
+                      <img src={photo.file_url} alt={photo.title} loading="lazy" decoding="async" className="h-16 w-full rounded-lg object-cover" />
                     </a>
                   ))}
                 </div>

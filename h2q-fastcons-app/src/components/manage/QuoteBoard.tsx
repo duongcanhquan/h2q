@@ -64,6 +64,10 @@ export function QuoteBoard() {
   }
 
   async function review(id: string, status: string, extra: { score?: string; review?: string } = {}) {
+    if (status === "Accepted" && !extra.score) return setError("Chọn điểm từ 1 đến 5.");
+    if (status === "Rejected" && !extra.review?.trim()) return setError("Ghi lý do loại.");
+    const ask = status === "Accepted" ? "Chọn báo giá này?" : status === "Rejected" ? "Loại báo giá này?" : "Gửi báo giá này để so sánh?";
+    if (!window.confirm(ask)) return;
     setError("");
     const res = await fetch("/api/registers/quotes", {
       method: "PATCH",

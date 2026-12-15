@@ -43,10 +43,11 @@ export async function GET() {
     const company = access.role === "admin";
     const seesPeople = company || access.duties.includes("nhan_su");
     const seesMoney = company || access.duties.includes("ke_toan");
-    const [projects, profile, workers] = await Promise.all([
+    const [projects, profile, workers, avatarRow] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
       supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
       supabase.from("workers").select("id").eq("profile_id", user.id),
+      supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle(),
     ]);
     if (projects.error) return jsonError(projects.error.message, 400);
     const sites = ((projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name" | "status" | "customer">[])
@@ -54,11 +55,13 @@ export async function GET() {
     const siteIds = new Set(sites.map((site) => site.id));
     const ids = [...siteIds];
     const empty = Promise.resolve({ data: [], error: null });
-    const [tasks, slips, surveys, attendance, certificates, directory, memberships] = await Promise.all([
-      ids.length ? supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false).in("project_id", ids) : empty,
+    const workerIdList = ((workers.error ? [] : workers.data || []) as { id: string }[]).map((row) => row.id);
+    const [tasks, slips, surveys, todayAttendance, mineAttendance, certificates, directory, memberships] = await Promise.all([
+      ids.length ? supabase.from("tasks").select("project_id, subject, planned_end, actual_end").eq("is_group", false).in("project_id", ids) : empty,
       ids.length ? supabase.from("measurements").select("project_id").eq("approval_status", "Pending Approval").in("project_id", ids) : empty,
       supabase.from("surveys").select("status, project_id"),
-      ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").gte("work_date", monthStart).lte("work_date", today).in("project_id", ids) : empty,
+      ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").eq("work_date", today).in("project_id", ids) : empty,
+      workerIdList.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").in("worker_id", workerIdList).gte("work_date", monthStart).lte("work_date", today) : empty,
       seesMoney
         ? supabase.from("payment_certificates").select("project_id, status, net").in("status", ["draft", "submitted"])
         : empty,
@@ -130,10 +133,10 @@ export async function GET() {
     }
 
     type ShiftRow = { project_id: string; worker_id: string; status: string; start_time: string | null; end_time: string | null; checked_at: string | null; work_date: string };
-    const shifts = (attendance.error ? [] : attendance.data || []) as ShiftRow[];
-    let todayShift = { present: 0, late: 0, overtime: 0, absent: 0, ready: !attendance.error };
-    for (const row of shifts) {
-      if (row.work_date !== today || !siteIds.has(row.project_id)) continue;
+    const todayRows = (todayAttendance.error ? [] : todayAttendance.data || []) as ShiftRow[];
+    let todayShift = { present: 0, late: 0, overtime: 0, absent: 0, ready: !todayAttendance.error };
+    for (const row of todayRows) {
+      if (!siteIds.has(row.project_id)) continue;
       if (row.status === "Vắng") {
         todayShift.absent += 1;
         continue;
@@ -150,10 +153,10 @@ export async function GET() {
       }
     }
 
-    const workerIds = new Set(((workers.error ? [] : workers.data || []) as { id: string }[]).map((row) => row.id));
-    const mineShift = { present: 0, absent: 0, late: 0, overtimeMinutes: 0, unconfirmed: 0, ready: !attendance.error && !workers.error };
-    for (const row of shifts) {
-      if (!workerIds.has(row.worker_id)) continue;
+    const workerIds = new Set(workerIdList);
+    const mineRows = (mineAttendance.error ? [] : mineAttendance.data || []) as ShiftRow[];
+    const mineShift = { present: 0, absent: 0, late: 0, overtimeMinutes: 0, unconfirmed: 0, ready: !mineAttendance.error && !workers.error };
+    for (const row of mineRows) {
       if (row.status === "Vắng") {
         mineShift.absent += 1;
         continue;
@@ -220,7 +223,6 @@ export async function GET() {
       };
     });
 
-    const avatarRow = await supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
     const me = (profile.data || {}) as { full_name?: string | null; email?: string | null };
     const avatar = avatarRow.error ? "" : ((avatarRow.data || {}) as { avatar_url?: string | null }).avatar_url || "";
     const pendingTotal = [...pendingByProject.values()].reduce((sum, count) => sum + count, 0);
@@ -254,7 +256,7 @@ export async function GET() {
       lateMore: Math.max(0, lateAll.length - late.length),
       pending,
       field: [...fieldCount.entries()].map(([label, count]) => ({ label, count })),
-      attendance: attendance.error ? null : todayShift,
+      attendance: todayAttendance.error ? null : todayShift,
       roster,
       money,
     });

@@ -100,10 +100,10 @@ export function PackageQuoteBoard({ id }: { id: string }) {
         </section>
         <div className="space-y-4">
       {pack.viewer.canQuote && quoting ? (
-        <form className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(() => sendSurvey(`/api/surveys/${id}`, { action: "quote", finish: false, note, lines }).then(() => undefined)); }}>
+        <form className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!window.confirm("Lưu khung giá này?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "quote", finish: false, note, lines }).then(() => undefined)); }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-800">2. Hạng mục và đơn giá</h3>
-            <button type="button" className="text-sm font-semibold text-amber-700" disabled={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "seed" }).then(() => undefined))}>Lấy vấn đề thực địa thành dòng</button>
+            <button type="button" className="text-sm font-semibold text-amber-700" disabled={busy} onClick={() => { if (!window.confirm("Lấy vấn đề thực địa thành dòng?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "seed" }).then(() => undefined)); }}>Lấy vấn đề thực địa thành dòng</button>
           </div>
           {lines.length === 0 ? <p className="text-sm text-slate-600">Chưa có dòng giá. Bấm Đưa vấn đề kiểm tra vào khung giá, hoặc Thêm hạng mục.</p> : null}
           {lines.map((line, index) => {
@@ -139,7 +139,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
           }, 0))}. Bấm Lưu khung giá để ghi số này.</p>
           <div className="flex flex-wrap gap-2">
             <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy}>Lưu khung giá</button>
-            <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "quote", finish: true, note, lines }).then(() => undefined))}>Chốt báo giá</button>
+            <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} onClick={() => { if (!window.confirm("Chốt báo giá? Sau đó không sửa nữa.")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "quote", finish: true, note, lines }).then(() => undefined)); }}>Chốt báo giá</button>
             <a className="inline-flex min-h-12 items-center rounded-2xl bg-white px-4 text-sm font-semibold text-slate-900 ring-1 ring-slate-300" href={`/api/surveys/${id}/sheet`}>Xuất Excel</a>
           </div>
         </form>

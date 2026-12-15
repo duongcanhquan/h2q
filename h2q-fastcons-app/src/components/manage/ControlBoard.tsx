@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { LookupField } from "@/components/ui/LookupField";
 
 type Project = { id: string; code: string; name: string; contract_role: string };
 type Crew = { id: string; name: string; leader: string | null; phone: string | null };
@@ -69,6 +70,7 @@ export function ControlBoard() {
   }, []);
 
   async function send(payload: Record<string, unknown>) {
+    if (!window.confirm("Lưu thay đổi này?")) return false;
     setBusy(true);
     const response = await fetch("/api/registers/control", {
       method: "POST",
@@ -108,7 +110,13 @@ export function ControlBoard() {
                 className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm"
                 value={project.contract_role || "tong_thau"}
                 disabled={busy}
-                onChange={(event) => void send({ kind: "role", project_code: project.code, contract_role: event.target.value })}
+                onChange={(event) => {
+                  const previous = project.contract_role || "tong_thau";
+                  const next = event.target.value;
+                  void send({ kind: "role", project_code: project.code, contract_role: next }).then((ok) => {
+                    if (!ok) event.target.value = previous;
+                  });
+                }}
               >
                 {ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -232,13 +240,15 @@ export function ControlBoard() {
 
 function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[]; accounts: Account[]; workers: Worker[]; busy: boolean; onSave: (payload: Record<string, unknown>) => Promise<boolean | void> }) {
   const [photo, setPhoto] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [accountName, setAccountName] = useState("");
   return (
     <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const form = event.currentTarget;
-      void onSave({ kind: "worker", full_name: data.get("full_name"), role_title: data.get("role_title"), phone: data.get("phone"), crew_id: data.get("crew_id"), profile_id: data.get("profile_id"), photo_url: photo }).then((ok) => {
-        if (ok) { setPhoto(""); form.reset(); }
+      void onSave({ kind: "worker", full_name: data.get("full_name"), role_title: data.get("role_title"), phone: data.get("phone"), crew_id: data.get("crew_id"), profile_id: accountId, photo_url: photo }).then((ok) => {
+        if (ok) { setPhoto(""); setAccountId(""); setAccountName(""); form.reset(); }
       });
     }}>
       <h2 className="font-semibold">Nhân sự hiện trường</h2>
@@ -250,10 +260,15 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
           <option value="">Chưa vào đội</option>
           {crews.map((crew) => <option key={crew.id} value={crew.id}>{crew.name}</option>)}
         </select>
-        <select name="profile_id" className="rounded-xl border border-slate-200 px-3 py-2 sm:col-span-2">
-          <option value="">Chưa gắn tài khoản đăng nhập</option>
-          {accounts.map((account) => <option key={account.id} value={account.id}>{account.full_name || account.email}</option>)}
-        </select>
+        <div className="sm:col-span-2">
+          <LookupField
+            label="Tài khoản đăng nhập"
+            placeholder="Gõ tên tài khoản"
+            text={accountName}
+            options={accounts.map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
+            onPick={(option) => { setAccountId(option.id); setAccountName(option.label); }}
+          />
+        </div>
         <input type="file" accept="image/*" className="sm:col-span-2 text-sm" onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;

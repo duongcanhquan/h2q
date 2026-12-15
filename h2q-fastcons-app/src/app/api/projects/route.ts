@@ -158,7 +158,7 @@ function phaseOf(project: { status?: string | null; gate?: string | null; expect
   return { phase_code: phase.code, phase_label: phase.label };
 }
 
-type HeadInput = { title?: unknown; detail?: unknown; requirement?: unknown; proposal?: unknown; caution?: unknown };
+type HeadInput = { title?: unknown; detail?: unknown; requirement?: unknown; proposal?: unknown; caution?: unknown; photos?: unknown };
 
 export async function POST(request: Request) {
   const gate = await requireDuty("quan_ly");
@@ -175,9 +175,10 @@ export async function POST(request: Request) {
   if (end && !isCalendarDay(end)) return jsonError("Ngày kết thúc không hợp lệ.", 400);
   if (start && end && end < start) return jsonError("Ngày kết thúc không trước ngày bắt đầu.", 400);
   const engineerId = text(body?.engineer_id);
-  const managerId = text(body?.manager_id);
+  const managerIds = uniqueIds([text(body?.manager_id), ...idList(body?.manager_ids)]);
+  const workerIds = idList(body?.worker_ids);
   if (mode === "thuc_dia" && !engineerId) return jsonError("Chọn kỹ sư đi thực địa.", 400);
-  if (mode === "truc_tiep" && !managerId) return jsonError("Chọn người quản lý công trình.", 400);
+  if (mode === "truc_tiep" && !managerIds.length) return jsonError("Chọn kỹ sư quản lý có trong danh sách.", 400);
 
   let customerId = text(body?.customer_id);
   let customerName = text(body?.customer);
@@ -243,7 +244,7 @@ export async function POST(request: Request) {
   });
   const watchId = text(body?.lead_id);
   const members = [
-    managerId ? { id: managerId, role: "admin" as const } : null,
+    ...managerIds.map((id) => ({ id, role: "admin" as const })),
     engineerId ? { id: engineerId, role: "engineer" as const } : null,
     watchId ? { id: watchId, role: "engineer" as const } : null,
   ].filter((item): item is { id: string; role: "engineer" | "admin" } => Boolean(item));
@@ -257,6 +258,7 @@ export async function POST(request: Request) {
       member_role: member.role,
     });
   }
+  const staffWarning = await assignProjectStaff(gate.supabase, saved.id, managerIds, workerIds);
 
   const heads = Array.isArray(body?.heads) ? (body.heads as HeadInput[]) : [];
   const headRows = heads
@@ -268,10 +270,11 @@ export async function POST(request: Request) {
       requirement: String(head.requirement || "").trim(),
       proposal: String(head.proposal || "").trim(),
       caution: String(head.caution || "").trim(),
+      photos: Array.isArray(head.photos) ? head.photos.map((url) => String(url || "").trim()).filter(Boolean) : [],
     }))
     .filter((head) => head.title);
   if (headRows.length) {
-    const headInsert = await gate.supabase.from("project_heads").insert(headRows).select("id");
+    const headInsert = await gate.supabase.from("project_heads").insert(headRows.map(({ photos: _photos, ...row }) => row)).select("id");
     if (headInsert.error && !/schema cache|does not exist/i.test(headInsert.error.message)) {
       return jsonError(headInsert.error.message, 400);
     }
@@ -281,6 +284,26 @@ export async function POST(request: Request) {
       subject: head.title,
       status: "Open",
     })));
+    const photoRows = headRows.flatMap((head) => head.photos.map((url) => ({
+      project_id: saved.id,
+      kind: "hien_trang",
+      title: head.title,
+      file_url: url,
+      storage_key: url,
+      note: "Ảnh hạng mục khi tạo chi tiết dự án",
+      taken_on: todayInHoChiMinh(),
+      created_by: gate.user.id,
+    })));
+    if (photoRows.length) {
+      const savedPhotos = await gate.supabase.from("documents").insert(photoRows);
+      if (savedPhotos.error) {
+        const plain = photoRows.map(({ created_by: _by, ...rest }) => rest);
+        const again = await gate.supabase.from("documents").insert(plain);
+        if (again.error) {
+          return NextResponse.json({ code: saved.code, warning: joinWarning(staffWarning, "Công trình đã tạo nhưng chưa lưu được ảnh hạng mục.") });
+        }
+      }
+    }
   }
 
   let survey: { id?: string; code?: string } | null = null;
@@ -308,5 +331,69 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ code: saved.code, survey });
+  return NextResponse.json({ code: saved.code, survey, warning: staffWarning || undefined });
+}
+
+function idList(value: unknown) {
+  return Array.isArray(value) ? value.map((item) => String(item || "").trim()).filter(Boolean) : [];
+}
+
+function uniqueIds(values: (string | null)[]) {
+  return [...new Set(values.filter((item): item is string => Boolean(item)))];
+}
+
+function joinWarning(first: string, second: string) {
+  return [first, second].filter(Boolean).join(" ");
+}
+
+async function assignProjectStaff(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>,
+  projectId: string,
+  managerIds: string[],
+  workerIds: string[],
+) {
+  const rows = new Map<string, "nhan_cong" | "ky_su">();
+  for (const workerId of workerIds) rows.set(workerId, "nhan_cong");
+  for (const profileId of managerIds) {
+    const workerId = await workerForProfile(supabase, profileId);
+    if (workerId) rows.set(workerId, "ky_su");
+  }
+  if (!rows.size) return "";
+  const saved = await supabase.from("project_staff").insert([...rows.entries()].map(([worker_id, role]) => ({
+    project_id: projectId,
+    worker_id,
+    role,
+  })));
+  if (saved.error && /project_staff|schema cache|does not exist/i.test(saved.error.message)) {
+    return "Công trình đã tạo. Chưa chạy file SQL gán người, nên danh sách chấm công chưa lưu.";
+  }
+  if (saved.error) return saved.error.message;
+  return "";
+}
+
+async function workerForProfile(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>,
+  profileId: string,
+) {
+  const found = await supabase.from("workers").select("id").eq("profile_id", profileId).limit(1);
+  const existing = (found.data || []) as { id: string }[];
+  if (!found.error && existing[0]) return existing[0].id;
+  const profile = await supabase.from("profiles").select("full_name, email").eq("id", profileId).maybeSingle();
+  const person = profile.data as { full_name?: string | null; email?: string | null } | null;
+  const fullName = person?.full_name || person?.email || "Kỹ sư quản lý";
+  let inserted = await supabase.from("workers").insert({
+    full_name: fullName,
+    role_title: "Kỹ sư quản lý",
+    kind: "ky_su",
+    profile_id: profileId,
+  }).select("id").single();
+  if (inserted.error && /kind|schema cache|column/i.test(inserted.error.message)) {
+    inserted = await supabase.from("workers").insert({
+      full_name: fullName,
+      role_title: "Kỹ sư quản lý",
+      profile_id: profileId,
+    }).select("id").single();
+  }
+  if (inserted.error || !inserted.data) return null;
+  return (inserted.data as { id: string }).id;
 }

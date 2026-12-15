@@ -29,6 +29,7 @@ import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, warm, warmShell } from "@/lib/api/cache";
+import { PROJECT_JOBS, ProjectLinks } from "@/components/manage/ProjectLinks";
 
 const PREFETCH: Record<string, string[]> = {
   "/overview": ["/api/admin/overview"],
@@ -323,19 +324,8 @@ export function AppShell({
   }, [menuOpen]);
 
   useEffect(() => {
-    let idleHandle: number | null = null;
-    let timeoutHandle: number | null = null;
-    if (typeof window.requestIdleCallback === "function") {
-      idleHandle = window.requestIdleCallback(() => warmShell());
-    } else {
-      timeoutHandle = window.setTimeout(() => warmShell(), 400);
-    }
-    return () => {
-      if (idleHandle != null && typeof window.cancelIdleCallback === "function") {
-        window.cancelIdleCallback(idleHandle);
-      }
-      if (timeoutHandle != null) window.clearTimeout(timeoutHandle);
-    };
+    const timeoutHandle = window.setTimeout(() => warmShell(), 2500);
+    return () => window.clearTimeout(timeoutHandle);
   }, []);
 
   const activeLabel = useMemo(() => {
@@ -493,7 +483,7 @@ export function AppShell({
             )}
             <div className="min-w-0 flex-1">
               {backHref ? null : (
-                <BrandSlogan className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#475569]" />
+                <BrandSlogan className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#475569]" />
               )}
               <h1 className="truncate text-base font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
             </div>
@@ -539,7 +529,14 @@ export function AppShell({
             <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800">Bạn không có quyền vào phần này. Menu chỉ hiện việc được giao.</p>
           ) : (
             <>
-              {section ? (
+              {openProject ? (
+                <ProjectLinks
+                  code={openProject}
+                  pathname={pathname}
+                  jobs={PROJECT_JOBS.filter((item) => !accessReady || canOpenPath(role, duties, item.path))}
+                />
+              ) : null}
+              {section && !openProject ? (
                 <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
                   {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {
                     const on = link.href === "/manage" ? pathname.startsWith("/manage") : pathActive(pathname, link.href);

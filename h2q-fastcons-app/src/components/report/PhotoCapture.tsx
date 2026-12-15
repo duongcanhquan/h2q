@@ -47,37 +47,45 @@ export function PhotoCapture({
     const starters: PhotoItem[] = files.map((file) => ({
       id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
       fileName: file.name,
-      previewUrl: URL.createObjectURL(file),
+      previewUrl: "",
       uploading: true,
     }));
-    onChange([...valueRef.current, ...starters]);
+    valueRef.current = [...valueRef.current, ...starters];
+    onChange(valueRef.current);
 
-    const uploaded: PhotoItem[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]!;
-      const stub = starters[i]!;
-      try {
-        const res = await uploadSitePhoto(file);
-        uploaded.push({
-          ...stub,
-          uploading: false,
-          remoteUrl: res.file_url,
-        });
-      } catch (err) {
-        const message =
-          err instanceof ApiError || err instanceof Error ? err.message : "Tải ảnh thất bại";
-        uploaded.push({ ...stub, uploading: false, error: message });
-        setGlobalError(message);
-      }
+    function patch(id: string, next: Partial<PhotoItem>) {
+      valueRef.current = valueRef.current.map((item) => (item.id === id ? { ...item, ...next } : item));
+      onChange(valueRef.current);
     }
 
-    onChange(valueRef.current.map((item) => uploaded.find((next) => next.id === item.id) ?? item));
+    let cursor = 0;
+    async function take() {
+      const index = cursor;
+      cursor += 1;
+      if (index >= files.length) return;
+      const file = files[index]!;
+      const stub = starters[index]!;
+      try {
+        const { compressImageFile } = await import("@/lib/media/compress");
+        const slim = await compressImageFile(file);
+        patch(stub.id, { previewUrl: URL.createObjectURL(slim), fileName: slim.name });
+        const res = await uploadSitePhoto(slim);
+        patch(stub.id, { uploading: false, remoteUrl: res.file_url });
+      } catch (err) {
+        const message = err instanceof ApiError || err instanceof Error ? err.message : "Tải ảnh thất bại";
+        patch(stub.id, { uploading: false, error: message });
+        setGlobalError(message);
+      }
+      await take();
+    }
+    await Promise.all(Array.from({ length: Math.min(2, files.length) }, () => take()));
 
     if (cameraRef.current) cameraRef.current.value = "";
     if (galleryRef.current) galleryRef.current.value = "";
   }
 
   function remove(id: string) {
+    if (!window.confirm("Bỏ ảnh này?")) return;
     const target = value.find((p) => p.id === id);
     if (target?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(target.previewUrl);
     onChange(value.filter((p) => p.id !== id));
@@ -155,11 +163,17 @@ export function PhotoCapture({
                 className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.previewUrl}
-                  alt={photo.fileName}
-                  className="aspect-square w-full object-cover"
-                />
+                {photo.previewUrl ? (
+                  <img
+                    src={photo.previewUrl}
+                    alt={photo.fileName}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-square w-full object-cover"
+                  />
+                ) : (
+                  <div className="aspect-square w-full bg-slate-200" />
+                )}
                 {photo.uploading ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 text-white">
                     <Spinner className="size-7 border-white" />

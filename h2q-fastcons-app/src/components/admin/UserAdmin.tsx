@@ -90,6 +90,7 @@ export function UserAdmin() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (editing !== "new" && !window.confirm("Lưu thay đổi tài khoản này?")) return;
     setSaving(true);
     setError("");
     const assignments = Object.entries(form.assigned)

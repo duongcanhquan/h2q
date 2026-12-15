@@ -8,7 +8,7 @@ import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useH2qSettings } from "@/hooks/useH2qSettings";
 import { useProjectWbs } from "@/hooks/useProjectWbs";
-import { submitMeasurement, submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
+import { submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { parseQuantity, reportRange } from "@/lib/construction/rules";
 import { localDateInput } from "@/lib/date/local";
@@ -319,6 +319,10 @@ export function SiteDay({ projectId }: { projectId: string }) {
       setSaving(false);
       return;
     }
+    if (!window.confirm("Lưu ngày công trường này?")) {
+      setSaving(false);
+      return;
+    }
 
     const taskIds = new Map<string, string>();
     for (const job of jobs) {
@@ -341,7 +345,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
       taskIds.set(job.id, taskId);
     }
 
-    const scheduleWrites = jobs.flatMap((job) => {
+    const scheduleTasks = jobs.flatMap((job) => {
       const taskId = taskIds.get(job.id) || job.id;
       if (taskId.startsWith("head:") || job.isGroup) return [];
       if (job.mode === job.savedMode && job.delayReason === job.savedDelay && job.recoveryNote === job.savedRecovery) return [];
@@ -352,29 +356,65 @@ export function SiteDay({ projectId }: { projectId: string }) {
       }
       const actualStart = job.mode === "chua" ? null : job.actualStart || date;
       const actualEnd = job.mode === "xong" ? (job.savedMode === "xong" ? job.actualEnd || date : date) : null;
-      return [fetch(`/api/projects/${encodeURIComponent(projectId)}/schedule`, {
+      return [{
+        taskId,
+        plannedStart: job.plannedStart,
+        plannedEnd: job.plannedEnd,
+        actualStart,
+        actualEnd,
+        delayReason: job.delayReason,
+        recoveryNote: job.recoveryNote,
+      }];
+    });
+
+    const measureItems = jobs.flatMap((job) => {
+      const taskId = taskIds.get(job.id) || job.id;
+      if (taskId.startsWith("head:") || job.isGroup) return [];
+      const qty = parseQuantity(job.qty);
+      if (!Number.isFinite(qty) || qty === 0) return [];
+      const lines = tasks.find((task) => task.name === job.id)?.boq_items || [];
+      const boqId = job.boqId || (lines.length === 1 ? lines[0].name : "");
+      return [{
+        project: projectId,
+        task: taskId,
+        boq_item: boqId || undefined,
+        quantity: qty,
+        entry_kind: job.accept ? "nghiem_thu" : "thuc_hien",
+        description: job.note || job.subject,
+        date,
+        image_urls: [...job.photos, ...dayPhotos],
+        gps_lat: fix?.lat,
+        gps_lng: fix?.lng,
+        gps_accuracy: fix?.accuracy,
+        client_request_id: `ngay-${projectId}-${job.id}-${date}-${qty}-${job.accept ? "nt" : "th"}`,
+      }];
+    });
+
+    const marks = workers.flatMap((worker) => {
+      const on = Boolean(present[worker.id]);
+      if (on === Boolean(savedPresent[worker.id])) return [];
+      return [{
+        worker_id: worker.id,
+        work_date: date,
+        status: on ? "Có mặt" : "Vắng",
+        start_time: "07:30",
+        end_time: "17:00",
+        note: "Ngày công trường",
+      }];
+    });
+
+    await Promise.all([
+      scheduleTasks.length ? fetch(`/api/projects/${encodeURIComponent(projectId)}/schedule`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskId,
-          plannedStart: job.plannedStart,
-          plannedEnd: job.plannedEnd,
-          actualStart,
-          actualEnd,
-          delayReason: job.delayReason,
-          recoveryNote: job.recoveryNote,
-        }),
+        body: JSON.stringify({ tasks: scheduleTasks }),
       }).then(async (response) => {
         if (response.ok) return;
         const body = (await response.json().catch(() => ({}))) as { message?: string };
-        problems.push(body.message || `Không cập nhật được ${job.subject}.`);
-      })];
-    });
-    await Promise.all(scheduleWrites);
-
-    try {
-      await submitSiteDiary({
+        problems.push(body.message || "Không cập nhật được tiến độ.");
+      }) : Promise.resolve(),
+      submitSiteDiary({
         project: projectId,
         date,
         weather,
@@ -404,66 +444,36 @@ export function SiteDay({ projectId }: { projectId: string }) {
             }];
           }),
         ],
-      });
-    } catch (err) {
-      problems.push(err instanceof ApiError ? err.message : "Không lưu được báo cáo ngày.");
-    }
-
-    const measures = jobs.flatMap((job) => {
-      const taskId = taskIds.get(job.id) || job.id;
-      if (taskId.startsWith("head:") || job.isGroup) return [];
-      const qty = parseQuantity(job.qty);
-      if (!Number.isFinite(qty) || qty === 0) return [];
-      const lines = tasks.find((task) => task.name === job.id)?.boq_items || [];
-      const boqId = job.boqId || (lines.length === 1 ? lines[0].name : "");
-      return [submitMeasurement({
-          project: projectId,
-          task: taskId,
-          boq_item: boqId || undefined,
-          quantity: qty,
-          entry_kind: job.accept ? "nghiem_thu" : "thuc_hien",
-          description: job.note || job.subject,
-          date,
-          image_urls: [...job.photos, ...dayPhotos],
-          gps_lat: fix?.lat,
-          gps_lng: fix?.lng,
-          gps_accuracy: fix?.accuracy,
-          client_request_id: `ngay-${projectId}-${job.id}-${date}-${qty}-${job.accept ? "nt" : "th"}`,
-        }).catch((err: unknown) => {
-          problems.push(err instanceof ApiError ? err.message : `Không gửi số của ${job.subject}.`);
-        })];
-    });
-    await Promise.all(measures);
-
-    const marks = workers.flatMap((worker) => {
-      const on = Boolean(present[worker.id]);
-      if (on === Boolean(savedPresent[worker.id])) return [];
-      return [fetch("/api/attendance", {
+      }).catch((err: unknown) => {
+        problems.push(err instanceof ApiError ? err.message : "Không lưu được báo cáo ngày.");
+      }),
+      measureItems.length ? fetch("/api/measurements", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          project_code: projectId,
-          worker_id: worker.id,
-          work_date: date,
-          status: on ? "Có mặt" : "Vắng",
-          start_time: "07:30",
-          end_time: "17:00",
-          note: "Ngày công trường",
-        }),
+        body: JSON.stringify({ items: measureItems }),
       }).then(async (response) => {
-        if (response.ok) return;
-        const body = (await response.json().catch(() => ({}))) as { message?: string };
-        problems.push(body.message || `Không chấm được ${worker.full_name}.`);
-      })];
-    });
-    await Promise.all(marks);
+        const body = (await response.json().catch(() => ({}))) as { message?: string; errors?: string[] };
+        if (!response.ok) problems.push(body.message || "Không gửi được số.");
+        else if (body.errors?.length) problems.push(body.errors.join(" "));
+      }) : Promise.resolve(),
+      marks.length ? fetch("/api/attendance", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_code: projectId, work_date: date, marks }),
+      }).then(async (response) => {
+        const body = (await response.json().catch(() => ({}))) as { message?: string; errors?: string[] };
+        if (!response.ok) problems.push(body.message || "Không chấm được công.");
+        else if (body.errors?.length) problems.push(body.errors.join(" "));
+      }) : Promise.resolve(),
+    ]);
 
     if (problems.length) setError(problems.join(" "));
     else setNotice(jobs.some((job) => { const qty = parseQuantity(job.qty); return Number.isFinite(qty) && qty !== 0; }) ? "Đã lưu ngày. Số đã gõ chờ Xác nhận số." : "Đã lưu ngày.");
-    await load(date);
-    void readReport(span.from, span.to);
     setSaving(false);
+    void load(date);
+    void readReport(span.from, span.to);
   }
 
   const counts = {
@@ -566,8 +576,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
             const done = block.rows.filter((job) => job.mode === "xong").length;
             return (
               <article key={key} className="rounded-2xl bg-white ring-1 ring-slate-200">
-                <button type="button" data-quiet className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left" onClick={() => setOpenIds((rows) => ({ ...rows, [key]: !rows[key] }))}>
-                  <span className="min-w-0 truncate font-semibold text-slate-950">{title}</span>
+                <button type="button" data-quiet className="flex min-h-11 w-full items-start justify-between gap-3 px-3 py-2 text-left" onClick={() => setOpenIds((rows) => ({ ...rows, [key]: !rows[key] }))}>
+                  <span className="min-w-0 flex-1 break-words font-semibold text-slate-950">{title}</span>
                   <span className="shrink-0 text-sm text-slate-500">{block.head ? `${done}/${block.rows.length}` : modeLabel(block.rows[0].mode)} · {open ? "Thu" : "Xổ"}</span>
                 </button>
                 {open ? block.rows.map((job) => {
@@ -575,8 +585,8 @@ export function SiteDay({ projectId }: { projectId: string }) {
                   return (
                     <div key={job.id} className="border-t border-slate-100 px-3 py-2">
                       {block.head ? (
-                        <button type="button" data-quiet className="flex min-h-11 w-full items-center justify-between text-left text-sm" onClick={() => setOpenIds((rows) => ({ ...rows, [job.id]: !rows[job.id] }))}>
-                          <span className="truncate">{job.subject}</span>
+                        <button type="button" data-quiet className="flex min-h-11 w-full items-start justify-between gap-3 py-2 text-left text-sm" onClick={() => setOpenIds((rows) => ({ ...rows, [job.id]: !rows[job.id] }))}>
+                          <span className="min-w-0 flex-1 break-words">{job.subject}</span>
                           <span className="text-slate-500">{modeLabel(job.mode)}</span>
                         </button>
                       ) : null}
@@ -663,7 +673,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
               {album.urls.map((url) => (
                 <a key={url} href={url} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                  <img src={url} alt="" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-cover" />
                 </a>
               ))}
             </div>
@@ -723,13 +733,13 @@ function JobEditor({
   return (
     <div className="space-y-2">
       <p className="text-sm text-slate-500">{job.code}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}{late ? " · trễ" : ""}</p>
-      <div className="flex gap-1" role="group" aria-label={`Trạng thái ${job.subject}`}>
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Trạng thái ${job.subject}`}>
         {(["chua", "dang", "xong"] as Mode[]).map((mode) => (
           <button
             key={mode}
             type="button"
             data-quiet
-            className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
+            className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
             onClick={() => onAsk(job.mode === mode ? null : { id: job.id, mode })}
           >
             {modeLabel(mode)}

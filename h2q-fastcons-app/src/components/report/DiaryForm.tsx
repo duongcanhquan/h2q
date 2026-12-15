@@ -86,6 +86,7 @@ export function DiaryForm({ projectId }: { projectId: string }) {
       setError("Có ảnh lỗi. Xóa ảnh đó hoặc chọn lại.");
       return;
     }
+    if (!window.confirm("Lưu nhật ký này?")) return;
 
     setSubmitting(true);
     try {

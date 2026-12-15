@@ -57,6 +57,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   }, []);
 
   async function post(body: unknown) {
+    if (!window.confirm("Lưu thay đổi giao thầu này?")) return false;
     const res = await fetch("/api/registers/contracts", {
       method: "POST",
       credentials: "include",
@@ -66,13 +67,15 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     if (!res.ok) throw new ApiError(data.message || "Không lưu được.", res.status);
     invalidate("/api/registers/contracts");
+    return true;
   }
 
   async function onParty(event: FormEvent) {
     event.preventDefault();
     setError("");
     try {
-      await post({ kind: "party", ...party });
+      const saved = await post({ kind: "party", ...party });
+      if (!saved) return;
       setParty({ name: "", tax_code: "", phone: "" });
       await reload(true);
     } catch (err) {
@@ -81,6 +84,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   }
 
   async function move(id: string, status: "Active" | "Closed") {
+    if (!window.confirm(status === "Active" ? "Kích hoạt hợp đồng này?" : "Kết thúc hợp đồng này?")) return;
     setError("");
     const res = await fetch("/api/registers/contracts", {
       method: "PATCH",
@@ -98,7 +102,8 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
     event.preventDefault();
     setError("");
     try {
-      await post(order);
+      const saved = await post(order);
+      if (!saved) return;
       setOrder({ ...order, code: "", title: "", description: "", qty: "", rate: "" });
       await reload(true);
     } catch (err) {

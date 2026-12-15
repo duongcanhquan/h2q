@@ -78,53 +78,61 @@ export async function PATCH(request: Request, { params }: Params) {
   const fieldOnly = gate.access.role !== "admin" && !gate.access.duties.includes("quan_ly");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const taskId = String(body?.taskId || "").trim();
-  if (!taskId) return jsonError("Thiếu hạng mục.", 400);
-
-  const dates = {
-    planned_start: dayOrNull(body?.plannedStart),
-    planned_end: dayOrNull(body?.plannedEnd),
-    actual_start: dayOrNull(body?.actualStart),
-    actual_end: dayOrNull(body?.actualEnd),
-  };
-  if (Object.values(dates).includes("invalid")) return jsonError("Ngày không hợp lệ.", 400);
-  const delayReason = String(body?.delayReason || "");
-  const recoveryNote = String(body?.recoveryNote || "");
-  try {
-    assertScheduleSave(
-      {
-        plannedStart: dates.planned_start as string | null,
-        plannedEnd: dates.planned_end as string | null,
-        actualStart: dates.actual_start as string | null,
-        actualEnd: dates.actual_end as string | null,
-        delayReason,
-      },
-      todayInHoChiMinh(),
-    );
-  } catch (err) {
-    return jsonError(err instanceof Error ? err.message : "Tiến độ không hợp lệ.", 400);
+  const jobs = Array.isArray(body?.tasks) ? body.tasks as Record<string, unknown>[] : body ? [body] : [];
+  if (!jobs.length) return jsonError("Thiếu hạng mục.", 400);
+  const today = todayInHoChiMinh();
+  const projectId = found.project.id;
+  const writes = [];
+  for (const item of jobs) {
+    const taskId = String(item.taskId || "").trim();
+    if (!taskId) return jsonError("Thiếu hạng mục.", 400);
+    const dates = {
+      planned_start: dayOrNull(item.plannedStart),
+      planned_end: dayOrNull(item.plannedEnd),
+      actual_start: dayOrNull(item.actualStart),
+      actual_end: dayOrNull(item.actualEnd),
+    };
+    if (Object.values(dates).includes("invalid")) return jsonError("Ngày không hợp lệ.", 400);
+    const delayReason = String(item.delayReason || "");
+    const recoveryNote = String(item.recoveryNote || "");
+    try {
+      assertScheduleSave(
+        {
+          plannedStart: dates.planned_start as string | null,
+          plannedEnd: dates.planned_end as string | null,
+          actualStart: dates.actual_start as string | null,
+          actualEnd: dates.actual_end as string | null,
+          delayReason,
+        },
+        today,
+      );
+    } catch (err) {
+      return jsonError(err instanceof Error ? err.message : "Tiến độ không hợp lệ.", 400);
+    }
+    writes.push(gate.supabase
+      .from("tasks")
+      .update(fieldOnly ? {
+        actual_start: dates.actual_start as string | null,
+        actual_end: dates.actual_end as string | null,
+        delay_reason: delayReason.trim() || null,
+        recovery_note: recoveryNote.trim() || null,
+      } : {
+        planned_start: dates.planned_start as string | null,
+        planned_end: dates.planned_end as string | null,
+        actual_start: dates.actual_start as string | null,
+        actual_end: dates.actual_end as string | null,
+        delay_reason: delayReason.trim() || null,
+        recovery_note: recoveryNote.trim() || null,
+      })
+      .eq("id", taskId)
+      .eq("project_id", projectId)
+      .select("id")
+      .maybeSingle());
   }
 
-  const updated = await gate.supabase
-    .from("tasks")
-    .update(fieldOnly ? {
-      actual_start: dates.actual_start as string | null,
-      actual_end: dates.actual_end as string | null,
-      delay_reason: delayReason.trim() || null,
-      recovery_note: recoveryNote.trim() || null,
-    } : {
-      planned_start: dates.planned_start as string | null,
-      planned_end: dates.planned_end as string | null,
-      actual_start: dates.actual_start as string | null,
-      actual_end: dates.actual_end as string | null,
-      delay_reason: delayReason.trim() || null,
-      recovery_note: recoveryNote.trim() || null,
-    })
-    .eq("id", taskId)
-    .eq("project_id", found.project.id)
-    .select("id")
-    .maybeSingle();
-  if (updated.error) return jsonError(updated.error.message, 400);
-  if (!updated.data) return jsonError("Hạng mục không thuộc công trình này.", 404);
-  return NextResponse.json({ ok: true });
+  const updated = await Promise.all(writes);
+  const failed = updated.find((row) => row.error || !row.data);
+  if (failed?.error) return jsonError(failed.error.message, 400);
+  if (failed) return jsonError("Hạng mục không thuộc công trình này.", 404);
+  return NextResponse.json({ ok: true, count: writes.length });
 }

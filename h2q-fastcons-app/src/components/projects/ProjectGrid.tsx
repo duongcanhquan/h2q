@@ -9,7 +9,6 @@ import {
   Camera,
   FileSpreadsheet,
   FolderKanban,
-  Radio,
   Search,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +23,7 @@ import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { projectCounts, projectShelfRank } from "@/lib/construction/rules";
 import { OpenProject } from "@/components/projects/OpenProject";
+import { LookupField } from "@/components/ui/LookupField";
 
 const PROJECTS_URL = "/api/projects?lite=1";
 
@@ -127,7 +127,6 @@ export function ProjectGrid() {
   const [projects, setProjects] = useState<ProjectRow[]>(() => cachedProjects());
   const [ready, setReady] = useState(() => cachedProjects().length > 0);
   const [progressById, setProgressById] = useState<Record<string, ProjectProgressRow>>({});
-  const [realtimeOn, setRealtimeOn] = useState(false);
   const [error, setError] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [selected, setSelected] = useState("");
@@ -213,10 +212,7 @@ export function ProjectGrid() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      const t = window.setTimeout(() => setRealtimeOn(false), 0);
-      return () => window.clearTimeout(t);
-    }
+    if (!supabase) return;
 
     let cancelled = false;
 
@@ -251,19 +247,13 @@ export function ProjectGrid() {
           setProgressById((prev) => ({ ...prev, [row.project_id]: row }));
         },
       )
-      .subscribe((status) => {
-        setRealtimeOn(status === "SUBSCRIBED");
-      });
+      .subscribe();
 
     return () => {
       cancelled = true;
       void supabase.removeChannel(channel);
     };
   }, []);
-
-  const liveHint = useMemo(() => {
-    return Object.values(progressById).reduce((n, p) => n + (p.pending_count || 0), 0);
-  }, [progressById]);
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -299,17 +289,11 @@ export function ProjectGrid() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-          <Radio className={`size-3.5 ${realtimeOn ? "text-emerald-600" : "text-slate-400"}`} />
-          {realtimeOn ? `Đang nối · ${liveHint} phiếu chờ duyệt` : "Chưa nối kênh cập nhật"}
-        </p>
-        <div className="flex gap-2">
-          {canOpenNew ? (
-            <button type="button" onClick={() => setCreating((open) => !open)} className="btn btn-primary text-sm">{creating ? "Đóng" : "Mở công trình mới"}</button>
-          ) : null}
+      {canOpenNew ? (
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setCreating((open) => !open)} className="btn btn-primary text-sm">{creating ? "Đóng" : "Mở công trình mới"}</button>
         </div>
-      </div>
+      ) : null}
 
       {creating && canOpenNew ? <OpenProject onCreated={(code) => void opened(code)} onClose={() => setCreating(false)} /> : null}
       {error ? <ErrorBanner message={error} /> : null}
@@ -333,22 +317,25 @@ export function ProjectGrid() {
               aria-label="Tìm công trình"
             />
           </label>
-          <div className="flex gap-3 overflow-x-auto pb-2" aria-live="polite">
-            <TreeColumn title="Khách hàng">
+          <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2" aria-live="polite">
+            {openCustomer ? (
+              <button type="button" className="btn btn-secondary min-h-11 w-full text-sm lg:hidden" onClick={() => { setOpenCustomer(""); setSelected(""); }}>← Khách hàng</button>
+            ) : null}
+            <TreeColumn title="Khách hàng" size="side" phone={openCustomer ? "hide" : "show"}>
               {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
               {customerGroups(visible).map(([customer, rows]) => {
                 const on = openCustomer === customer;
                 return (
-                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`flex min-h-11 w-full items-center px-3 text-left text-sm font-semibold text-blue-950 ${on ? "bg-blue-50" : ""}`}>
-                    <span className="min-w-0 flex-1 truncate">{customer}</span>
-                    <span className="ml-2 text-xs font-medium text-blue-800">{rows.length}</span>
+                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm font-semibold text-blue-950 ${on ? "bg-blue-50" : ""}`}>
+                    <span className="min-w-0 flex-1 break-words">{customer}</span>
+                    <span className="shrink-0 text-xs font-medium text-blue-800">{rows.length}</span>
                   </button>
                 );
               })}
             </TreeColumn>
-            {openCustomer ? (
-              <TreeColumn title="Công trình">
-                {shelfBuckets((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || []).map((bucket) => (
+            {openCustomer || query.trim() ? (
+              <TreeColumn title="Công trình" size="jobs" phone="show" compact={Boolean(current)}>
+                {shelfBuckets(query.trim() ? visible : ((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || [])).map((bucket) => (
                   <section key={bucket.label}>
                     <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{bucket.label}</p>
                     {bucket.rows.map((project) => {
@@ -370,7 +357,7 @@ export function ProjectGrid() {
               </TreeColumn>
             ) : null}
             {current ? (
-              <TreeColumn title="Tình trạng" wide>
+              <TreeColumn title="Tình trạng" size="status" phone="show">
                 <ProjectStatus
                   project={current}
                   live={progressById[current.name]}
@@ -411,11 +398,12 @@ function customerGroups(projects: ProjectRow[]) {
   return entries;
 }
 
-function TreeColumn({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+function TreeColumn({ title, size, phone = "show", compact = false, children }: { title: string; size: "side" | "jobs" | "status"; phone?: "show" | "hide"; compact?: boolean; children: ReactNode }) {
+  const width = size === "status" ? "lg:w-0 lg:min-w-[32rem] lg:flex-1" : size === "jobs" ? "lg:w-[24rem] lg:shrink-0" : "lg:w-[18rem] lg:shrink-0";
   return (
-    <section className={`glass-card flex max-h-[calc(100dvh-13rem)] shrink-0 flex-col overflow-hidden ${wide ? "w-[min(24rem,88vw)]" : "w-[min(18rem,82vw)]"}`}>
+    <section className={`glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] ${phone === "hide" ? "max-lg:hidden" : ""} ${width}`}>
       <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "max-lg:max-h-64" : "lg:overflow-y-auto"}`}>{children}</div>
     </section>
   );
 }
@@ -551,6 +539,8 @@ function AdminProject({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [head, setHead] = useState("");
+  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
+  const [customerCreated, setCustomerCreated] = useState(false);
   const [form, setForm] = useState({
     code: project.name,
     name: project.project_name || project.name,
@@ -559,6 +549,17 @@ function AdminProject({
     end: (project.expected_end_date || "").slice(0, 10),
     status: project.status || "Open",
   });
+
+  useEffect(() => {
+    if (!editing) return;
+    const timer = window.setTimeout(() => {
+      void getJson("/api/directory").then((entry) => {
+        const body = (entry.body || {}) as { customers?: { id: string; name: string }[] };
+        if (entry.ok) setCustomers(body.customers || []);
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [editing]);
 
   async function send(path: string, method: string, body?: unknown) {
     const response = await fetch(path, {
@@ -573,6 +574,7 @@ function AdminProject({
   }
 
   async function saveProject() {
+    if (!window.confirm("Lưu thay đổi công trình này?")) return;
     setBusy(true);
     setMessage("");
     try {
@@ -580,6 +582,8 @@ function AdminProject({
         code: form.code,
         name: form.name,
         customer: form.customer,
+        customer_id: customerCreated ? "" : customers.find((item) => item.name === form.customer)?.id || "",
+        new_customer_name: customerCreated ? form.customer : "",
         expected_start_date: form.start,
         expected_end_date: form.end,
         status: form.status,
@@ -609,6 +613,7 @@ function AdminProject({
   async function addHead() {
     const subject = head.trim();
     if (!subject) return;
+    if (!window.confirm("Thêm hạng mục này?")) return;
     setBusy(true);
     setMessage("");
     try {
@@ -624,6 +629,14 @@ function AdminProject({
   }
 
   async function run(action: string) {
+    const ask = action === "start"
+      ? "Bắt đầu chạy công trình này?"
+      : action === "pause"
+        ? "Tạm dừng dự án này?"
+        : action === "resume"
+          ? "Chạy lại dự án này?"
+          : "Lấy hạng mục từ dự toán vào công trình này?";
+    if (!window.confirm(ask)) return;
     setBusy(true);
     setMessage("");
     try {
@@ -686,7 +699,17 @@ function AdminProject({
         <div className="grid gap-2">
           <input className="field text-sm" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} aria-label="Mã" />
           <input className="field text-sm" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} aria-label="Tên" />
-          <input className="field text-sm" value={form.customer} onChange={(event) => setForm({ ...form, customer: event.target.value })} aria-label="Khách hàng" placeholder="Khách hàng" />
+          <LookupField
+            label="Khách hàng"
+            text={form.customer}
+            createKind="customer"
+            options={customers.map((item) => ({ id: item.id, label: item.name }))}
+            onPick={(option) => {
+              setCustomers((rows) => rows.some((row) => row.id === option.id) ? rows : [...rows, { id: option.id, name: option.label }]);
+              setCustomerCreated(false);
+              setForm({ ...form, customer: option.label });
+            }}
+          />
           <input className="field text-sm" type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} aria-label="Bắt đầu" />
           <input className="field text-sm" type="date" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} aria-label="Kết thúc" />
           <select className="field text-sm" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} aria-label="Trạng thái">
@@ -703,9 +726,9 @@ function AdminProject({
       </div>
       <ul>
         {tasks.filter((task) => !task.isGroup).map((task) => (
-          <li key={task.id} className="flex min-h-11 items-center justify-between gap-2 text-sm">
-            <span className="min-w-0 truncate">{task.subject}</span>
-            <button type="button" className="shrink-0 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
+          <li key={task.id} className="flex min-h-11 items-center justify-between gap-2 py-1 text-sm">
+            <span className="min-w-0 flex-1 break-words">{task.subject}</span>
+            <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-3 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
           </li>
         ))}
       </ul>
