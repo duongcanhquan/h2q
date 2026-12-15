@@ -14,7 +14,7 @@ function loginError(err: unknown) {
 
 function safeNext(raw: string | null) {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
-    return "/dashboard";
+    return "/overview";
   }
   return raw;
 }

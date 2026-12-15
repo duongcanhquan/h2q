@@ -17,6 +17,7 @@ import {
   Mail,
   Menu,
   ShieldCheck,
+  User,
   Users,
   Wallet,
   Warehouse,
@@ -28,6 +29,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { warm, warmShell } from "@/lib/api/cache";
 
 const PREFETCH: Record<string, string[]> = {
+  "/overview": ["/api/admin/overview"],
   "/dashboard": ["/api/projects"],
   "/surveys": ["/api/surveys"],
   "/approvals": ["/api/approvals"],
@@ -58,7 +60,7 @@ type NavItem = { href: string; label: string; icon: typeof Home };
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Hệ thống",
+    label: "Tổng quan",
     items: [{ href: "/overview", label: "Bảng điều khiển", icon: BarChart3 }],
   },
   {
@@ -99,6 +101,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Chung",
     items: [
+      { href: "/account", label: "Tài khoản", icon: User },
       { href: "/guide", label: "Hướng dẫn", icon: BookOpen },
       { href: "/audit", label: "Kiểm toán", icon: ShieldCheck },
     ],
@@ -142,9 +145,10 @@ function sectionFor(pathname: string) {
 }
 
 const PHONE_TABS: NavItem[] = [
+  { href: "/overview", label: "Tổng quan", icon: BarChart3 },
   { href: "/dashboard", label: "Công trình", icon: Home },
   { href: "/approvals", label: "Duyệt phiếu", icon: CheckSquare },
-  { href: "/stock", label: "Kho", icon: Warehouse },
+  { href: "/account", label: "Tài khoản", icon: User },
 ];
 
 function phoneTabOn(pathname: string, href: string) {

@@ -11,6 +11,7 @@ export type ProfileRow = {
   id: string;
   email: string | null;
   full_name: string | null;
+  avatar_url?: string | null;
   app_role: string;
   can_quote: boolean;
   duties?: string[];
@@ -607,6 +608,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      save_my_profile: {
+        Args: { p_name: string; p_avatar: string | null };
+        Returns: undefined;
+      };
       decide_measurement: {
         Args: { p_id: string; p_action: string; p_reason?: string | null };
         Returns: Json;

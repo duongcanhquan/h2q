@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { dutyLabel, type Duty } from "@/lib/construction/duties";
 import { scheduleMark, todayInHoChiMinh, workShift } from "@/lib/construction/rules";
-import { addToLedger, emptyLedger, jsonError } from "@/lib/data/field";
-import { requireAdmin } from "@/lib/data/people";
+import { addToLedger, emptyLedger, jsonError, requireUser } from "@/lib/data/field";
+import { assignedIds, loadAccess } from "@/lib/data/people";
 import type { MeasurementRecord, ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -24,35 +25,61 @@ const FIELD_LABEL: Record<string, string> = {
   khong_lam: "Không làm",
 };
 
+function inScope(scope: Set<string> | null, projectId: string | null | undefined) {
+  if (!scope) return true;
+  return Boolean(projectId && scope.has(projectId));
+}
+
 export async function GET() {
-  const gate = await requireAdmin();
+  const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
-  const { supabase } = gate;
+  const { supabase, user } = gate;
   const today = todayInHoChiMinh();
+  const monthStart = `${today.slice(0, 8)}01`;
   try {
-    const [projects, tasks, boq, slips, surveys, people, attendance] = await Promise.all([
+    const access = await loadAccess(supabase, user.id);
+    const scope = await assignedIds(supabase, user.id);
+    const company = access.role === "admin";
+    const seesPeople = company || access.duties.includes("nhan_su");
+    const seesMoney = company || access.duties.includes("ke_toan");
+    const [projects, tasks, boq, slips, surveys, attendance, profile, workers, certificates, directory, memberships] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
       supabase.from("tasks").select("project_id, code, subject, is_group, planned_end, actual_end").eq("is_group", false),
       supabase.from("boq_items").select("project_id, planned_qty"),
       supabase.from("measurements").select("project_id, quantity, entry_kind, approval_status").in("approval_status", ["Approved", "Pending Approval"]),
-      supabase.from("surveys").select("status"),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase.from("attendance").select("status, start_time, end_time").eq("work_date", today),
+      supabase.from("surveys").select("status, project_id"),
+      supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").gte("work_date", monthStart).lte("work_date", today),
+      supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
+      supabase.from("workers").select("id").eq("profile_id", user.id),
+      seesMoney
+        ? supabase.from("payment_certificates").select("project_id, status, net").in("status", ["draft", "submitted"])
+        : Promise.resolve({ data: [], error: null }),
+      seesPeople
+        ? supabase.from("profiles").select("id, app_role, duties")
+        : Promise.resolve({ data: [], error: null }),
+      seesPeople
+        ? supabase.from("project_members").select("user_id")
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (projects.error) return jsonError(projects.error.message, 400);
     if (tasks.error) return jsonError(tasks.error.message, 400);
     if (boq.error) return jsonError(boq.error.message, 400);
     if (slips.error) return jsonError(slips.error.message, 400);
-    const sites = (projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name" | "status" | "customer">[];
+
+    const sites = ((projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name" | "status" | "customer">[])
+      .filter((site) => inScope(scope, site.id));
+    const siteIds = new Set(sites.map((site) => site.id));
     const nameOf = new Map(sites.map((site) => [site.id, site]));
 
     const planned = new Map<string, number>();
-    for (const row of (boq.error ? [] : boq.data || []) as { project_id: string; planned_qty: number }[]) {
+    for (const row of (boq.data || []) as { project_id: string; planned_qty: number }[]) {
+      if (!siteIds.has(row.project_id)) continue;
       planned.set(row.project_id, (planned.get(row.project_id) || 0) + Number(row.planned_qty || 0));
     }
     const done = new Map<string, ReturnType<typeof emptyLedger>>();
     const pendingByProject = new Map<string, number>();
-    for (const row of (slips.error ? [] : slips.data || []) as Pick<MeasurementRecord, "project_id" | "quantity" | "entry_kind" | "approval_status">[]) {
+    for (const row of (slips.data || []) as Pick<MeasurementRecord, "project_id" | "quantity" | "entry_kind" | "approval_status">[]) {
+      if (!siteIds.has(row.project_id)) continue;
       if (row.approval_status === "Pending Approval") {
         pendingByProject.set(row.project_id, (pendingByProject.get(row.project_id) || 0) + 1);
       }
@@ -77,7 +104,8 @@ export async function GET() {
       })
       .sort((a, b) => a.percent - b.percent);
 
-    const lateAll = ((tasks.error ? [] : tasks.data || []) as Pick<TaskRecord, "project_id" | "code" | "subject" | "planned_end" | "actual_end">[])
+    const lateAll = ((tasks.data || []) as Pick<TaskRecord, "project_id" | "code" | "subject" | "planned_end" | "actual_end">[])
+      .filter((task) => siteIds.has(task.project_id))
       .map((task) => {
         const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
         const site = nameOf.get(task.project_id);
@@ -94,39 +122,114 @@ export async function GET() {
       .slice(0, 8);
 
     const fieldCount = new Map<string, number>();
-    for (const row of (surveys.error ? [] : surveys.data || []) as { status: string }[]) {
+    for (const row of (surveys.error ? [] : surveys.data || []) as { status: string; project_id: string | null }[]) {
+      if (!inScope(scope, row.project_id)) continue;
       const label = FIELD_LABEL[row.status] || row.status;
       fieldCount.set(label, (fieldCount.get(label) || 0) + 1);
     }
 
-    let shift = { present: 0, late: 0, overtime: 0, absent: 0, ready: !attendance.error };
-    if (!attendance.error) {
-      for (const row of (attendance.data || []) as { status: string; start_time: string | null; end_time: string | null }[]) {
-        if (row.status === "Vắng") {
-          shift.absent += 1;
-          continue;
-        }
-        shift.present += 1;
-        if (row.start_time && row.end_time) {
-          try {
-            const mark = workShift(String(row.start_time).slice(0, 5), String(row.end_time).slice(0, 5));
-            if (mark.late) shift.late += 1;
-            if (mark.overtimeMinutes > 0) shift.overtime += 1;
-          } catch {
-            shift.ready = false;
-          }
+    type ShiftRow = { project_id: string; worker_id: string; status: string; start_time: string | null; end_time: string | null; checked_at: string | null; work_date: string };
+    const shifts = (attendance.error ? [] : attendance.data || []) as ShiftRow[];
+    let todayShift = { present: 0, late: 0, overtime: 0, absent: 0, ready: !attendance.error };
+    for (const row of shifts) {
+      if (row.work_date !== today || !siteIds.has(row.project_id)) continue;
+      if (row.status === "Vắng") {
+        todayShift.absent += 1;
+        continue;
+      }
+      todayShift.present += 1;
+      if (row.start_time && row.end_time) {
+        try {
+          const mark = workShift(String(row.start_time).slice(0, 5), String(row.end_time).slice(0, 5));
+          if (mark.late) todayShift.late += 1;
+          if (mark.overtimeMinutes > 0) todayShift.overtime += 1;
+        } catch {
+          todayShift.ready = false;
         }
       }
     }
 
+    const workerIds = new Set(((workers.error ? [] : workers.data || []) as { id: string }[]).map((row) => row.id));
+    const mineShift = { present: 0, absent: 0, late: 0, overtimeMinutes: 0, unconfirmed: 0, ready: !attendance.error && !workers.error };
+    for (const row of shifts) {
+      if (!workerIds.has(row.worker_id)) continue;
+      if (row.status === "Vắng") {
+        mineShift.absent += 1;
+        continue;
+      }
+      mineShift.present += 1;
+      if (!row.checked_at) mineShift.unconfirmed += 1;
+      if (row.start_time && row.end_time) {
+        try {
+          const mark = workShift(String(row.start_time).slice(0, 5), String(row.end_time).slice(0, 5));
+          if (mark.late) mineShift.late += 1;
+          mineShift.overtimeMinutes += mark.overtimeMinutes;
+        } catch {
+          mineShift.ready = false;
+        }
+      }
+    }
+
+    let money: { open: number; net: number } | null = null;
+    if (seesMoney && !certificates.error) {
+      let open = 0;
+      let net = 0;
+      for (const row of (certificates.data || []) as { project_id: string; net: number }[]) {
+        if (!siteIds.has(row.project_id)) continue;
+        open += 1;
+        net += Math.round(Number(row.net || 0));
+      }
+      money = { open, net };
+    }
+
+    let roster: { admins: number; people: number; unassigned: number; duties: { label: string; count: number }[] } | null = null;
+    if (seesPeople && !directory.error && !memberships.error) {
+      const assigned = new Set(((memberships.data || []) as { user_id: string }[]).map((row) => row.user_id));
+      const dutyCount = new Map<Duty, number>();
+      let admins = 0;
+      let unassigned = 0;
+      for (const row of (directory.data || []) as { id: string; app_role: string; duties: string[] | null }[]) {
+        if (row.app_role === "admin") {
+          admins += 1;
+          continue;
+        }
+        if (!assigned.has(row.id)) unassigned += 1;
+        for (const duty of row.duties || []) {
+          if (duty === "thi_cong" || duty === "kiem_soat" || duty === "quan_ly" || duty === "bao_gia" || duty === "ke_toan" || duty === "nhan_su") {
+            dutyCount.set(duty, (dutyCount.get(duty) || 0) + 1);
+          }
+        }
+      }
+      roster = {
+        admins,
+        people: (directory.data || []).length,
+        unassigned,
+        duties: [...dutyCount.entries()].map(([duty, count]) => ({ label: dutyLabel(duty), count })),
+      };
+    }
+
+    const me = (profile.data || {}) as { full_name?: string | null; email?: string | null };
     const pendingTotal = [...pendingByProject.values()].reduce((sum, count) => sum + count, 0);
     return NextResponse.json({
+      company,
+      viewer: {
+        full_name: me.full_name || user.email || "",
+        email: me.email || user.email || "",
+        role: access.role,
+        duties: access.role === "admin" ? ["Admin"] : access.duties.map((duty) => dutyLabel(duty)),
+        opensProjects: company || access.duties.includes("thi_cong"),
+      },
+      mine: {
+        linked: workerIds.size > 0,
+        month: monthStart.slice(0, 7),
+        projects: sites.map((site) => ({ code: site.code, name: site.name })),
+        ...mineShift,
+      },
       cards: {
         sites: sites.length,
         openSites: statusCount.get("Đang thi công") || 0,
         pendingSlips: pendingTotal,
         lateTasks: lateAll.length,
-        people: people.count || 0,
       },
       statuses: [...statusCount.entries()].map(([label, count]) => ({ label, count })),
       progress: progress.slice(0, 12),
@@ -135,7 +238,9 @@ export async function GET() {
       lateMore: Math.max(0, lateAll.length - late.length),
       pending,
       field: [...fieldCount.entries()].map(([label, count]) => ({ label, count })),
-      attendance: attendance.error ? null : shift,
+      attendance: attendance.error ? null : todayShift,
+      roster,
+      money,
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được bảng điều khiển.", 400);

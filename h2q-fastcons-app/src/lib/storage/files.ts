@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "crypto";
 import { createSupabaseServer, verifySession } from "@/lib/supabase/server";
 
-const FOLDERS = ["vat-lieu", "cong-nhan", "cong-trinh", "tien-do", "hoa-don", "tep", "hien-truong"] as const;
+const FOLDERS = ["vat-lieu", "cong-nhan", "cong-trinh", "tien-do", "hoa-don", "tep", "hien-truong", "dai-dien"] as const;
 export type FileFolder = (typeof FOLDERS)[number];
 
 export function fileFolder(value: string | null | undefined): FileFolder {

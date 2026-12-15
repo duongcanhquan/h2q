@@ -146,7 +146,7 @@ export function UserAdmin() {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <p className="text-sm text-slate-600">
-        Tích đúng việc của từng người. Admin có mọi ô. Phân công công trình quyết định người đó vào công trình nào. Ô kiểm soát chỉ duyệt phiếu của công trình được giao.
+        Admin sửa được mọi tài khoản, kể cả tài khoản admin, và luôn mở đủ chức năng. Tài khoản thường chỉ làm đúng ô được tích và công trình được phân công.
       </p>
       <button
         type="button"
@@ -226,11 +226,16 @@ export function UserAdmin() {
                       type="checkbox"
                       className="mt-1 size-4"
                       checked={form.app_role === "admin" || form.duties.includes(item.id)}
-                      disabled={form.app_role === "admin"}
-                      onChange={(e) => setForm({
-                        ...form,
-                        duties: e.target.checked ? [...form.duties, item.id] : form.duties.filter((duty) => duty !== item.id),
-                      })}
+                      onChange={(e) => {
+                        if (form.app_role === "admin") {
+                          setError("Admin đang mở mọi chức năng. Bỏ ô Admin nếu muốn chọn từng chức năng.");
+                          return;
+                        }
+                        setForm({
+                          ...form,
+                          duties: e.target.checked ? [...form.duties, item.id] : form.duties.filter((duty) => duty !== item.id),
+                        });
+                      }}
                     />
                     <span>
                       <span className="font-medium text-slate-900">{item.label}.</span> {item.detail}

@@ -54,7 +54,7 @@ export async function proxy(request: NextRequest) {
 
 function redirectToLogin(request: NextRequest, pathname = request.nextUrl.pathname) {
   const login = new URL("/login", request.url);
-  login.searchParams.set("next", pathname === "/" ? "/dashboard" : pathname);
+  login.searchParams.set("next", pathname === "/" ? "/overview" : pathname);
   return NextResponse.redirect(login);
 }
 

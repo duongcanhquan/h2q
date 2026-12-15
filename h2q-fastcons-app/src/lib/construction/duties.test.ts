@@ -26,6 +26,8 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   assert.equal(canOpenPath("engineer", ["nhan_su"], "/audit"), false);
   assert.equal(canOpenPath("admin", [], "/audit"), true);
   assert.equal(canOpenPath("admin", [], "/overview"), true);
-  assert.equal(canOpenPath("engineer", ["quan_ly", "kiem_soat", "ke_toan"], "/overview"), false);
+  assert.equal(canOpenPath("engineer", ["quan_ly", "kiem_soat", "ke_toan"], "/overview"), true);
+  assert.equal(canOpenPath("engineer", [], "/overview"), true);
   assert.equal(canOpenPath("engineer", [], "/guide"), true);
+  assert.equal(canOpenPath("engineer", [], "/account"), true);
 });

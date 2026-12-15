@@ -5,7 +5,7 @@ export default function OverviewPage() {
   return (
     <AppShell
       title="Bảng điều khiển"
-      subtitle="Số của toàn hệ thống. Chỉ admin thấy màn này. Công trình từng người vẫn nằm ở mục Công trình, đúng phần được phân công."
+      subtitle="Admin thấy cả công ty. Kỹ sư, quản lý, kế toán và nhân sự thấy công trình được phân công, cùng phần nhân sự của chính mình."
       wide
     >
       <SystemBoard />

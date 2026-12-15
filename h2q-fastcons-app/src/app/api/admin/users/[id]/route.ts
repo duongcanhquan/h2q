@@ -47,9 +47,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (password && password.length < 6) return jsonError("Mật khẩu mới cần ít nhất 6 ký tự.", 400);
 
   try {
-    const existing = await gate.supabase.from("profiles").select("id, app_role").eq("id", id).maybeSingle();
+    const existing = await gate.supabase.from("profiles").select("id, app_role, email").eq("id", id).maybeSingle();
     if (existing.error) return jsonError(existing.error.message, 400);
-    const row = existing.data as Pick<ProfileRow, "id" | "app_role"> | null;
+    const row = existing.data as Pick<ProfileRow, "id" | "app_role" | "email"> | null;
     if (!row) return jsonError("Không tìm thấy người dùng.", 404);
     if (actor.role !== "admin" && row.app_role === "admin") return jsonError("Không sửa được tài khoản admin.", 403);
     if (row.app_role === "admin" && role !== "admin" && (await adminCount(gate.supabase)) <= 1) {
@@ -60,14 +60,17 @@ export async function PATCH(request: Request, { params }: Params) {
     const assignments = parseAssignments(body?.assignments, new Set(directory.projects.map((item) => item.id)));
     if (typeof assignments === "string") return jsonError(assignments, 400);
 
-    const admin = createSupabaseAdmin();
-    const authPatch: { email: string; password?: string; user_metadata: { full_name: string } } = {
-      email,
-      user_metadata: { full_name: fullName },
-    };
-    if (password) authPatch.password = password;
-    const updatedAuth = await admin.auth.admin.updateUserById(id, authPatch);
-    if (updatedAuth.error) return jsonError(authFailure(updatedAuth.error.message), 400);
+    const loginChange = Boolean(password) || email !== String(row.email || "").trim().toLowerCase();
+    if (loginChange) {
+      const admin = createSupabaseAdmin();
+      const authPatch: { email: string; password?: string; user_metadata: { full_name: string } } = {
+        email,
+        user_metadata: { full_name: fullName },
+      };
+      if (password) authPatch.password = password;
+      const updatedAuth = await admin.auth.admin.updateUserById(id, authPatch);
+      if (updatedAuth.error) return jsonError(authFailure(updatedAuth.error.message), 400);
+    }
 
     const profile = await gate.supabase
       .from("profiles")
