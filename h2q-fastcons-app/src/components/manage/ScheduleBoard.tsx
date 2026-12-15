@@ -32,7 +32,8 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState(initialProject);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [admin, setAdmin] = useState(false);
+  const [canPlan, setCanPlan] = useState(false);
+  const [canActual, setCanActual] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
@@ -55,8 +56,12 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
     const body = (list.body || {}) as { message?: string; projects?: Project[] };
     if (!list.ok) throw new ApiError(body.message || "Không tải được công trình.", list.status);
     const rows = body.projects || [];
+    const sessionBody = (session.body || {}) as { app_role?: string; duties?: string[] };
+    const duties = Array.isArray(sessionBody.duties) ? sessionBody.duties : [];
+    const plan = sessionBody.app_role === "admin" || duties.includes("quan_ly");
     setProjects(rows);
-    setAdmin(((session.body || {}) as { app_role?: string }).app_role === "admin");
+    setCanPlan(plan);
+    setCanActual(plan || duties.includes("thi_cong"));
     setProject((current) => (rows.some((row) => row.name === current) ? current : rows[0]?.name || ""));
   }
 
@@ -163,14 +168,14 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
                 </div>
               ) : null}
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <DateField label="Bắt đầu kế hoạch" value={task.plannedStart} disabled={!admin} onChange={(value) => edit(task.id, { plannedStart: value })} />
-                <DateField label="Kết thúc kế hoạch" value={task.plannedEnd} disabled={!admin} onChange={(value) => edit(task.id, { plannedEnd: value })} />
-                <DateField label="Bắt đầu thực tế" value={task.actualStart} disabled={!admin} onChange={(value) => edit(task.id, { actualStart: value })} />
-                <DateField label="Kết thúc thực tế" value={task.actualEnd} disabled={!admin} onChange={(value) => edit(task.id, { actualEnd: value })} />
-                <input className="field" placeholder="Lý do trễ, nếu trễ" disabled={!admin} value={task.delayReason || ""} onChange={(event) => edit(task.id, { delayReason: event.target.value })} />
-                <input className="field" placeholder="Biện pháp khắc phục" disabled={!admin} value={task.recoveryNote || ""} onChange={(event) => edit(task.id, { recoveryNote: event.target.value })} />
+                <DateField label="Bắt đầu kế hoạch" value={task.plannedStart} disabled={!canPlan} onChange={(value) => edit(task.id, { plannedStart: value })} />
+                <DateField label="Kết thúc kế hoạch" value={task.plannedEnd} disabled={!canPlan} onChange={(value) => edit(task.id, { plannedEnd: value })} />
+                <DateField label="Bắt đầu thực tế" value={task.actualStart} disabled={!canActual} onChange={(value) => edit(task.id, { actualStart: value })} />
+                <DateField label="Kết thúc thực tế" value={task.actualEnd} disabled={!canActual} onChange={(value) => edit(task.id, { actualEnd: value })} />
+                <input className="field" placeholder="Lý do trễ, nếu trễ" disabled={!canActual} value={task.delayReason || ""} onChange={(event) => edit(task.id, { delayReason: event.target.value })} />
+                <input className="field" placeholder="Biện pháp khắc phục" disabled={!canActual} value={task.recoveryNote || ""} onChange={(event) => edit(task.id, { recoveryNote: event.target.value })} />
               </div>
-              {admin ? (
+              {canActual ? (
                 <button type="button" className="btn btn-primary mt-3" disabled={busyId === task.id} onClick={() => void save(task)}>
                   {busyId === task.id ? <Loader2 className="size-4 animate-spin" /> : null}
                   Lưu tiến độ

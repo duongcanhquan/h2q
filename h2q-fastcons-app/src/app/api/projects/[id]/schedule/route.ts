@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { requireDuty } from "@/lib/data/people";
+import { requireAnyDuty } from "@/lib/data/people";
 import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
@@ -63,12 +63,18 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requireDuty("quan_ly");
+  const gate = await requireAnyDuty(["thi_cong", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const ref = decodeURIComponent((await params).id);
   const found = await projectByRef(gate.supabase, ref);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
+  const fieldOnly = gate.access.role !== "admin" && !gate.access.duties.includes("quan_ly");
+  if (fieldOnly) {
+    const member = await gate.supabase.from("project_members").select("project_id").eq("project_id", found.project.id).eq("user_id", gate.user.id).maybeSingle();
+    if (member.error) return jsonError(member.error.message, 400);
+    if (!member.data) return jsonError("Bạn không được cập nhật tiến độ công trình này.", 403);
+  }
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const taskId = String(body?.taskId || "").trim();
@@ -100,7 +106,12 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const updated = await gate.supabase
     .from("tasks")
-    .update({
+    .update(fieldOnly ? {
+      actual_start: dates.actual_start as string | null,
+      actual_end: dates.actual_end as string | null,
+      delay_reason: delayReason.trim() || null,
+      recovery_note: recoveryNote.trim() || null,
+    } : {
       planned_start: dates.planned_start as string | null,
       planned_end: dates.planned_end as string | null,
       actual_start: dates.actual_start as string | null,

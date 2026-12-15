@@ -3,9 +3,16 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
+import { getJson, invalidate } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, PhotoReview, prepareImage } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, PeoplePicker, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
+
+type Focus =
+  | { kind: "finding"; id: string }
+  | { kind: "add"; areaId: string }
+  | { kind: "area"; id: string }
+  | { kind: "note" };
 
 
 export function InspectionBoard({ id }: { id: string }) {
@@ -14,22 +21,24 @@ export function InspectionBoard({ id }: { id: string }) {
   const [assignees, setAssignees] = useState<string[]>([]);
   const [approach, setApproach] = useState("");
   const [areaName, setAreaName] = useState("");
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function load() {
-    const [detailRes, listRes] = await Promise.all([
-      fetch(`/api/surveys/${id}`, { credentials: "include" }),
-      fetch("/api/surveys", { credentials: "include" }),
-    ]);
-    const data = (await detailRes.json().catch(() => ({}))) as Pack & { message?: string };
-    if (!detailRes.ok) throw new ApiError(data.message || "Không tải được gói.", detailRes.status);
-    const list = (await listRes.json().catch(() => ({}))) as { staff?: Staff[] };
+  async function load(force = false) {
+    const detail = await getJson(`/api/surveys/${id}?scope=field`, force);
+    const data = (detail.body || {}) as Pack & { message?: string };
+    if (!detail.ok) throw new ApiError(data.message || "Không tải được gói.", detail.status);
     setPack(data);
     setApproach(data.survey.approach || "");
     setAssignees(data.assignees || []);
-    if (listRes.ok) setStaff(list.staff || []);
+    if (data.viewer.manager) {
+      void getJson("/api/surveys").then((list) => {
+        const body = (list.body || {}) as { staff?: Staff[] };
+        if (list.ok) setStaff(body.staff || []);
+      });
+    }
   }
 
   useEffect(() => {
@@ -47,9 +56,28 @@ export function InspectionBoard({ id }: { id: string }) {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thực hiện được.");
     } finally {
-      await load().catch(() => undefined);
+      invalidate("/api/surveys");
+      await load(true).catch(() => undefined);
       setBusy(false);
     }
+  }
+
+  useEffect(() => {
+    if (!pack) return;
+    setFocus((current) => {
+      if (current?.kind === "finding" && pack.findings.some((finding) => finding.id === current.id)) return current;
+      if (current?.kind === "add" && (pack.areas || []).some((area) => area.id === current.areaId)) return current;
+      if (current?.kind === "area" && (pack.areas || []).some((area) => area.id === current.id)) return current;
+      if (current?.kind === "note") return current;
+      if (pack.findings[0]) return { kind: "finding", id: pack.findings[0].id };
+      if (pack.areas?.[0]) return { kind: "add", areaId: pack.areas[0].id };
+      return { kind: "note" };
+    });
+  }, [pack]);
+
+  function pick(next: Focus) {
+    setFocus(next);
+    window.requestAnimationFrame(() => document.getElementById("survey-detail")?.scrollIntoView({ block: "nearest" }));
   }
 
   if (loading || !pack) {
@@ -58,6 +86,7 @@ export function InspectionBoard({ id }: { id: string }) {
 
   const open = pack.survey.status === "mo";
   const viewer = pack.viewer;
+  const selectedFinding = focus?.kind === "finding" ? pack.findings.find((finding) => finding.id === focus.id) : undefined;
 
   return (
     <div className="space-y-4">
@@ -71,51 +100,84 @@ export function InspectionBoard({ id }: { id: string }) {
         </div>
       ) : null}
 
-      {open ? (
-        <p className="text-sm text-slate-700">Thêm khu vực, rồi trong khu vực đó ghi vấn đề và gửi ảnh ngay ở khung vàng. Không nhập đơn giá ở màn này.</p>
-      ) : null}
-      {open ? (
-        <form
-          className="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              await sendSurvey(`/api/surveys/${id}`, { action: "area", name: areaName });
-              setAreaName("");
-            });
-          }}
-        >
-          <label className="min-w-0 flex-1 space-y-1 text-sm text-slate-700">Khu vực<input className="field" placeholder="Ví dụ Tầng 1, Móng, Mái" value={areaName} onChange={(e) => setAreaName(e.target.value)} required /></label>
-          <button className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy}>{busy ? "Đang lưu…" : "Thêm khu vực"}</button>
-        </form>
-      ) : null}
-
-      {(pack.areas || []).map((area) => (
-        <section key={area.id} className="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-slate-900">{area.name}</h3>
-            {open ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <AreaRename id={id} area={area} busy={busy} onRun={run} />
-                <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => { if (!window.confirm(`Xóa khu vực ${area.name}? Vấn đề và ảnh trong khu vực cũng bị xóa.`)) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "delete_area", areaId: area.id }).then(() => undefined)); }}>Xóa khu vực</button>
-              </div>
-            ) : null}
-          </div>
-          {pack.findings.filter((finding) => finding.areaId === area.id).map((finding) => (
-            <FindingCard key={finding.id} surveyId={id} finding={finding} areas={pack.areas || []} open={open} busy={busy} onRun={run} />
-          ))}
-          {open ? <AddFinding surveyId={id} areaId={area.id} areaName={area.name} busy={busy} onRun={run} /> : null}
+      <div className="grid items-start gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="max-h-[38vh] overflow-y-auto rounded-2xl bg-white p-2 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:max-h-[calc(100vh-7rem)]">
+          <p className="px-2 py-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Vấn đề</p>
+          <ul className="space-y-2">
+            {(pack.areas || []).map((area) => (
+              <li key={area.id}>
+                <button type="button" onClick={() => pick({ kind: "area", id: area.id })} className={`flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-bold ${focus?.kind === "area" && focus.id === area.id ? "bg-slate-900 text-white" : "text-slate-900"}`}>
+                  {area.name}
+                </button>
+                <ul className="space-y-1 pl-2">
+                  {pack.findings.filter((finding) => finding.areaId === area.id).map((finding) => {
+                    const on = focus?.kind === "finding" && focus.id === finding.id;
+                    return (
+                      <li key={finding.id}>
+                        <button type="button" onClick={() => pick({ kind: "finding", id: finding.id })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-sm ${on ? "bg-amber-500 font-semibold text-slate-950" : "text-slate-800 hover:bg-slate-50"}`}>
+                          <span className="truncate">{finding.title}</span>
+                          <span className="shrink-0 text-xs">{finding.photos.length} ảnh</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {open ? (
+                  <button type="button" onClick={() => pick({ kind: "add", areaId: area.id })} className="min-h-10 px-2 text-sm font-semibold text-amber-800">+ Thêm vấn đề</button>
+                ) : null}
+              </li>
+            ))}
+            {pack.findings.filter((finding) => !finding.areaId).map((finding) => (
+              <li key={finding.id}>
+                <button type="button" onClick={() => pick({ kind: "finding", id: finding.id })} className="flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm">{finding.title}</button>
+              </li>
+            ))}
+          </ul>
+          {open ? (
+            <form
+              className="mt-2 space-y-2 border-t border-slate-200 p-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(async () => {
+                  const saved = (await sendSurvey(`/api/surveys/${id}`, { action: "area", name: areaName })) as { id?: string };
+                  setAreaName("");
+                  if (saved.id) setFocus({ kind: "add", areaId: saved.id });
+                });
+              }}
+            >
+              <input className="field" placeholder="Thêm khu vực" aria-label="Tên khu vực" value={areaName} onChange={(e) => setAreaName(e.target.value)} required />
+              <button className="min-h-11 w-full rounded-xl bg-slate-900 text-sm font-semibold text-white" disabled={busy}>{busy ? "Đang lưu…" : "Thêm khu vực"}</button>
+            </form>
+          ) : null}
+          <button type="button" onClick={() => pick({ kind: "note" })} className={`mt-1 flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-semibold ${focus?.kind === "note" ? "bg-slate-900 text-white" : "text-slate-800"}`}>Cách triển khai</button>
+        </aside>
+        <section id="survey-detail" className="min-w-0">
+          {selectedFinding ? (
+            <FindingCard surveyId={id} finding={selectedFinding} areas={pack.areas || []} open={open} busy={busy} onRun={run} />
+          ) : null}
+          {focus?.kind === "add" && open ? (
+            <AddFinding surveyId={id} areaId={focus.areaId} areaName={(pack.areas || []).find((area) => area.id === focus.areaId)?.name || ""} busy={busy} onRun={run} />
+          ) : null}
+          {focus?.kind === "area" ? (
+            <div className="space-y-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <h3 className="font-semibold text-slate-900">{(pack.areas || []).find((area) => area.id === focus.id)?.name}</h3>
+              {open && (pack.areas || []).some((area) => area.id === focus.id) ? (
+                <>
+                  <AreaRename id={id} area={(pack.areas || []).find((area) => area.id === focus.id)!} busy={busy} onRun={run} />
+                  <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => { const area = (pack.areas || []).find((item) => item.id === focus.id); if (!area || !window.confirm(`Xóa khu vực ${area.name}? Vấn đề và ảnh trong khu vực cũng bị xóa.`)) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "delete_area", areaId: area.id }).then(() => undefined)); }}>Xóa khu vực</button>
+                </>
+              ) : <p className="text-sm text-slate-600">Bấm một vấn đề trong khu vực để xem báo cáo.</p>}
+            </div>
+          ) : null}
+          {focus?.kind === "note" ? (
+            <label className="block space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <span className="text-sm font-semibold text-slate-800">Cách thức triển khai chung</span>
+              <textarea className="field min-h-28" value={approach} onChange={(e) => setApproach(e.target.value)} readOnly={!open} />
+              {open ? <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined))}>{busy ? "Đang lưu…" : "Lưu cách triển khai"}</button> : null}
+            </label>
+          ) : null}
         </section>
-      ))}
-
-      {pack.findings.filter((finding) => !finding.areaId).map((finding) => (
-        <FindingCard key={finding.id} surveyId={id} finding={finding} areas={pack.areas || []} open={open} busy={busy} onRun={run} />
-      ))}
-
-      <label className="block space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <span className="text-sm font-semibold text-slate-800">Cách thức triển khai chung</span>
-        <textarea className="field min-h-28" value={approach} onChange={(e) => setApproach(e.target.value)} readOnly={!open} />
-      </label>
+      </div>
       {open ? (
         <div className="space-y-2">
           {inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, viewer.manager).length ? (
@@ -125,10 +187,7 @@ export function InspectionBoard({ id }: { id: string }) {
           ) : (
             <p className="text-sm text-slate-700">Đủ khu vực, ảnh và cách triển khai. Có thể gửi cho quản lý.</p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy} onClick={() => run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined))}>{busy ? "Đang lưu…" : "Lưu cách triển khai"}</button>
-            <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} aria-busy={busy} onClick={() => run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); })}>{busy ? "Đang gửi…" : "Gửi kiểm tra"}</button>
-          </div>
+          <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} aria-busy={busy} onClick={() => run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); })}>{busy ? "Đang gửi…" : "Gửi kiểm tra"}</button>
         </div>
       ) : null}
       {viewer.manager && pack.survey.status === "da_gui" ? (

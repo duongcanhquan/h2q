@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
+import { getJson } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { parseQuantity, quoteLineAmount } from "@/lib/construction/rules";
 import { PhotoReview } from "@/components/media/PhotoReview";
@@ -24,19 +25,20 @@ export function PackageQuoteBoard({ id }: { id: string }) {
   const [error, setError] = useState("");
 
   async function load() {
-    const [detailRes, listRes] = await Promise.all([
-      fetch(`/api/surveys/${id}`, { credentials: "include" }),
-      fetch("/api/surveys", { credentials: "include" }),
-    ]);
-    const data = (await detailRes.json().catch(() => ({}))) as Pack & { message?: string };
+    const detailRes = await getJson(`/api/surveys/${id}`, true);
+    const data = (detailRes.body || {}) as Pack & { message?: string };
     if (!detailRes.ok) throw new ApiError(data.message || "Không tải được báo giá của gói.", detailRes.status);
-    const list = (await listRes.json().catch(() => ({}))) as { staff?: Staff[] };
     setPack(data);
     setNote(data.quote?.note || "");
     setLines(data.quote?.lines?.length
       ? data.quote.lines.map((line) => ({ code: line.code, description: line.description, unit: line.unit, qty: String(line.qty), rate: String(line.rate), findingId: line.findingId || "" }))
       : [blankLine()]);
-    if (listRes.ok) setStaff(list.staff || []);
+    if (data.viewer.manager) {
+      void getJson("/api/surveys").then((list) => {
+        const body = (list.body || {}) as { staff?: Staff[] };
+        if (list.ok) setStaff(body.staff || []);
+      });
+    }
   }
 
   useEffect(() => {

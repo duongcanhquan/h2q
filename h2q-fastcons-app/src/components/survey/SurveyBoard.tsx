@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
+import { getJson, invalidate, warm } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { packageStatusLabel, PeoplePicker, sendSurvey, type Staff, type Viewer } from "@/components/survey/package-ui";
 
@@ -23,9 +24,9 @@ export function SurveyBoard() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      fetch("/api/surveys", { credentials: "include" })
-        .then(async (response) => {
-          const data = (await response.json().catch(() => ({}))) as { message?: string; surveys?: SurveyCard[]; staff?: Staff[]; viewer?: Viewer };
+      getJson("/api/surveys")
+        .then((response) => {
+          const data = (response.body || {}) as { message?: string; surveys?: SurveyCard[]; staff?: Staff[]; viewer?: Viewer };
           if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
           setSurveys(data.surveys || []);
           setStaff(data.staff || []);
@@ -43,6 +44,7 @@ export function SurveyBoard() {
     setError("");
     try {
       const saved = (await sendSurvey("/api/surveys", draft)) as { id?: string };
+      invalidate("/api/surveys");
       if (saved.id) router.push(`/surveys/${saved.id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không mở được gói.");
@@ -100,7 +102,7 @@ export function SurveyBoard() {
               <p className="text-sm text-slate-600">{row.clientName}{row.address ? ` · ${row.address}` : ""}</p>
               <p className="mt-1 text-xs font-semibold text-slate-700">{packageStatusLabel(row.status, viewer.canQuote)}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href={`/surveys/${row.id}`} className="inline-flex min-h-12 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">
+                <Link href={`/surveys/${row.id}`} onMouseEnter={() => warm(`/api/surveys/${row.id}?scope=field`)} onFocus={() => warm(`/api/surveys/${row.id}?scope=field`)} onTouchStart={() => warm(`/api/surveys/${row.id}?scope=field`)} className="inline-flex min-h-12 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">
                   {row.status === "mo" ? "Ghi hiện trường" : row.status === "da_gui" && viewer.manager ? "Xem và chuyển" : "Xem thực địa"}
                 </Link>
                 {viewer.canQuote && ["dang_bao_gia", "da_bao_gia", "trien_khai"].includes(row.status) ? (

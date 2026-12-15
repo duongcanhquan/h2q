@@ -28,31 +28,30 @@ export async function GET(_request: Request, { params }: Params) {
   try {
     const viewer = await surveyViewer(gate.supabase, gate.user.id);
     const { supabase } = gate;
+    const fieldOnly = new URL(_request.url).searchParams.get("scope") === "field";
     const found = await supabase.from("surveys").select("*").eq("id", id).maybeSingle();
     if (found.error) return jsonError(found.error.message, 400);
     const survey = found.data as SurveyRow | null;
     if (!survey) return jsonError("Không có gói khảo sát.", 404);
-    const [photos, assignees, findingRes, areaRes] = await Promise.all([
+    const [photos, assignees, findingRes, areaRes, rosterRes, projectRes] = await Promise.all([
       supabase.from("survey_photos").select("id, finding_id, file_url, note, created_at").eq("survey_id", id).order("created_at"),
       supabase.from("survey_assignees").select("user_id").eq("survey_id", id),
       supabase.from("survey_findings").select("id, area_id, title, detail, method_note, sort_no").eq("survey_id", id).order("sort_no"),
       supabase.from("survey_areas").select("id, name, sort_no").eq("survey_id", id).order("sort_no"),
+      supabase.rpc("survey_roster", { p_id: id }),
+      survey.project_id
+        ? supabase.from("projects").select("code").eq("id", survey.project_id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
     if (photos.error) return jsonError(photos.error.message, 400);
     if (assignees.error) return jsonError(assignees.error.message, 400);
     if (findingRes.error) return jsonError(findingRes.error.message, 400);
     if (areaRes.error) return jsonError(areaRes.error.message, 400);
-    const rosterRes = await supabase.rpc("survey_roster", { p_id: id });
     const roster = rosterRes.error ? [] : rosterRes.data;
-
-    let projectCode = "";
-    if (survey.project_id) {
-      const project = await supabase.from("projects").select("code").eq("id", survey.project_id).maybeSingle();
-      projectCode = (project.data as { code?: string } | null)?.code || "";
-    }
+    const projectCode = (projectRes.data as { code?: string } | null)?.code || "";
 
     let quote: { note: string; lines: { code: string; description: string; unit: string; qty: number; rate: number; amount: number }[]; total: number } | null = null;
-    if (viewer.canQuote) {
+    if (viewer.canQuote && !fieldOnly) {
       const header = await supabase.from("customer_quotes").select("id, note").eq("survey_id", id).maybeSingle();
       if (header.error) return jsonError(header.error.message, 400);
       const saved = header.data as Pick<CustomerQuoteRow, "id" | "note"> | null;

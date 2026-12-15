@@ -1,7 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FolderKanban, Radio, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import {
+  BarChart3,
+  BookOpen,
+  Calculator,
+  CalendarRange,
+  CheckSquare,
+  ClipboardList,
+  FileSignature,
+  FolderKanban,
+  LayoutDashboard,
+  Package,
+  PlusCircle,
+  Radio,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { getActiveProjects } from "@/lib/api/client";
 import type { ProjectRow } from "@/lib/domain/types";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -10,8 +29,10 @@ import { ApiError } from "@/lib/api/errors";
 import { peek } from "@/lib/api/cache";
 import { getSupabaseBrowserClient } from "@/lib/supabaseClient";
 import type { ProjectProgressRow } from "@/lib/supabase/database.types";
-import { ProjectCard } from "@/components/projects/ProjectCard";
+import { Progress } from "@/components/ui/progress";
+import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@/components/projects/ProjectCard";
 import { ProjectGridSkeleton } from "@/components/projects/ProjectCardSkeleton";
+import { canOpenPath, type Duty } from "@/lib/construction/duties";
 
 function cachedProjects(): ProjectRow[] {
   const hit = peek("/api/projects");
@@ -20,12 +41,160 @@ function cachedProjects(): ProjectRow[] {
   return body.projects || [];
 }
 
+type Access = { role: string; duties: Duty[] };
+
+type Door = {
+  label: string;
+  detail: string;
+  icon: LucideIcon;
+  href: (code: string) => string;
+  gate: string;
+  tone: string;
+  stat?: (project: ProjectRow, live?: ProjectProgressRow) => string;
+};
+
+const DOORS: { title: string; items: Door[] }[] = [
+  {
+    title: "Hiện trường",
+    items: [
+      {
+        label: "Nhật ký",
+        detail: "Việc, nhân công và ảnh trong một ngày.",
+        icon: BookOpen,
+        href: (code) => `/project/${code}/diary`,
+        gate: "/project",
+        tone: "bg-amber-500 text-slate-950",
+      },
+      {
+        label: "Phiếu hiện trường",
+        detail: "Khối lượng thực hiện và nghiệm thu.",
+        icon: ClipboardList,
+        href: (code) => `/project/${code}/report`,
+        gate: "/project",
+        tone: "bg-slate-900 text-white",
+        stat: (_project, live) =>
+          live
+            ? `Đã duyệt ${live.synced_count} · chờ ${live.pending_count} · từ chối ${live.failed_count}`
+            : "Chưa có phiếu được ghi nhận.",
+      },
+      {
+        label: "Tiến độ",
+        detail: "Cập nhật ngày làm thực tế của hạng mục.",
+        icon: CalendarRange,
+        href: (code) => `/schedule?project=${code}`,
+        gate: "/schedule",
+        tone: "bg-slate-900 text-white",
+        stat: (project) => `${projectPercent(project)}% ${progressLabel(project.progress_source)}`,
+      },
+    ],
+  },
+  {
+    title: "Theo dõi",
+    items: [
+      {
+        label: "Dự toán",
+        detail: "Lần dự toán và đầu việc đã gán.",
+        icon: Calculator,
+        href: (code) => `/estimate?project=${code}`,
+        gate: "/estimate",
+        tone: "bg-blue-700 text-white",
+      },
+      {
+        label: "Báo cáo",
+        detail: "Số liệu tổng của công trình.",
+        icon: BarChart3,
+        href: (code) => `/cost?project=${code}`,
+        gate: "/cost",
+        tone: "bg-blue-700 text-white",
+      },
+      {
+        label: "Phát sinh",
+        detail: "Việc ngoài phạm vi đã chốt.",
+        icon: PlusCircle,
+        href: (code) => `/changes?project=${code}`,
+        gate: "/changes",
+        tone: "bg-blue-700 text-white",
+      },
+      {
+        label: "Giao thầu",
+        detail: "Phần việc giao cho đội.",
+        icon: FileSignature,
+        href: (code) => `/contracts?project=${code}`,
+        gate: "/contracts",
+        tone: "bg-blue-700 text-white",
+      },
+      {
+        label: "Gói việc",
+        detail: "Các gói đang triển khai.",
+        icon: Package,
+        href: (code) => `/packages?project=${code}`,
+        gate: "/packages",
+        tone: "bg-blue-700 text-white",
+      },
+      {
+        label: "Sổ công trình",
+        detail: "Hạng mục, khối lượng và ghi chú.",
+        icon: LayoutDashboard,
+        href: (code) => `/manage/${code}`,
+        gate: "/manage",
+        tone: "bg-blue-700 text-white",
+      },
+    ],
+  },
+  {
+    title: "Kiểm soát",
+    items: [
+      {
+        label: "Chờ duyệt",
+        detail: "Phiếu đang chờ người kiểm soát.",
+        icon: CheckSquare,
+        href: () => "/approvals",
+        gate: "/approvals",
+        tone: "bg-emerald-700 text-white",
+        stat: (_project, live) => (live ? `${live.pending_count} phiếu chờ của công trình này` : "Chưa thấy phiếu chờ."),
+      },
+      {
+        label: "Điều hành",
+        detail: "Đội, thiết bị và nhân công.",
+        icon: ShieldCheck,
+        href: (code) => `/control?project=${code}`,
+        gate: "/control",
+        tone: "bg-emerald-700 text-white",
+      },
+    ],
+  },
+  {
+    title: "Tiền",
+    items: [
+      {
+        label: "Thanh toán",
+        detail: "Đợt thanh toán sau nghiệm thu.",
+        icon: Wallet,
+        href: (code) => `/payments?project=${code}`,
+        gate: "/payments",
+        tone: "bg-slate-700 text-white",
+      },
+      {
+        label: "Sổ quỹ",
+        detail: "Thu chi của công trình này.",
+        icon: Wallet,
+        href: (code) => `/cash?book=${code}`,
+        gate: "/cash",
+        tone: "bg-slate-700 text-white",
+      },
+    ],
+  },
+];
+
 export function ProjectGrid() {
   const [projects, setProjects] = useState<ProjectRow[]>(() => cachedProjects());
   const [progressById, setProgressById] = useState<Record<string, ProjectProgressRow>>({});
   const [realtimeOn, setRealtimeOn] = useState(false);
   const [loading, setLoading] = useState(() => cachedProjects().length === 0);
   const [error, setError] = useState("");
+  const [access, setAccess] = useState<Access | null>(null);
+  const [selected, setSelected] = useState("");
+  const [query, setQuery] = useState("");
 
   async function load(forceSpinner = false) {
     if (forceSpinner || projects.length === 0) setLoading(true);
@@ -43,9 +212,25 @@ export function ProjectGrid() {
   useEffect(() => {
     const t = window.setTimeout(() => {
       void load();
+      fetch("/api/auth/session", { credentials: "include" })
+        .then((response) => response.json())
+        .then((data: { app_role?: string; duties?: Duty[] }) => {
+          setAccess({ role: data.app_role || "", duties: Array.isArray(data.duties) ? data.duties : [] });
+        })
+        .catch(() => setAccess({ role: "", duties: ["thi_cong"] }));
     }, 0);
     return () => window.clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!projects.length) return;
+    setSelected((current) => {
+      if (current && projects.some((project) => project.name === current)) return current;
+      const fromUrl = new URLSearchParams(window.location.search).get("project");
+      if (fromUrl && projects.some((project) => project.name === fromUrl)) return fromUrl;
+      return projects[0].name;
+    });
+  }, [projects]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -101,25 +286,35 @@ export function ProjectGrid() {
     return Object.values(progressById).reduce((n, p) => n + (p.pending_count || 0), 0);
   }, [progressById]);
 
+  const visible = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    if (!text) return projects;
+    return projects.filter((project) =>
+      `${project.project_name || ""} ${project.name}`.toLowerCase().includes(text),
+    );
+  }, [projects, query]);
+
+  const current = projects.find((project) => project.name === selected) || null;
+
+  function choose(code: string) {
+    setSelected(code);
+    const url = new URL(window.location.href);
+    url.searchParams.set("project", code);
+    window.history.replaceState(null, "", url);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-sm text-slate-600">
-            {loading ? "Đang tải…" : `${projects.length} dự án đang giao`}
-          </p>
-          <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-            <Radio className={`size-3.5 ${realtimeOn ? "text-emerald-600" : "text-slate-400"}`} />
-            {realtimeOn
-              ? `Đang nối · ${liveHint} phiếu chờ duyệt`
-              : "Chưa nối kênh cập nhật"}
-          </p>
-        </div>
+        <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+          <Radio className={`size-3.5 ${realtimeOn ? "text-emerald-600" : "text-slate-400"}`} />
+          {realtimeOn ? `Đang nối · ${liveHint} phiếu chờ duyệt` : "Chưa nối kênh cập nhật"}
+        </p>
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={loading}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200 disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200"
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
           Làm mới
@@ -127,8 +322,7 @@ export function ProjectGrid() {
       </div>
 
       {error ? <ErrorBanner message={error} /> : null}
-
-      {loading ? <ProjectGridSkeleton count={4} /> : null}
+      {loading ? <ProjectGridSkeleton count={2} /> : null}
 
       {!loading && !error && projects.length === 0 ? (
         <EmptyState
@@ -139,14 +333,129 @@ export function ProjectGrid() {
       ) : null}
 
       {!loading && projects.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {projects.map((p) => (
-            <li key={p.name}>
-              <ProjectCard project={p} live={progressById[p.name]} />
-            </li>
-          ))}
-        </ul>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <section className="min-w-0" aria-live="polite">
+            {current ? <ProjectPane project={current} live={progressById[current.name]} access={access} /> : null}
+          </section>
+          <aside className="order-first rounded-2xl bg-white p-2 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:order-last lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+            <div className="px-2 pt-1 pb-2">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</p>
+              <label className="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-2 ring-1 ring-slate-200">
+                <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
+                <input
+                  className="min-h-11 w-full bg-transparent text-sm outline-none"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Tìm tên"
+                  aria-label="Tìm công trình"
+                />
+              </label>
+            </div>
+            <ul className="max-h-52 space-y-1 overflow-y-auto lg:max-h-none" aria-label="Danh sách công trình">
+              {visible.length === 0 ? <li className="px-2 py-3 text-sm text-slate-500">Không thấy tên này.</li> : null}
+              {visible.map((project) => {
+                const on = project.name === selected;
+                const pending = progressById[project.name]?.pending_count || 0;
+                return (
+                  <li key={project.name}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => choose(project.name)}
+                      className={`flex w-full min-h-12 items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on ? "bg-slate-900 text-white" : "text-slate-900 hover:bg-slate-50"}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{project.project_name || project.name}</span>
+                        <span className={`block truncate text-xs ${on ? "text-slate-300" : "text-slate-500"}`}>{project.name}</span>
+                      </span>
+                      {pending > 0 ? (
+                        <span className={`shrink-0 rounded-full px-1.5 text-xs font-semibold ${on ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-900"}`}>
+                          {pending}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        </div>
       ) : null}
+    </div>
+  );
+}
+
+function ProjectPane({
+  project,
+  live,
+  access,
+}: {
+  project: ProjectRow;
+  live?: ProjectProgressRow;
+  access: Access | null;
+}) {
+  const code = encodeURIComponent(project.name);
+  const pct = projectPercent(project);
+  const dates = [project.expected_start_date, project.expected_end_date].filter(Boolean).map((value) => String(value).slice(0, 10));
+  const groups = DOORS;
+
+  return (
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-900">{project.project_name || project.name}</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {project.name}
+              {project.customer ? ` · ${project.customer}` : ""}
+              {dates.length ? ` · ${dates.join(" → ")}` : ""}
+            </p>
+          </div>
+          <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-semibold ${statusTone(project.status)}`}>
+            {projectStatusLabel(project.status)}
+          </span>
+        </div>
+        <div className="mt-4">
+          <Progress value={pct} label={`Tiến độ ${progressLabel(project.progress_source)}`} />
+        </div>
+      </header>
+      {groups.map((group) => (
+        <section key={group.title} className="space-y-2">
+          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
+              const stat = allowed ? item.stat?.(project, live) : "Chưa được phân quyền";
+              const body = (
+                <>
+                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${allowed ? item.tone : "bg-slate-200 text-slate-500"}`}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-slate-900">{item.label}</span>
+                    <span className="mt-0.5 block text-sm leading-5 text-slate-600">{item.detail}</span>
+                    {stat ? <span className={`mt-1 block text-xs font-semibold ${allowed ? "text-slate-800" : "text-slate-500"}`}>{stat}</span> : null}
+                  </span>
+                </>
+              );
+              return (
+                <li key={item.label}>
+                  {allowed ? (
+                    <Link href={item.href(code)} className="flex min-h-24 gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 hover:ring-slate-400">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex min-h-24 gap-3 rounded-2xl bg-slate-100 p-3 opacity-60" aria-disabled="true">
+                      {body}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

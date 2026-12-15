@@ -111,8 +111,8 @@ export function UserGuide() {
         <h2>4. Hiện trường</h2>
         <p>Trong nhóm <b>Thi công</b>, bấm <b>Công trình</b>. Trang liệt kê công trình đang thi công mà bạn được vào.</p>
         <ol>
-          <li>Đợi hết chữ <b>Đang tải…</b>. Danh sách hiện từng thẻ công trình.</li>
-          <li>Mỗi thẻ có hai cửa: <b>Nhật ký</b> và <b>Khối lượng</b>.</li>
+          <li>Đợi hết chữ <b>Đang tải…</b>. Cột bên phải là tên công trình, xếp dọc. Trên điện thoại, cột tên nằm phía trên.</li>
+          <li>Bấm một tên. Phần còn lại hiện các cửa của công trình đó. Nhật ký, phiếu hiện trường và tiến độ mở khi có ô Thi công. Dự toán, báo cáo và tiền nếu chưa được phân quyền thì mờ và không bấm được.</li>
           <li>Bấm <b>Làm mới</b> khi cần lấy lại số mới nhất.</li>
           <li>Dòng <b>Đang nối</b> nghĩa là phiếu chờ duyệt có thể tự cập nhật. Dòng <b>Chưa nối kênh cập nhật</b> thì bấm Làm mới khi cần.</li>
         </ol>
@@ -125,7 +125,7 @@ export function UserGuide() {
         <h2>5. Nhật ký</h2>
         <p>Nhật ký ghi việc trong một ngày. Số lượng trên nhật ký chỉ để đọc. Muốn số vào sổ sản lượng thì dùng phiếu Khối lượng, chọn Thực hiện.</p>
         <ol>
-          <li>Ở trang Công trình, mở đúng công trình, bấm <b>Nhật ký</b>.</li>
+          <li>Ở trang Công trình, chọn tên công trình ở cột bên phải, bấm <b>Nhật ký</b>.</li>
           <li>Chọn <b>Ngày</b>. Mặc định là hôm nay.</li>
           <li>Chọn Thời tiết: Nắng, Mưa, Mưa nhỏ, Âm u.</li>
           <li>Chọn Hiện trường và An toàn: Tốt, Trung bình, hoặc Kém.</li>
@@ -148,7 +148,7 @@ export function UserGuide() {
         <h2>6. Phiếu khối lượng</h2>
         <p>Phiếu ghi số đã làm hoặc số nghiệm thu theo một dòng công việc. Số này, sau khi được duyệt, mới vào sổ chính thức.</p>
         <ol>
-          <li>Ở trang Công trình, mở công trình, bấm <b>Khối lượng</b>.</li>
+          <li>Ở trang Công trình, chọn tên công trình ở cột bên phải, bấm <b>Phiếu hiện trường</b>.</li>
           <li>Chọn loại phiếu. <b>Thực hiện</b> ghi phần đã làm. Sau khi duyệt, số vào cột Thực hiện. <b>Nghiệm thu</b> nhận phần đã làm. Sau khi duyệt đủ cấp, số vào cột Nghiệm thu.</li>
           <li>Mục <b>1. Hạng mục WBS</b>: chọn đúng hạng mục. Chưa có hạng mục thì nhờ người có ô Quản lý thêm trong Sổ công trình, tab Hạng mục.</li>
           <li>Nếu hạng mục có nhiều dòng định mức, chọn đúng dòng ở <b>Dòng BOQ / định mức</b>. Bảng phía dưới cho biết định mức của dòng đó.</li>
@@ -407,7 +407,7 @@ export function UserGuide() {
         <h3>Ghi hiện trường</h3>
         <ol>
           <li>Thêm khu vực, ví dụ Móng, Tầng 1, Mái. Tên khu vực trong một gói không trùng. Đổi tên thì sửa ô rồi bấm <b>Lưu tên</b>.</li>
-          <li>Trong khu vực, khung thêm vấn đề có sẵn ô <b>Gửi ảnh lên</b>. Viết ghi chú, bấm <b>Chụp ảnh</b> hoặc <b>Ảnh trong máy</b>, rồi bấm <b>Thêm vấn đề và ảnh</b>. Ảnh đã có thì gửi thêm ngay trên thẻ vấn đề, khung vàng phía trên mô tả.</li>
+          <li>Màn hình chia hai phần. Bên trái là danh sách vấn đề. Bấm một vấn đề thì bên phải xổ báo cáo: mô tả, ảnh và ghi chú. Trên điện thoại, danh sách nằm trên, báo cáo nằm dưới.</li>
           <li>Ảnh được thu nhỏ trên điện thoại, rồi thu nhỏ lần nữa khi lưu. File gốc không được giữ, để sổ mở nhanh.</li>
           <li>Bấm một ảnh để xem lớn. Trên máy tính, ảnh nằm bên trái và ghi chú nằm bên phải. Trên điện thoại, ghi chú nằm dưới ảnh. Dùng nút trước, sau hoặc phím mũi tên để chuyển ảnh. Bấm dấu đóng hoặc phím Esc để thoát.</li>
           <li>Ảnh sai, khi gói còn đang khảo sát, bấm <b>Xóa ảnh</b>.</li>

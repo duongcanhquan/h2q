@@ -450,7 +450,7 @@ export function AppShell({
             <>
               {section ? (
                 <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
-                  {section.links.map((link) => {
+                  {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {
                     const on = link.href === "/manage" ? pathname === "/manage" : pathActive(pathname, link.href);
                     return (
                       <Link

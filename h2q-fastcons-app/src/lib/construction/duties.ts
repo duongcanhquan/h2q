@@ -110,7 +110,8 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (pathname.startsWith("/approvals") || pathname.startsWith("/control")) return ["kiem_soat"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/project")) return ["thi_cong"];
-  const office = ["/manage", "/estimate", "/schedule", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
+  if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
+  const office = ["/manage", "/estimate", "/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
   if (office.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return ["quan_ly"];
   return null;
 }
