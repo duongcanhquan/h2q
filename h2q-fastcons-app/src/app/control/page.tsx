@@ -3,7 +3,7 @@ import { ControlBoard } from "@/components/manage/ControlBoard";
 
 export default function ControlPage() {
   return (
-    <AppShell title="Điều hành đội" subtitle="Đội, máy, người. Dành cho admin và nhân sự." wide>
+    <AppShell title="Điều hành đội" subtitle="Đội, máy, người. Quyền đăng nhập đặt ở Người dùng." wide>
       <ControlBoard />
     </AppShell>
   );

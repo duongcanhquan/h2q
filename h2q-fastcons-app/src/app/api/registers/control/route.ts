@@ -1,18 +1,16 @@
 import { NextResponse } from "next/server";
-import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { jsonError } from "@/lib/data/field";
-import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
+import { assignedIds, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
 import { fail, officeRead, projectByCode } from "@/lib/data/registers";
 import type { CrewJobRow, CrewRow, EquipmentRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  const gate = await officeRead();
+  const gate = await requireAnyDuty(["nhan_su", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   try {
-    const today = todayInHoChiMinh();
-    const [projects, crews, jobs, equipment, workers, packages, tasks, accounts, attendance, headcount] = await Promise.all([
+    const [projects, crews, jobs, equipment, workers, packages, tasks, accounts] = await Promise.all([
       gate.supabase.from("projects").select("id, code, name, contract_role").order("name"),
       gate.supabase.from("crews").select("*").order("name"),
       gate.supabase.from("crew_jobs").select("*").order("created_at", { ascending: false }),
@@ -21,13 +19,11 @@ export async function GET() {
       gate.supabase.from("work_packages").select("id, project_id, code, name, budget"),
       gate.supabase.from("tasks").select("id, project_id, code, subject"),
       gate.supabase.from("profiles").select("id, full_name, email"),
-      gate.supabase.from("attendance").select("*").order("work_date", { ascending: false }).limit(40),
-      gate.supabase.from("attendance").select("id", { count: "exact", head: true }).eq("work_date", today).eq("status", "Có mặt"),
     ]);
     for (const result of [projects, crews, jobs, equipment, workers]) {
       if (result.error) return jsonError(result.error.message, 400);
     }
-    const optional = [packages, tasks, accounts, attendance].filter((result) => result.error && !/does not exist|schema cache/i.test(result.error.message));
+    const optional = [packages, tasks, accounts].filter((result) => result.error && !/does not exist|schema cache/i.test(result.error.message));
     if (optional[0]?.error) return jsonError(optional[0].error.message, 400);
     const scope = await assignedIds(gate.supabase, gate.user.id);
     const projectRows = ((projects.data || []) as (Pick<ProjectRecord, "id" | "code" | "name"> & { contract_role?: string })[]).filter((row) => seesProject(scope, row.id));
@@ -37,12 +33,12 @@ export async function GET() {
     const taskRows = ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).filter((row) => seesProject(scope, row.project_id));
     const packageOf = new Map(packageRows.map((row) => [row.id, row]));
     const taskOf = new Map(taskRows.map((row) => [row.id, row]));
-    const workerOf = new Map((workers.data as WorkerRow[]).map((row) => [row.id, row.full_name]));
+    const staff = gate.access.role === "admin" || gate.access.duties.includes("nhan_su");
     return NextResponse.json({
       projects: projectRows,
       packages: packageRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
       tasks: taskRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
-      accounts: accounts.data || [],
+      accounts: staff ? accounts.data || [] : [],
       crews: crews.data || [],
       jobs: ((jobs.data || []) as CrewJobRow[]).filter((row) => seesProject(scope, row.project_id)).map((row) => ({
         ...row,
@@ -59,13 +55,7 @@ export async function GET() {
       workers: ((workers.data || []) as WorkerRow[]).map((row) => ({
         ...row,
         crew_name: row.crew_id ? crewOf.get(row.crew_id) || "" : "",
-      })),
-      present_today: headcount.error ? 0 : headcount.count || 0,
-      attendance: ((attendance.error ? [] : attendance.data || []) as { id: string; project_id: string; worker_id: string; task_id: string | null; work_date: string; status: string }[]).filter((row) => seesProject(scope, row.project_id)).map((row) => ({
-        ...row,
-        project_code: projectOf.get(row.project_id)?.code || "",
-        worker_name: workerOf.get(row.worker_id) || "",
-        task_subject: row.task_id ? taskOf.get(row.task_id)?.subject || "" : "",
+        kind: row.kind === "ky_su" ? "ky_su" : "nhan_cong",
       })),
     });
   } catch (err) {
@@ -126,6 +116,19 @@ export async function POST(request: Request) {
       if (inserted.error) return jsonError(inserted.error.message, 400);
       return NextResponse.json(inserted.data);
     }
+    if (body?.kind === "job_status") {
+      const id = String(body.id || "");
+      const status = body.status === "Done" ? "Done" : "Open";
+      const found = await gate.supabase.from("crew_jobs").select("id, project_id").eq("id", id).maybeSingle();
+      if (found.error) return jsonError(found.error.message, 400);
+      const job = found.data as { id: string; project_id: string } | null;
+      if (!job) return jsonError("Không thấy việc đã giao.", 404);
+      const scope = await assignedIds(gate.supabase, gate.user.id);
+      if (!seesProject(scope, job.project_id)) return jsonError("Không thấy việc đã giao.", 404);
+      const updated = await gate.supabase.from("crew_jobs").update({ status }).eq("id", id);
+      if (updated.error) return jsonError(updated.error.message, 400);
+      return NextResponse.json({ id, status });
+    }
     if (body?.kind === "equipment") {
       const code = String(body.code || "").trim();
       const name = String(body.name || "").trim();
@@ -150,11 +153,18 @@ export async function POST(request: Request) {
       crew_id: body?.crew_id ? String(body.crew_id) : null,
       profile_id: body?.profile_id ? String(body.profile_id) : null,
       photo_url: String(body?.photo_url || "").trim() || null,
+      kind: body?.worker_kind === "ky_su" ? "ky_su" : "nhan_cong",
     };
-    let inserted = await gate.supabase.from("workers").insert(person).select("id").single();
+    let payload: Record<string, unknown> = person;
+    let inserted = await gate.supabase.from("workers").insert(payload).select("id").single();
+    if (inserted.error && /kind|schema cache/i.test(inserted.error.message)) {
+      const { kind: _kind, ...rest } = payload;
+      payload = rest;
+      inserted = await gate.supabase.from("workers").insert(payload).select("id").single();
+    }
     if (inserted.error && /profile_id|schema cache/i.test(inserted.error.message)) {
-      const { profile_id: _profile, ...plain } = person;
-      inserted = await gate.supabase.from("workers").insert(plain).select("id").single();
+      const { profile_id: _profile, ...rest } = payload;
+      inserted = await gate.supabase.from("workers").insert(rest).select("id").single();
     }
     if (inserted.error) {
       return jsonError(inserted.error.message.includes("duplicate") ? "Tài khoản này đã gắn một nhân sự." : inserted.error.message, 400);

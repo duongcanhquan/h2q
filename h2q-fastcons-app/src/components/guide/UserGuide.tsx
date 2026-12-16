@@ -169,7 +169,7 @@ export function UserGuide() {
             <li>Người được báo giá bấm <b>Lập báo giá</b>, điền đơn giá, <b>Lưu khung giá</b> rồi <b>Chốt báo giá</b>. Khách nhận thì triển khai. Khách không nhận thì ghi lý do và hủy.</li>
           </ol>
           <aside>
-            <p>Điều hành đội chỉ giữ danh sách đội, máy và người. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ sơ.</p>
+            <p>Điều hành đội giữ đội, máy, người và hình thức nhận thầu. Chức danh ở đây là nhân công hoặc kỹ sư, để chấm công gọi đúng. Quyền mở màn hình tích ở Người dùng. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ sơ.</p>
           </aside>
         </article>
 

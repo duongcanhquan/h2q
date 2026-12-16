@@ -260,7 +260,7 @@ export function UserAdmin() {
           </fieldset>
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-slate-700">Công trình được vào</legend>
-            <p className="text-sm text-slate-500">Phân công chỉ chọn công trình. Duyệt phiếu cần ô Kiểm soát và người đó phải được vào công trình đó.</p>
+            <p className="text-sm text-slate-500">Được vào và phụ trách hiện trường đều chỉ mở công trình đó. Phụ trách sổ còn xác nhận được giờ trên công trình đó. Chốt khối lượng vẫn cần ô Xác nhận số và phải được vào đúng công trình.</p>
             {projects.length === 0 ? <p className="text-sm text-slate-500">Chưa có công trình.</p> : null}
             {projects.map((project) => (
               <label key={project.id} className="flex items-center gap-3">

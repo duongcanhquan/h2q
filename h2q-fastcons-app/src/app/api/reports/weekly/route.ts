@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
+import { buildWeeklyBook, type WeeklySource } from "@/lib/construction/weekly-report";
 import { jsonError } from "@/lib/data/field";
 import { requireAnyDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
@@ -19,13 +20,6 @@ type DiaryRow = {
   image_urls: string[] | null;
 };
 
-const WEEKDAY = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-
-function weekday(date: string) {
-  const parsed = new Date(`${date}T12:00:00+07:00`);
-  return WEEKDAY[parsed.getDay()] || "";
-}
-
 export async function GET(request: Request) {
   const gate = await requireAnyDuty(["quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
@@ -42,9 +36,9 @@ export async function GET(request: Request) {
   try {
     const project = await projectByCode(gate.supabase, code, gate.user.id);
     if (!project) return jsonError("Không tìm thấy công trình.", 404);
-    const full = await gate.supabase.from("projects").select("name, customer, summary_note").eq("id", project.id).maybeSingle();
-    const info = (full.data || {}) as { name?: string; customer?: string | null; summary_note?: string | null };
-    const [listed, attendance, tasks] = await Promise.all([
+    const full = await gate.supabase.from("projects").select("name, customer, requirement, company, summary_note").eq("id", project.id).maybeSingle();
+    const info = (full.data || {}) as { name?: string; customer?: string | null; requirement?: string | null; company?: string | null; summary_note?: string | null };
+    const [listed, attendance, tasks, boq, measures] = await Promise.all([
       gate.supabase
         .from("diaries")
         .select("task_id, diary_date, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, image_urls")
@@ -52,81 +46,70 @@ export async function GET(request: Request) {
         .gte("diary_date", from)
         .lte("diary_date", to)
         .order("diary_date"),
-      gate.supabase.from("attendance").select("work_date, status").eq("project_id", project.id).gte("work_date", from).lte("work_date", to),
-      gate.supabase.from("tasks").select("id, code, subject, status").eq("project_id", project.id),
+      gate.supabase.from("attendance").select("work_date, status, crew_id, worker_id").eq("project_id", project.id).gte("work_date", from).lte("work_date", to),
+      gate.supabase.from("tasks").select("id, code, subject, parent_id, is_group, recovery_note").eq("project_id", project.id),
+      gate.supabase.from("boq_items").select("id, task_id, planned_qty").eq("project_id", project.id),
+      gate.supabase.from("measurements").select("boq_item_id, measurement_date, quantity, entry_kind, approval_status").eq("project_id", project.id).lte("measurement_date", to),
     ]);
     if (listed.error) return jsonError(listed.error.message, 400);
+    if (attendance.error) return jsonError(attendance.error.message, 400);
     if (tasks.error) return jsonError(tasks.error.message, 400);
-    const list = (listed.data || []) as DiaryRow[];
-    const names = new Map(((tasks.data || []) as { id: string; code: string | null; subject: string | null; status: string | null }[]).map((task) => [task.id, task]));
-    const days = new Map<string, { date: string; weather: string; site: string; safety: string; lines: string[]; issues: string[]; ideas: string[] }>();
-    const byTask = new Map<string, { code: string; notes: string[]; issues: string[]; status: string }>();
-    const photos: string[][] = [["Ngày", "Hạng mục", "Ảnh"]];
-    for (const row of list) {
-      const date = String(row.diary_date).slice(0, 10);
-      const day = days.get(date) || { date, weather: "", site: "", safety: "", lines: [], issues: [], ideas: [] };
-      if (!day.weather && row.weather) day.weather = row.weather;
-      if (!day.site && row.site_condition) day.site = row.site_condition;
-      if (!day.safety && row.safety_status) day.safety = row.safety_status;
-      const task = row.task_id ? names.get(row.task_id) : undefined;
-      const title = task?.subject || (row.task_id ? "Việc trong ngày" : "Chung");
-      if (row.work_note) {
-        const qty = row.quantity ? ` (${row.quantity})` : "";
-        day.lines.push(`${title}: ${row.work_note}${qty}`);
-        const bucket = byTask.get(title) || { code: task?.code || code, notes: [], issues: [], status: task?.status || "" };
-        bucket.notes.push(`${date}: ${row.work_note}${qty}`);
-        byTask.set(title, bucket);
-      }
-      if (row.incident_note && !day.issues.includes(row.incident_note)) {
-        day.issues.push(row.incident_note);
-        const bucket = byTask.get(title) || { code: task?.code || code, notes: [], issues: [], status: task?.status || "" };
-        bucket.issues.push(`${date}: ${row.incident_note}`);
-        byTask.set(title, bucket);
-      }
-      if (row.instruction_note && !day.ideas.includes(row.instruction_note)) day.ideas.push(row.instruction_note);
-      for (const photo of row.image_urls || []) {
-        if (photo) photos.push([date, title, photo]);
-      }
-      days.set(date, day);
-    }
-    const report = [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
-    const present = new Map<string, number>();
-    if (!attendance.error) {
-      for (const row of (attendance.data || []) as { work_date: string; status: string | null }[]) {
-        if (row.status === "Vắng") continue;
-        const date = String(row.work_date).slice(0, 10);
-        present.set(date, (present.get(date) || 0) + 1);
-      }
-    }
-    const rows: string[][] = [
-      ["DỰ ÁN", info.name || project.name || code],
-      ["HẠNG MỤC", info.customer || ""],
-      ["MÃ CÔNG TRÌNH", code],
-      ["Giai đoạn", "Từ", from, "Đến", to],
-      [],
-      ["I./ CÔNG TÁC HIỆN TRƯỜNG"],
-      ["1. AN TOÀN VÀ HIỆN TRƯỜNG"],
-      ["Ngày", "Thứ", "Thời tiết", "Hiện trường", "An toàn", "Việc đã làm", "Vấn đề"],
-      ...report.map((day) => [day.date, weekday(day.date), day.weather, day.site, day.safety, day.lines.join("\n"), day.issues.join("\n")]),
-      [],
-      ["2. NHÂN LỰC"],
-      ["Ngày", "Thứ", "Số người có mặt"],
-      ...report.map((day) => [day.date, weekday(day.date), String(present.get(day.date) || 0)]),
-      [],
-      ["3/ KHỐI LƯỢNG THỰC HIỆN - ĐÁNH GIÁ TIẾN ĐỘ"],
-      ["NỘI DUNG CÔNG VIỆC", "MÃ", "VIỆC TRONG KỲ", "TÌNH TRẠNG", "VẤN ĐỀ TRONG KỲ"],
-      ...[...byTask.entries()].map(([task, bucket]) => [task, bucket.code, bucket.notes.join("\n"), bucket.status, bucket.issues.join("\n")]),
-      [],
-      ["II./ Ý KIẾN, ĐỀ XUẤT"],
-      [info.summary_note || report.flatMap((day) => day.ideas).join("\n")],
-    ];
-    const book = XLSX.utils.book_new();
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
-    sheet["!cols"] = [{ wch: 36 }, { wch: 22 }, { wch: 42 }, { wch: 18 }, { wch: 18 }, { wch: 48 }, { wch: 36 }];
-    XLSX.utils.book_append_sheet(book, sheet, "Weekly report");
-    const images = XLSX.utils.aoa_to_sheet(photos.length > 1 ? photos : [["Ngày", "Hạng mục", "Ảnh"], ["", "", "Không có ảnh trong kỳ"]]);
-    images["!cols"] = [{ wch: 14 }, { wch: 36 }, { wch: 80 }];
-    XLSX.utils.book_append_sheet(book, images, "Anh");
+    if (boq.error) return jsonError(boq.error.message, 400);
+    if (measures.error) return jsonError(measures.error.message, 400);
+    const crewIds = [...new Set(((attendance.data || []) as { crew_id?: string | null }[]).map((row) => row.crew_id).filter(Boolean))] as string[];
+    const crewList = crewIds.length
+      ? await gate.supabase.from("crews").select("id, name").in("id", crewIds)
+      : { data: [], error: null };
+    if (crewList.error) return jsonError(crewList.error.message, 400);
+    const source: WeeklySource = {
+      projectName: info.name || project.name || code,
+      customer: info.customer || "",
+      requirement: info.requirement || "",
+      company: info.company || "",
+      summaryNote: info.summary_note || "",
+      from,
+      to,
+      tasks: ((tasks.data || []) as { id: string; code: string | null; subject: string | null; parent_id: string | null; is_group: boolean | null; recovery_note: string | null }[]).map((task) => ({
+        id: task.id,
+        code: task.code || "",
+        subject: task.subject || "",
+        parentId: task.parent_id,
+        isGroup: Boolean(task.is_group),
+        recoveryNote: task.recovery_note,
+      })),
+      diaries: ((listed.data || []) as DiaryRow[]).map((row) => ({
+        date: String(row.diary_date),
+        taskId: row.task_id,
+        workNote: row.work_note,
+        quantity: row.quantity,
+        weather: row.weather,
+        siteCondition: row.site_condition,
+        safetyStatus: row.safety_status,
+        incidentNote: row.incident_note,
+        instructionNote: row.instruction_note,
+        images: row.image_urls || [],
+      })),
+      attendance: ((attendance.data || []) as { work_date: string; status: string | null; crew_id: string | null; worker_id: string }[]).map((row) => ({
+        date: String(row.work_date),
+        crewId: row.crew_id,
+        workerId: row.worker_id,
+        status: row.status,
+      })),
+      crews: ((crewList.data || []) as { id: string; name: string }[]).map((row) => ({ id: row.id, name: row.name })),
+      boq: ((boq.data || []) as { id: string; task_id: string | null; planned_qty: number }[]).map((row) => ({
+        id: row.id,
+        taskId: row.task_id,
+        plannedQty: Number(row.planned_qty) || 0,
+      })),
+      measurements: ((measures.data || []) as { boq_item_id: string; measurement_date: string; quantity: number; entry_kind: string; approval_status: string }[]).map((row) => ({
+        boqItemId: row.boq_item_id,
+        date: String(row.measurement_date),
+        quantity: Number(row.quantity) || 0,
+        entryKind: row.entry_kind,
+        approval: row.approval_status,
+      })),
+    };
+    const book = buildWeeklyBook(source);
     const bytes = XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
