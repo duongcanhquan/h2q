@@ -94,7 +94,8 @@ export async function requireAnyDuty(duties: Duty[]) {
   if (!gate.user || !gate.supabase) return gate;
   try {
     const access = await loadAccess(gate.supabase, gate.user.id);
-    if (access.role !== "admin" && !duties.some((duty) => access.duties.includes(duty))) {
+    const held = access.role === "admin" || duties.some((duty) => access.duties.includes(duty) || (duty === "ke_toan" && access.duties.includes("ke_toan_truong")));
+    if (!held) {
       return { supabase: null, user: null, response: jsonError(`Bạn không có quyền ${duties.map(dutyLabel).join(" hoặc ")}.`, 403) };
     }
     return { ...gate, access };

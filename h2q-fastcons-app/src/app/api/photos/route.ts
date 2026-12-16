@@ -6,7 +6,7 @@ import { fileFolder, storeFile } from "@/lib/storage/files";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const gate = await requireAnyDuty(["thi_cong", "quan_ly"]);
+  const gate = await requireAnyDuty(["thi_cong", "quan_ly", "ke_toan", "ke_toan_truong"]);
   if (!gate.user || !gate.supabase) return gate.response;
 
   const form = await request.formData();

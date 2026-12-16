@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { todayInHoChiMinh } from "@/lib/construction/rules";
 
 type Place = { id: string; code: string; name: string; kind: string };
 type Item = { id: string; code: string; name: string; kind: string; unit: string };
@@ -30,6 +31,8 @@ type Slip = {
   receiver: string;
 };
 type Line = { item_id: string; qty: string; unit_cost: string };
+type Machine = { id: string; code: string; name: string; kind: string; status: string; project_id: string; project_code: string };
+const MACHINE_STATUS = ["Sẵn sàng", "Đang dùng", "Bảo dưỡng", "Hỏng"];
 
 const KINDS = [
   ["nhap", "Nhập hàng"],
@@ -53,6 +56,8 @@ export function StockBoard() {
   const [moveKind, setMoveKind] = useState<"nhap" | "xuat" | "chuyen" | "tra">("nhap");
   const [projectId, setProjectId] = useState("");
   const [lines, setLines] = useState<Line[]>([{ item_id: "", qty: "", unit_cost: "" }]);
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [findStock, setFindStock] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -69,6 +74,7 @@ export function StockBoard() {
       balances?: Balance[];
       journal?: Slip[];
       receipt_money?: number;
+      equipment?: Machine[];
     };
     if (!entry.ok) {
       setMessage(body.message || "Chưa có sổ kho. Chạy SQL kho trong Supabase.");
@@ -83,6 +89,7 @@ export function StockBoard() {
     setBalances(body.balances || []);
     setJournal(body.journal || []);
     setReceiptMoney(Number(body.receipt_money) || 0);
+    setMachines(body.equipment || []);
     setMessage("");
   }
 
@@ -124,6 +131,7 @@ export function StockBoard() {
       receiver_worker_id: data.get("receiver_worker_id"),
       receiver_name: data.get("receiver_name"),
       move_date: data.get("move_date"),
+      invoice_no: data.get("invoice_no"),
       note: data.get("note"),
       lines: lines.filter((line) => line.item_id && Number(line.qty) > 0).map((line) => ({
         item_id: line.item_id,
@@ -145,7 +153,7 @@ export function StockBoard() {
       <p className="text-sm text-slate-600">Kho không sửa số tồn bằng tay. Nhập hàng mới cộng tiền và số lượng. Xuất phải đủ tồn, ghi công trình và người nhận. Giá chào ở màn Vật tư không làm tăng kho.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <p className="rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">Tổng tiền đã nhập hàng: <b>{money(receiptMoney)} đ</b></p>
-      <DeskTabs tabs={["Địa điểm và hàng", "Phiếu kho", "Tồn", "Sổ phiếu"]}>
+      <DeskTabs tabs={["Địa điểm và hàng", "Nhập xuất", "Tồn", "Sổ phiếu", "Thiết bị"]}>
       {[
       <div key="places" className="grid gap-3 lg:grid-cols-2">
         <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
@@ -184,15 +192,18 @@ export function StockBoard() {
       </div>,
 
       <form key="slip" className="rounded-xl bg-white p-4 ring-1 ring-slate-200" onSubmit={onMove}>
-        <h2 className="font-semibold">Phiếu kho</h2>
+        <h2 className="font-semibold">{moveKind === "nhap" ? "Nhập kho" : "Phiếu kho"}</h2>
+        <p className="mt-1 text-sm text-slate-600">{moveKind === "nhap" ? "Nhập hàng ghi sổ ngay và cộng tồn." : "Xuất, chuyển và nhập trả lưu nháp. Bấm Ghi sổ ở tab Sổ phiếu khi đã kiểm số lượng."}</p>
         <div className="mt-3 grid gap-2 lg:grid-cols-3">
           <select className={field} value={moveKind} onChange={(event) => setMoveKind(event.target.value as typeof moveKind)}>
             {KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <select name="location_id" required className={field}><option value="">Địa điểm nguồn</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code}</option>)}</select>
-          <input name="move_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className={field} />
+          <select name="location_id" required className={field}><option value="">{moveKind === "nhap" ? "Kho nhập" : moveKind === "chuyen" ? "Kho nguồn" : "Kho xuất"}</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code} · {place.name}</option>)}</select>
+          <input name="move_date" type="date" required defaultValue={todayInHoChiMinh()} className={field} />
           {moveKind === "nhap" ? <select name="supplier_id" required className={field}><option value="">Nhà cung cấp</option>{suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select> : null}
-          {moveKind === "chuyen" ? <select name="to_location_id" required className={field}><option value="">Kho đích</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code}</option>)}</select> : null}
+          {moveKind === "nhap" ? <input name="invoice_no" placeholder="Số hóa đơn" className={field} /> : null}
+          {moveKind === "chuyen" ? <select name="to_location_id" required className={field}><option value="">Kho đích</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code} · {place.name}</option>)}</select> : null}
+          {moveKind === "nhap" && suppliers.length === 0 ? <p className="text-sm text-[#9A3412] lg:col-span-3">Chưa có nhà cung cấp. Thêm ở mục Nhà cung cấp trước khi nhập.</p> : null}
           {moveKind === "xuat" || moveKind === "tra" ? (
             <>
               <select name="project_id" required className={field} value={projectId} onChange={(event) => setProjectId(event.target.value)}>
@@ -220,17 +231,20 @@ export function StockBoard() {
         </div>
         <div className="mt-3 flex gap-2">
           <button type="button" className="rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-slate-200" onClick={() => setLines([...lines, { item_id: "", qty: "", unit_cost: "" }])}>Thêm dòng</button>
-          <button disabled={busy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu nháp</button>
+          <button disabled={busy || (moveKind === "nhap" && suppliers.length === 0)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">{moveKind === "nhap" ? "Nhập kho" : "Lưu nháp"}</button>
         </div>
       </form>,
 
       <section key="stock" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold">Tồn theo địa điểm</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Tồn theo địa điểm</h2>
+          <input className={field} placeholder="Tìm hàng hoặc kho" value={findStock} onChange={(event) => setFindStock(event.target.value)} />
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Địa điểm</th><th>Hàng</th><th>Loại</th><th className="text-right">Số lượng</th><th className="text-right">Giá trị còn</th></tr></thead>
             <tbody>
-              {balances.map((row) => (
+              {balances.filter((row) => `${row.place} ${row.place_name} ${row.item}`.toLowerCase().includes(findStock.trim().toLowerCase())).map((row) => (
                 <tr key={`${row.place}-${row.item}`} className="border-t border-slate-100">
                   <td className="py-2">{row.place} · {row.place_name}</td>
                   <td>{row.item}</td>
@@ -241,6 +255,7 @@ export function StockBoard() {
               ))}
             </tbody>
           </table>
+          {balances.length === 0 ? <p className="mt-3 text-sm text-slate-500">Chưa có tồn. Nhập kho ở tab Nhập xuất.</p> : null}
         </div>
       </section>,
 
@@ -253,7 +268,7 @@ export function StockBoard() {
               {journal.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
                   <td className="py-2">
-                    {row.code}
+                    {row.code}{row.status === "posted" ? " · Đã ghi" : ""}
                     {row.status === "draft" ? (
                       <>
                         <button type="button" className="ml-2 rounded-lg bg-slate-900 px-2 py-1 text-xs text-white" disabled={busy} onClick={() => void send({ kind: "post_move", id: row.move_id })}>
@@ -279,6 +294,49 @@ export function StockBoard() {
           </table>
         </div>
       </section>,
+
+      <div key="machines" className="grid gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const form = event.currentTarget;
+          void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_id: data.get("project_id"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
+        }}>
+          <h2 className="font-semibold">Thêm thiết bị</h2>
+          <div className="mt-3 grid gap-2">
+            <input name="code" required placeholder="Mã máy" className={field} />
+            <input name="name" required placeholder="Tên máy" className={field} />
+            <input name="equipment_kind" placeholder="Loại, ví dụ máy hàn" className={field} />
+            <select name="project_id" className={field}>
+              <option value="">Trong kho, chưa ra công trình</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
+            </select>
+            <select name="status" className={field}>{MACHINE_STATUS.map((status) => <option key={status}>{status}</option>)}</select>
+          </div>
+          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm thiết bị</button>
+        </form>
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="font-semibold">Máy đang quản lý</h2>
+          <div className="mt-3 space-y-2">
+            {machines.map((item) => (
+              <form key={item.id} className="grid gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_auto]" onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                void send({ kind: "equipment_place", id: item.id, equipment_kind: item.kind, project_id: data.get("project_id"), status: data.get("status") });
+              }}>
+                <p className="self-center text-sm"><b>{item.code}</b> · {item.name}{item.kind ? ` · ${item.kind}` : ""}</p>
+                <select name="status" defaultValue={item.status} className={field}>{MACHINE_STATUS.map((status) => <option key={status}>{status}</option>)}</select>
+                <select name="project_id" defaultValue={item.project_id} className={field}>
+                  <option value="">Trong kho</option>
+                  {projects.map((project) => <option key={project.id} value={project.id}>{project.code}</option>)}
+                </select>
+                <button disabled={busy} className="rounded-xl bg-slate-900 px-3 py-2 text-sm text-white">Lưu</button>
+              </form>
+            ))}
+            {machines.length === 0 ? <p className="text-sm text-slate-500">Chưa có thiết bị.</p> : null}
+          </div>
+        </section>
+      </div>,
       ]}
       </DeskTabs>
     </div>

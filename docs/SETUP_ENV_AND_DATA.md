@@ -340,5 +340,5 @@ PWA: mở `https://<vercel>/login` → Dashboard → Report → Approvals.
 | `h2q-fastcons-app/.env.example` | Toàn bộ env Next/Vercel |
 | `docs/INSTALL.md` | Lộ trình tổng |
 | `docs/H2Q_SETTINGS.md` | Knob Desk |
-| `docs/FEATURES_CATALOG.md` | Catalog tính năng |
+| `docs/HE_THONG.md` | Việc đang chạy trên PWA |
 | `h2q-fastcons-app/supabase/README.md` | Sync 2 chiều |

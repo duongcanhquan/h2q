@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
+import { assignedIds, requireAnyDuty, requireDuty } from "@/lib/data/people";
 import { assertCashDisbursement, cashAmount, cashBalance, isCalendarDay } from "@/lib/construction/rules";
 import type { CashBookRow, CashEntryRow, Json, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -26,7 +26,7 @@ async function bookRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUs
 export async function GET(request: Request) {
   const ref = new URL(request.url).searchParams.get("book") || "";
   if (!ref) return jsonError("Chọn quỹ.", 400);
-  const gate = ref === "van_phong" ? await requireAdmin() : await requireDuty("ke_toan");
+  const gate = ref === "van_phong" ? await requireAnyDuty(["ke_toan_truong"]) : await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
 
   const found = await bookRef(gate.supabase, ref, gate.user.id);
@@ -84,8 +84,8 @@ export async function POST(request: Request) {
   const book = String(body?.book || "").trim();
   if (!book) return jsonError("Chọn quỹ.", 400);
   if (book === "van_phong" || String(body?.toBook || "") === "van_phong") {
-    const admin = await requireAdmin();
-    if (!admin.user || !admin.supabase) return admin.response;
+    const chief = await requireAnyDuty(["ke_toan_truong"]);
+    if (!chief.user || !chief.supabase) return chief.response;
   }
 
   if (body?.action === "opening") {

@@ -320,6 +320,34 @@ export type ProjectStaffRow = {
   role: string;
 };
 
+export type PayTermsRow = {
+  worker_id: string;
+  pay_kind: string;
+  base_pay: number;
+  standard_days: number;
+  ot_weekday: number;
+  ot_weekend: number;
+  id_no: string | null;
+  started_on: string | null;
+  dossier_note: string | null;
+};
+
+export type PayAdjustmentRow = {
+  id: string;
+  worker_id: string;
+  period: string;
+  bonus: number;
+  deduction: number;
+  note: string | null;
+};
+
+export type PayPostRow = {
+  period: string;
+  journal_code: string;
+  amount: number;
+  posted_at: string;
+};
+
 export type WorkerRow = {
   id: string;
   crew_id: string | null;
@@ -609,6 +637,28 @@ export type ScopeChangeRow = {
   created_at: string;
 };
 
+export type GlAccountRow = { code: string; name: string; normal: string };
+export type GlJournalRow = {
+  id: string;
+  seq: number;
+  code: string;
+  voucher_date: string;
+  description: string;
+  source_no: string | null;
+  image_url: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export type GlLineRow = {
+  id: string;
+  journal_id: string;
+  account_code: string;
+  partner: string;
+  project_code: string;
+  debit: number;
+  credit: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -635,6 +685,9 @@ export type Database = {
       cash_books: Table<CashBookRow>;
       contract_advances: Table<{ id: string; project_id: string; amount: number; received_on: string; note: string | null; created_at: string }>;
       cash_entries: Table<CashEntryRow>;
+      gl_accounts: Table<GlAccountRow>;
+      gl_journals: Table<GlJournalRow>;
+      gl_lines: Table<GlLineRow>;
       letters: Table<LetterRow>;
       surveys: Table<SurveyRow>;
       survey_assignees: Table<{ survey_id: string; user_id: string }>;
@@ -653,6 +706,9 @@ export type Database = {
       crew_jobs: Table<CrewJobRow>;
       equipment: Table<EquipmentRow>;
       workers: Table<WorkerRow>;
+      pay_terms: Table<PayTermsRow>;
+      pay_adjustments: Table<PayAdjustmentRow>;
+      pay_posts: Table<PayPostRow>;
       project_staff: Table<ProjectStaffRow>;
       documents: Table<DocumentRow>;
       attendance: Table<AttendanceRow>;
@@ -692,6 +748,10 @@ export type Database = {
         Returns: Json;
       };
       post_cash_transfer: {
+        Args: { p_body: Json };
+        Returns: Json;
+      };
+      post_gl_journal: {
         Args: { p_body: Json };
         Returns: Json;
       };

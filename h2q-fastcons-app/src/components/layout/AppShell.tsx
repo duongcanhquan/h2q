@@ -45,6 +45,7 @@ const PREFETCH: Record<string, string[]> = {
   "/contracts": ["/api/registers/contracts", "/api/auth/session"],
   "/changes": ["/api/registers/changes", "/api/auth/session"],
   "/control": ["/api/registers/control"],
+  "/people": ["/api/payroll", "/api/auth/session"],
   "/supply": ["/api/registers/supply"],
   "/stock": ["/api/registers/stock"],
   "/cash": ["/api/projects?all=1&lite=1", "/api/auth/session"],
@@ -83,8 +84,17 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/directory", label: "Kho dữ liệu", icon: Building2 },
       { href: "/stock", label: "Kho", icon: Warehouse },
-      { href: "/payments", label: "Thanh toán", icon: Wallet },
+    ],
+  },
+  {
+    label: "Kế toán",
+    items: [
+      { href: "/accounting", label: "Ghi sổ", icon: Wallet },
       { href: "/cash", label: "Sổ quỹ", icon: Wallet },
+      { href: "/payments", label: "Thanh toán", icon: Wallet },
+      { href: "/people?tab=luong", label: "Lương", icon: Users },
+      { href: "/accounting?tab=bao-cao", label: "Báo cáo", icon: BarChart3 },
+      { href: "/accounting?tab=kiem-soat", label: "Kiểm soát", icon: ShieldCheck },
     ],
   },
   {
@@ -92,6 +102,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/users", label: "Người dùng", icon: Users },
       { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
+      { href: "/people", label: "Hồ sơ", icon: Users },
     ],
   },
   {
@@ -146,6 +157,16 @@ function phoneTabOn(pathname: string, href: string) {
   return false;
 }
 
+function MenuTabProbe({ onTab }: { onTab: (tab: string) => void }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab = pathname.startsWith("/accounting") ? params.get("tab") || "ghi" : "";
+  useEffect(() => {
+    onTab(tab);
+  }, [onTab, tab]);
+  return null;
+}
+
 function OpenProjectProbe({ onCode }: { onCode: (code: string) => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -157,7 +178,17 @@ function OpenProjectProbe({ onCode }: { onCode: (code: string) => void }) {
 }
 
 function pathActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const path = href.split("?")[0];
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function itemOn(pathname: string, href: string, tab: string) {
+  const [path, query] = href.split("?");
+  if (!pathActive(pathname, path)) return false;
+  if (path !== "/accounting" && path !== "/people") return !query;
+  const fallback = path === "/people" ? "ho-so" : "ghi";
+  const want = new URLSearchParams(query || "").get("tab") || fallback;
+  return (tab || fallback) === want;
 }
 
 function groupHasActive(pathname: string, items: NavItem[]) {
@@ -187,6 +218,7 @@ export function AppShell({
   const [navPeek, setNavPeek] = useState(false);
   const navOpen = navPinned || navPeek;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [menuTab, setMenuTab] = useState("");
   const [role, setRole] = useState("");
   const [duties, setDuties] = useState<Duty[]>([]);
   const [accessReady, setAccessReady] = useState(false);
@@ -328,11 +360,11 @@ export function AppShell({
   const activeLabel = useMemo(() => {
     if (pathActive(pathname, HOME_LINK.href)) return HOME_LINK.label;
     for (const g of groups) {
-      const hit = g.items.find((item) => pathActive(pathname, item.href));
+      const hit = g.items.find((item) => itemOn(pathname, item.href, menuTab));
       if (hit) return hit.label;
     }
     return title;
-  }, [groups, pathname, title]);
+  }, [groups, menuTab, pathname, title]);
 
   function toggleGroup(label: string) {
     setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
@@ -365,6 +397,7 @@ export function AppShell({
     <div className="min-h-dvh w-full lg:flex">
       <Suspense fallback={null}>
         <OpenProjectProbe onCode={setOpenProject} />
+        <MenuTabProbe onTab={setMenuTab} />
       </Suspense>
       {navPinned ? <div className="hidden w-[calc(16rem+2.75rem)] shrink-0 lg:block" /> : null}
       <div
@@ -420,7 +453,7 @@ export function AppShell({
                   <div className="mt-0.5 space-y-0.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const on = pathActive(pathname, item.href);
+                      const on = itemOn(pathname, item.href, menuTab);
                       return (
                         <Link
                           key={item.href}
@@ -622,7 +655,7 @@ export function AppShell({
                   <div className="mt-1 space-y-1">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const on = pathActive(pathname, item.href);
+                      const on = itemOn(pathname, item.href, menuTab);
                       return (
                         <Link
                           key={item.href}

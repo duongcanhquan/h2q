@@ -42,7 +42,7 @@ export async function GET() {
     const scope = await assignedIds(supabase, user.id);
     const company = access.role === "admin";
     const seesPeople = company || access.duties.includes("nhan_su");
-    const seesMoney = company || access.duties.includes("ke_toan");
+    const seesMoney = company || access.duties.includes("ke_toan") || access.duties.includes("ke_toan_truong");
     const [projects, profile, workers, avatarRow] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
       supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
@@ -199,7 +199,7 @@ export async function GET() {
         }
         if (!assigned.has(row.id)) unassigned += 1;
         for (const duty of row.duties || []) {
-          if (duty === "thi_cong" || duty === "kiem_soat" || duty === "quan_ly" || duty === "bao_gia" || duty === "ke_toan" || duty === "nhan_su") {
+          if (duty === "thi_cong" || duty === "kiem_soat" || duty === "quan_ly" || duty === "bao_gia" || duty === "ke_toan" || duty === "ke_toan_truong" || duty === "nhan_su") {
             dutyCount.set(duty, (dutyCount.get(duty) || 0) + 1);
           }
         }

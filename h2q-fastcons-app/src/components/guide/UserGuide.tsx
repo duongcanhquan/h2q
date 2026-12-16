@@ -63,8 +63,9 @@ export function UserGuide() {
           <li>Máy tính: menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng. Các nhóm khác bấm tên để mở hoặc khép.</li>
           <li>Điện thoại có thanh dưới: <b>Tổng quan</b>, <b>Quản lý</b>, <b>Tài khoản</b>, <b>Thêm</b>. <b>Thêm</b> kéo tấm các mục còn lại. <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên.</li>
           <li><b>Thi công</b>: Quản lý công trình, Sổ công trình và Chấm công. Sổ công trình là chỗ tìm theo khách hàng và theo công trình để sửa sổ.</li>
-          <li><b>Quản lý</b>: Kho dữ liệu, Kho. Người có ô Kế toán còn thấy Thanh toán và Sổ quỹ trong nhóm này. Quỹ văn phòng chỉ admin.</li>
-          <li><b>Nhân sự</b>: Người dùng và Điều hành đội. Dành cho admin và nhân sự văn phòng.</li>
+          <li><b>Quản lý</b>: Kho dữ liệu, Kho. Không vào sổ kế toán.</li>
+          <li><b>Kế toán</b>: Ghi sổ, Sổ quỹ, Thanh toán, Báo cáo. Kiểm soát chỉ kế toán trưởng và giám đốc. Quỹ văn phòng, kết chuyển và ghi vốn cũng vậy. Kế toán viên ghi chứng từ hàng ngày.</li>
+          <li><b>Nhân sự</b>: Người dùng, Điều hành đội và Hồ sơ. Lương nằm ở Hồ sơ và cũng mở được từ nhóm Kế toán. Nhân sự lập hồ sơ và thưởng. Kế toán ghi phiếu lương vào sổ cái.</li>
           <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ admin, để xem ai đã thêm, sửa hoặc xóa số. Sổ kiểm toán không dùng để sửa số.</li>
           <li><b>Xác nhận số</b> không nằm trên menu. Đó là chỗ chốt khối lượng kỹ sư đã gõ, không phải kiểm soát giờ. Mở từ ô Số chờ trên bảng điều khiển.</li>
         </ol>
@@ -173,7 +174,7 @@ export function UserGuide() {
 
       <article id="dieu-hanh" className="guide-section">
         <h2>11. Điều hành đội</h2>
-        <p>Mục này ở nhóm Nhân sự. Dùng để giữ danh sách đội, máy và người. Giờ vào, giờ ra và tăng ca không ghi ở đây. Giờ ghi ở Chấm công. Xác nhận khối lượng không ghi ở đây. Khối lượng chốt ở Xác nhận số.</p>
+        <p>Mục này ở nhóm Nhân sự. Dùng để giữ danh sách đội, máy và người. Giờ vào, giờ ra và tăng ca không ghi ở đây. Giờ ghi ở Chấm công. Hồ sơ lương, thưởng và phiếu sang sổ cái nằm ở Hồ sơ. Xác nhận khối lượng không ghi ở đây. Khối lượng chốt ở Xác nhận số.</p>
         <ol>
           <li>Tab <b>Vai trò</b>: xem vai trò hợp đồng của từng công trình. Đổi người được vào công trình nào thì sửa ở Người dùng.</li>
           <li>Tab <b>Đội và việc</b>: điền tên đội, đội trưởng, điện thoại, bấm <b>Thêm đội</b>. Rồi chọn công trình, đội, hạng mục, việc giao và chi phí giao cho đội, bấm <b>Giao việc</b>. Tiền này là tiền giao đội. Không đổi tồn kho và không đổi khối lượng hợp đồng.</li>
@@ -274,7 +275,7 @@ export function UserGuide() {
         <ol>
           <li><b>Thanh toán</b> chỉ nhận phiếu nghiệm thu đã được chứng nhận và phát sinh đã duyệt. Phiếu thực hiện và phiếu bị từ chối không vào đây.</li>
           <li>Ghi tạm ứng đã nhận. Chọn công trình, kỳ, giữ lại và thu hồi tạm ứng. Chọn dòng, bấm <b>Lập hồ sơ</b>, rồi <b>Trình</b> và <b>Xác nhận</b>. Hồ sơ đã xác nhận không hủy. Bấm <b>Tải Excel</b> để mang hồ sơ ra file.</li>
-          <li><b>Sổ quỹ</b>: mỗi công trình một quỹ. Quỹ văn phòng chỉ admin. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>. Phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng bấm <b>Ghi sổ</b>. Chi quá số đang có thì sổ không nhận. Phiếu đã ghi không xóa. Chuyển quỹ ghi một phiếu chi và một phiếu thu.</li>
+          <li><b>Sổ quỹ</b>: mỗi công trình một quỹ. Quỹ văn phòng chỉ kế toán trưởng hoặc giám đốc. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>. Phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng bấm <b>Ghi sổ</b>. Chi quá số đang có thì sổ không nhận. Phiếu đã ghi không xóa. Chuyển quỹ ghi một phiếu chi và một phiếu thu.</li>
         </ol>
       </article>
 

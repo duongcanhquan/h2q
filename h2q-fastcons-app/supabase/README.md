@@ -11,13 +11,7 @@ Supabase là nơi giữ tài khoản, công trình, phiếu khối lượng, nh�
 
 ## 2. Chạy SQL
 
-Với project mới, mở **SQL Editor** và chạy đúng một file:
-
-`migrations/20261103180000_standalone_app.sql`
-
-File này tạo bảng, quyền theo dòng (RLS), bucket ảnh `site-photos`, và trigger: user đầu tiên là `admin`.
-
-Các file migration cũ (`measurements_sync`) là hàng đợi đẩy sang Frappe. App hiện không dùng chúng.
+Với project mới, mở **SQL Editor** và chạy lần lượt mọi file trong `migrations`, theo tên từ cũ đến mới. File đầu `20261103180000_standalone_app.sql` tạo bảng gốc, quyền theo dòng, bucket ảnh `site-photos`, và trigger: user đầu tiên là `admin`. Các file sau thêm kho, quỹ, sổ cái, lương. Bỏ một file giữa chừng thì màn hình tương ứng báo chưa chạy SQL.
 
 ## 3. Dữ liệu tối thiểu
 

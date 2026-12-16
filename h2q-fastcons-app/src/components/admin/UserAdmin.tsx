@@ -224,7 +224,7 @@ export function UserAdmin() {
                 });
               }}
             />
-            <span>Admin hệ thống. Thấy mọi phần, kể cả kiểm toán và quỹ văn phòng. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
+            <span>Giám đốc. Thấy và kiểm soát mọi phần, kể cả kiểm toán và quỹ văn phòng. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
           </label> : null}
           <fieldset className="grid gap-3 lg:grid-cols-2">
             <legend className="text-sm font-medium text-slate-700 lg:col-span-2">Chức năng được làm</legend>

@@ -23,7 +23,7 @@ export async function GET() {
   const gate = await officeRead();
   if (!gate.user || !gate.supabase) return gate.response;
   try {
-    const [locations, items, moves, lines, suppliers, projects, tasks, workers] = await Promise.all([
+    const [locations, items, moves, lines, suppliers, projects, tasks, workers, machines] = await Promise.all([
       gate.supabase.from("stock_locations").select("*").order("code"),
       gate.supabase.from("stock_items").select("*").order("code"),
       gate.supabase.from("stock_moves").select("*").order("move_date", { ascending: false }),
@@ -32,6 +32,7 @@ export async function GET() {
       gate.supabase.from("projects").select("id, code, name").order("name"),
       gate.supabase.from("tasks").select("id, project_id, code, subject").order("code"),
       gate.supabase.from("workers").select("id, full_name").order("full_name"),
+      gate.supabase.from("equipment").select("id, code, name, kind, status, project_id").order("code"),
     ]);
     for (const result of [locations, items, moves, lines]) {
       if (result.error) return jsonError(result.error.message, 400);
@@ -119,6 +120,15 @@ export async function GET() {
       }).filter((row) => Math.abs(row.qty) > 0.0001),
       journal,
       receipt_money: receiptMoney,
+      equipment: ((machines.error ? [] : machines.data) || []).map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        kind: row.kind || "",
+        status: row.status,
+        project_id: row.project_id || "",
+        project_code: row.project_id ? projectOf.get(row.project_id)?.code || "" : "",
+      })),
     });
   } catch (err) {
     return fail(err, "Không tải được kho.");
@@ -191,9 +201,49 @@ export async function POST(request: Request) {
       if (returned.error) return jsonError(returned.error.message, 400);
       return NextResponse.json({ id: returned.data });
     }
+    if (body?.kind === "equipment") {
+      const code = String(body.code || "").trim();
+      const name = String(body.name || "").trim();
+      if (!code || !name) return jsonError("Nhập mã và tên thiết bị.", 400);
+      const projectId = String(body.project_id || "");
+      if (projectId) {
+        const scope = await assignedIds(gate.supabase, gate.user.id);
+        if (!seesProject(scope, projectId)) return jsonError("Bạn không được gắn thiết bị vào công trình này.", 403);
+      }
+      const status = ["Sẵn sàng", "Đang dùng", "Bảo dưỡng", "Hỏng"].includes(String(body.status)) ? String(body.status) : "Sẵn sàng";
+      const inserted = await gate.supabase.from("equipment").insert({
+        code,
+        name,
+        kind: String(body.equipment_kind || "").trim() || null,
+        status,
+        project_id: projectId || null,
+      }).select("id").single();
+      if (inserted.error) return jsonError(/duplicate/i.test(inserted.error.message) ? "Mã thiết bị đã có." : inserted.error.message, 400);
+      return NextResponse.json(inserted.data);
+    }
+    if (body?.kind === "equipment_place") {
+      const id = String(body.id || "");
+      if (!id) return jsonError("Chọn thiết bị.", 400);
+      const projectId = String(body.project_id || "");
+      if (projectId) {
+        const scope = await assignedIds(gate.supabase, gate.user.id);
+        if (!seesProject(scope, projectId)) return jsonError("Bạn không được gắn thiết bị vào công trình này.", 403);
+      }
+      const status = ["Sẵn sàng", "Đang dùng", "Bảo dưỡng", "Hỏng"].includes(String(body.status)) ? String(body.status) : "Sẵn sàng";
+      const updated = await gate.supabase.from("equipment").update({
+        status,
+        project_id: projectId || null,
+        kind: String(body.equipment_kind || "").trim() || null,
+      }).eq("id", id).select("id");
+      if (updated.error) return jsonError(updated.error.message, 400);
+      if (!updated.data?.length) return jsonError("Không sửa được thiết bị. Chạy file SQL thiết bị trên Supabase.", 400);
+      return NextResponse.json(updated.data[0]);
+    }
+    const invoice = String(body?.invoice_no || "").trim();
+    const note = [invoice ? `HĐ ${invoice}` : "", String(body?.note || "").trim()].filter(Boolean).join(". ");
     const posted = await gate.supabase.rpc("post_stock_move", {
       p_body: {
-        status: "draft",
+        status: String(body?.move_kind || "") === "nhap" ? "posted" : "draft",
         kind: String(body?.move_kind || ""),
         location_id: String(body?.location_id || ""),
         to_location_id: String(body?.to_location_id || ""),
@@ -203,7 +253,7 @@ export async function POST(request: Request) {
         receiver_worker_id: String(body?.receiver_worker_id || ""),
         receiver_name: String(body?.receiver_name || ""),
         move_date: String(body?.move_date || ""),
-        note: String(body?.note || ""),
+        note,
         lines,
       } as Json,
     });

@@ -7,6 +7,8 @@ test("quyền lấy từ ô được tích, admin có mọi ô", () => {
   assert.equal(allowsDuty("admin", [], "ke_toan"), true);
   assert.equal(allowsDuty("engineer", ["thi_cong"], "ke_toan"), false);
   assert.equal(allowsDuty("engineer", ["ke_toan"], "ke_toan"), true);
+  assert.equal(allowsDuty("engineer", ["ke_toan_truong"], "ke_toan"), true);
+  assert.equal(allowsDuty("engineer", ["ke_toan"], "ke_toan_truong"), false);
   assert.deepEqual(dutiesFromRole("approver", true), ["thi_cong", "kiem_soat", "quan_ly", "bao_gia"]);
   assert.deepEqual(dutiesFromRole("engineer", false), ["thi_cong"]);
 });
@@ -23,7 +25,17 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   assert.equal(canOpenPath("engineer", ["kiem_soat"], "/approvals"), true);
   assert.equal(canOpenPath("engineer", ["kiem_soat"], "/control"), false);
   assert.equal(canOpenPath("engineer", ["nhan_su"], "/control"), true);
+  assert.equal(canOpenPath("engineer", ["nhan_su"], "/people"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/people?tab=luong"), true);
+  assert.equal(canOpenPath("engineer", ["thi_cong"], "/people"), false);
   assert.equal(canOpenPath("engineer", ["ke_toan"], "/payments"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/accounting"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan_truong"], "/accounting"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/accounting?tab=kiem-soat"), false);
+  assert.equal(canOpenPath("engineer", ["ke_toan_truong"], "/accounting?tab=kiem-soat"), true);
+  assert.equal(canOpenPath("engineer", ["quan_ly"], "/accounting"), false);
+  assert.equal(canOpenPath("admin", [], "/accounting?tab=kiem-soat"), true);
+  assert.equal(canOpenPath("engineer", ["thi_cong"], "/accounting"), false);
   assert.equal(canOpenPath("engineer", ["thi_cong"], "/payments"), false);
   assert.equal(canOpenPath("engineer", field, "/estimate"), false);
   assert.equal(canOpenPath("engineer", ["quan_ly"], "/estimate"), false);

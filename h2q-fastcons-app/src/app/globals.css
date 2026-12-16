@@ -362,7 +362,8 @@ a.text-blue-700,
   max-width: 100%;
 }
 
-.ledger-tabs a {
+.ledger-tabs a,
+.ledger-tabs button {
   flex: 0 0 auto;
 }
 

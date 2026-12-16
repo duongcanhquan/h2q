@@ -1,4 +1,4 @@
-export const DUTY_IDS = ["thi_cong", "kiem_soat", "quan_ly", "bao_gia", "ke_toan", "nhan_su"] as const;
+export const DUTY_IDS = ["thi_cong", "kiem_soat", "quan_ly", "bao_gia", "ke_toan", "ke_toan_truong", "nhan_su"] as const;
 export type Duty = (typeof DUTY_IDS)[number];
 
 export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; detail: string; opens: string; closed: string }[] }[] = [
@@ -30,7 +30,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
         label: "Quản lý công trình",
         detail: "Sổ văn phòng và mở công trình.",
         opens: "Sổ công trình, kho dữ liệu, kho vật tư, và nút Mở công trình mới.",
-        closed: "Không thêm dòng vào kho dữ liệu. Không thấy đơn giá nếu chưa tích Báo giá. Văn thư đang ẩn.",
+        closed: "Không vào sổ cái, sổ quỹ hay thanh toán. Không thêm dòng vào kho dữ liệu. Không thấy đơn giá nếu chưa tích Báo giá.",
       },
       {
         id: "bao_gia",
@@ -43,13 +43,22 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
   },
   {
     group: "Kế toán",
-    items: [{
-      id: "ke_toan",
-      label: "Kế toán công trình",
-      detail: "Tiền của công trình, sau nghiệm thu.",
-      opens: "Thanh toán và sổ quỹ từng công trình.",
-      closed: "Không ghi quỹ văn phòng. Không sửa nhật ký.",
-    }],
+    items: [
+      {
+        id: "ke_toan",
+        label: "Kế toán viên",
+        detail: "Ghi chứng từ hàng ngày. Không chốt sổ.",
+        opens: "Ghi sổ, nhật ký, công nợ, lãi từng công trình, sổ quỹ công trình và thanh toán.",
+        closed: "Không kết chuyển lãi lỗ, không ghi vốn, không vào quỹ văn phòng.",
+      },
+      {
+        id: "ke_toan_truong",
+        label: "Kế toán trưởng",
+        detail: "Chịu trách nhiệm sổ sách và được làm mọi việc của kế toán viên.",
+        opens: "Kết chuyển, số dư đầu kỳ, quỹ văn phòng và màn kiểm soát.",
+        closed: "Không cấp tài khoản. Không sửa hồ sơ công trình.",
+      },
+    ],
   },
   {
     group: "Nhân sự",
@@ -57,7 +66,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "nhan_su",
       label: "Nhân sự",
       detail: "Cấp tài khoản và giao việc, không tự nâng quyền.",
-      opens: "Người dùng và Điều hành đội. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
+        opens: "Người dùng, Điều hành đội, hồ sơ lương và thưởng. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
       closed: "Không sửa admin, không tự sửa quyền của mình, không xóa tài khoản, không tạo admin.",
     }],
   },
@@ -99,17 +108,22 @@ export function dutiesFromRole(role: string, canQuote: boolean): Duty[] {
 
 export function allowsDuty(role: string, duties: readonly string[], duty: Duty): boolean {
   if (role === "admin") return true;
-  return duties.includes(duty);
+  if (duties.includes(duty)) return true;
+  return duty === "ke_toan" && duties.includes("ke_toan_truong");
 }
 
 export function pathDuties(pathname: string): Duty[] | "admin" | null {
-  if (pathname.startsWith("/audit") || pathname.startsWith("/reports") || pathname.startsWith("/client-quote") || pathname.startsWith("/estimate")) return "admin";
-  if (pathname.startsWith("/directory")) return ["quan_ly"];
-  if (pathname.startsWith("/guide") || pathname.startsWith("/account") || pathname.startsWith("/overview")) return null;
+  const [path, query] = pathname.split("?");
+  const tab = new URLSearchParams(query || "").get("tab");
+  if (path.startsWith("/audit") || path.startsWith("/reports") || path.startsWith("/client-quote") || path.startsWith("/estimate")) return "admin";
+  if (path.startsWith("/directory")) return ["quan_ly"];
+  if (path.startsWith("/accounting") && tab === "kiem-soat") return ["ke_toan_truong"];
+  if (path.startsWith("/accounting") || path.startsWith("/payments") || path.startsWith("/cash")) return ["ke_toan", "ke_toan_truong"];
+  if (pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/guide") || pathname.startsWith("/overview")) return null;
   if (pathname.startsWith("/users")) return ["nhan_su"];
-  if (pathname.startsWith("/payments") || pathname.startsWith("/cash")) return ["ke_toan"];
   if (pathname.startsWith("/approvals")) return ["kiem_soat"];
   if (pathname.startsWith("/control")) return ["nhan_su"];
+  if (pathname.startsWith("/people")) return ["nhan_su", "ke_toan", "ke_toan_truong"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
   if (pathname.startsWith("/dashboard")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/project")) return ["thi_cong"];

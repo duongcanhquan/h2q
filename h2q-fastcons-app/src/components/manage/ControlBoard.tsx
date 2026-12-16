@@ -212,6 +212,7 @@ export function ControlBoard() {
           void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_code: data.get("project_code"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
         }}>
           <h2 className="font-semibold">Thiết bị</h2>
+          <p className="mt-1 text-sm text-slate-600">Đổi tình trạng và đưa máy ra công trình ở mục Kho, tab Thiết bị.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã" className="rounded-xl border border-slate-200 px-3 py-2" />
             <input name="name" required placeholder="Tên máy" className="rounded-xl border border-slate-200 px-3 py-2" />
@@ -252,6 +253,7 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
       });
     }}>
       <h2 className="font-semibold">Nhân sự hiện trường</h2>
+      <p className="mt-1 text-sm text-slate-600">Mức lương, tăng ca và thưởng ghi ở Hồ sơ.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <input name="full_name" required placeholder="Họ tên" className="rounded-xl border border-slate-200 px-3 py-2" />
         <input name="role_title" placeholder="Việc làm" className="rounded-xl border border-slate-200 px-3 py-2" />
