@@ -5,7 +5,7 @@ import Link from "next/link";
 export const LEDGER_TABS: { id: string; label: string }[] = [
   { id: "ngay", label: "Báo cáo ngày" },
   { id: "bao-cao", label: "Báo cáo tổng" },
-  { id: "tai-lieu", label: "Tài liệu" },
+  { id: "tai-lieu", label: "Thông tin & Tài liệu" },
 ];
 
 export function ledgerHref(code: string, tab: string) {

@@ -28,6 +28,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
   const [book, setBook] = useState(initialBook || "van_phong");
   const [sheet, setSheet] = useState<Book | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [office, setOffice] = useState(false);
   const [kind, setKind] = useState<"thu" | "chi" | "tam_ung" | "hoan_ung">("thu");
   const [bookDate, setBookDate] = useState(todayInHoChiMinh());
   const [voucherDate, setVoucherDate] = useState(todayInHoChiMinh());
@@ -48,10 +49,14 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
     ]);
     const projectsBody = (list.body || {}) as { message?: string; projects?: Project[] };
     if (!list.ok) throw new ApiError(projectsBody.message || "Không tải được công trình.", list.status);
-    const isAdmin = ((session.body || {}) as { app_role?: string }).app_role === "admin";
-    setAdmin(isAdmin);
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
+    const duties = who.duties || [];
+    const office = who.app_role === "admin" || duties.includes("ke_toan_truong");
+    const canPost = office || duties.includes("ke_toan");
+    setAdmin(canPost);
+    setOffice(office);
     setProjects(projectsBody.projects || []);
-    const chosen = next === "van_phong" && !isAdmin ? projectsBody.projects?.[0]?.name || "" : next;
+    const chosen = next === "van_phong" && !office ? projectsBody.projects?.[0]?.name || "" : next;
     setBook(chosen);
     if (!chosen) {
       setSheet(null);
@@ -126,7 +131,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
               .finally(() => setLoading(false));
           }}
         >
-          {admin ? <option value="van_phong">Quỹ văn phòng</option> : null}
+          {office ? <option value="van_phong">Quỹ văn phòng</option> : null}
           {projects.map((row) => (
             <option key={row.name} value={row.name}>
               {row.project_name || row.name}
@@ -141,9 +146,10 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
         </p>
       ) : null}
       {sheet ? (
-        <p className="text-sm font-medium text-slate-800">
-          {sheet.name} · tồn {money(sheet.balance)}
-        </p>
+        <section className="rounded-2xl bg-[#0F172A] px-4 py-3 text-white">
+          <p className="text-sm text-slate-300">{sheet.name}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">Tồn {money(sheet.balance)}</p>
+        </section>
       ) : null}
       {admin && sheet && sheet.entries.length === 0 ? (
         <form
@@ -168,6 +174,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
       ) : null}
       {admin ? (
         <form onSubmit={(event) => void onEntry(event)} className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2">
+          <h2 className="text-sm font-bold text-slate-950 sm:col-span-2">Ghi phiếu</h2>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Loại phiếu</span>
             <select className="field" value={kind} onChange={(event) => setKind(event.target.value as "thu" | "chi" | "tam_ung" | "hoan_ung")}>
@@ -202,7 +209,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
           </button>
         </form>
       ) : (
-        <p className="text-sm text-slate-600">Chỉ admin ghi phiếu thu và phiếu chi.</p>
+        <p className="text-sm text-slate-600">Chỉ kế toán ghi phiếu thu và phiếu chi.</p>
       )}
       {admin ? (
         <form
@@ -229,34 +236,34 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
           </select>
           <input className="field" name="amount" inputMode="numeric" required placeholder="Số tiền" />
           <input className="field sm:col-span-2" name="description" placeholder="Diễn giải" />
-          <button disabled={busy} className="btn btn-primary sm:col-span-2">Chuyển quỹ</button>
+          <button disabled={busy} className="btn btn-secondary sm:col-span-2">Chuyển quỹ</button>
         </form>
       ) : null}
       <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-[#0F172A] text-left text-white">
             <tr>
               <th className="px-3 py-2">Ngày ghi sổ</th>
-              <th>Ngày chứng từ</th>
-              <th>Người</th>
-              <th>Số phiếu</th>
-              <th>Diễn giải</th>
-              <th className="text-right">Thu</th>
-              <th className="text-right">Chi</th>
-              <th className="text-right">Tồn</th>
+              <th className="px-3 py-2">Ngày chứng từ</th>
+              <th className="px-3 py-2">Người</th>
+              <th className="px-3 py-2">Số phiếu</th>
+              <th className="px-3 py-2">Diễn giải</th>
+              <th className="px-3 py-2 text-right">Thu</th>
+              <th className="px-3 py-2 text-right">Chi</th>
+              <th className="px-3 py-2 text-right">Tồn</th>
             </tr>
           </thead>
           <tbody className="list-rows">
             {(sheet?.entries || []).map((row) => (
               <tr key={row.id} className="border-t border-slate-100">
                 <td className="px-3 py-2">{row.bookDate}</td>
-                <td>{row.voucherDate}</td>
-                <td>{row.counterparty}</td>
-                <td>{row.code}</td>
-                <td>{row.description}</td>
-                <td className="text-right">{row.kind === "thu" || row.kind === "hoan_ung" ? money(row.amount) : ""}</td>
-                <td className="text-right">{row.kind === "chi" || row.kind === "tam_ung" ? money(row.amount) : ""}</td>
-                <td className="text-right">{money(row.balance)}</td>
+                <td className="px-3 py-2">{row.voucherDate}</td>
+                <td className="px-3 py-2">{row.counterparty}</td>
+                <td className="px-3 py-2 font-semibold">{row.code}</td>
+                <td className="px-3 py-2">{row.description}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{row.kind === "thu" || row.kind === "hoan_ung" ? money(row.amount) : ""}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{row.kind === "chi" || row.kind === "tam_ung" ? money(row.amount) : ""}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(row.balance)}</td>
               </tr>
             ))}
           </tbody>

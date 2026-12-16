@@ -164,11 +164,11 @@ export function PeopleBoard() {
                 <input name="deduction" type="number" min="0" step="1" defaultValue={person.deduction} placeholder="Khấu trừ" className={field} disabled={!canEdit || Boolean(journal)} />
                 <input name="note" defaultValue={person.note} placeholder="Lý do thưởng, khấu trừ" className={field} disabled={!canEdit || Boolean(journal)} />
               </div>
-              {canEdit && !journal ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm ring-1 ring-slate-200">Lưu thưởng</button> : null}
+              {canEdit && !journal ? <button disabled={busy} className="btn btn-secondary mt-3">Lưu thưởng</button> : null}
             </form>
           ))}
           {canPost && !journal ? (
-            <button type="button" disabled={busy || total <= 0} className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white" onClick={() => {
+            <button type="button" disabled={busy || total <= 0} className="btn btn-primary" onClick={() => {
               if (!window.confirm(`Ghi lương ${period} vào sổ cái, Nợ 642 Có 334?`)) return;
               void send({ kind: "post", period }).then((result) => {
                 if (result && result.code) setMessage(`Đã ghi ${result.code}. Xem ở Ghi sổ.`);

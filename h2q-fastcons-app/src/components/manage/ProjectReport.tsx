@@ -89,11 +89,13 @@ export function ProjectReport({ code }: { code: string }) {
 
   if (loading) return <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang mở báo cáo tổng…</p>;
 
-  const openIssues = days.flatMap((day) => day.issues.map((text) => ({ date: day.date, text }))).slice(0, 8);
+  const openIssues = days.flatMap((day) => day.issues.map((text) => ({ date: day.date, text })));
   const active = tasks.filter((task) => task.status !== "Completed" && task.status !== "Closed");
+  const shownActive = active.slice(0, 16);
+  const shownIssues = openIssues.slice(0, 12);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(24rem,32rem)] lg:items-stretch">
       <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         <header className="flex items-center justify-between bg-[#0F172A] px-4 py-3 text-white">
           <h2 className="text-sm font-semibold">Các ngày đã báo cáo</h2>
@@ -118,39 +120,45 @@ export function ProjectReport({ code }: { code: string }) {
         </div>
       </section>
 
-      <aside className="space-y-3">
+      <aside className="flex min-h-0 flex-col gap-3 lg:max-h-[calc(100dvh-14rem)]">
         {error ? <ErrorBanner message={error} /> : null}
         {done ? <p className="rounded-2xl bg-[#FFF7ED] px-3 py-2 text-sm text-[#9A3412]">{done}</p> : null}
-        <section className="grid grid-cols-3 gap-2">
+        <section className="grid shrink-0 grid-cols-3 gap-2">
           <p className="rounded-2xl bg-white px-2 py-2 text-center ring-1 ring-slate-200"><b className="block text-lg text-slate-950">{days.length}</b><span className="text-[11px] text-slate-500">ngày</span></p>
           <p className="rounded-2xl bg-[#FFF7ED] px-2 py-2 text-center ring-1 ring-[#FDBA74]"><b className="block text-lg text-[#9A3412]">{active.length}</b><span className="text-[11px] text-[#9A3412]">đang làm</span></p>
           <p className="rounded-2xl bg-white px-2 py-2 text-center ring-1 ring-slate-200"><b className="block text-lg text-slate-950">{openIssues.length}</b><span className="text-[11px] text-slate-500">vấn đề</span></p>
         </section>
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Đang làm</h2>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {active.slice(0, 10).map((task) => <span key={task.name} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-800">{task.subject}</span>)}
-            {active.length === 0 ? <p className="text-sm text-slate-500">Không còn hạng mục đang mở.</p> : null}
+        <section className="flex min-h-40 flex-1 flex-col overflow-hidden rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Đang làm</h2>
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+            <div className="flex flex-wrap gap-2">
+              {shownActive.map((task) => <span key={task.name} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">{task.subject}</span>)}
+              {active.length === 0 ? <p className="text-sm text-slate-500">Không còn hạng mục đang mở.</p> : null}
+            </div>
+            {active.length > shownActive.length ? <p className="mt-2 text-sm text-slate-500">Còn {active.length - shownActive.length} hạng mục đang mở.</p> : null}
           </div>
         </section>
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tồn đọng</h2>
-          {openIssues.map((item) => <p key={`${item.date}-${item.text}`} className="mt-2 text-sm text-slate-800"><span className="font-semibold text-[#9A3412]">{item.date}</span> {item.text}</p>)}
-          {openIssues.length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa ghi vấn đề.</p> : null}
-          {note ? <p className="mt-2 text-sm text-slate-600">{note}</p> : null}
+        <section className="flex min-h-40 flex-1 flex-col overflow-hidden rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Tồn đọng</h2>
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
+            {shownIssues.map((item) => <p key={`${item.date}-${item.text}`} className="mt-2 text-sm text-slate-800"><span className="font-semibold text-[#9A3412]">{item.date}</span> {item.text}</p>)}
+            {openIssues.length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa ghi vấn đề.</p> : null}
+            {openIssues.length > shownIssues.length ? <p className="mt-2 text-sm text-slate-500">Còn {openIssues.length - shownIssues.length} vấn đề.</p> : null}
+            {note ? <p className="mt-2 text-sm text-slate-600">{note}</p> : null}
+          </div>
         </section>
         {manager ? (
-          <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Xuất báo cáo</h2>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <label className="text-xs text-slate-500">Từ
+          <section className="shrink-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+            <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Xuất báo cáo</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="text-sm text-slate-500">Từ
                 <input className="field" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
               </label>
-              <label className="text-xs text-slate-500">Đến
+              <label className="text-sm text-slate-500">Đến
                 <input className="field" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
               </label>
             </div>
-            <button type="button" className="btn btn-primary mt-2 text-sm" disabled={busy || !from || !to} onClick={() => void download()}>Tải file</button>
+            <button type="button" className="btn btn-primary mt-3 w-full text-sm" disabled={busy || !from || !to} onClick={() => void download()}>Tải file</button>
           </section>
         ) : null}
         {manager ? (

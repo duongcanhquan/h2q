@@ -512,7 +512,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
               </article>
             );
           })}
-          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có hạng mục. Admin thêm ở tab Tài liệu.</p> : null}
+          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có hạng mục. Admin thêm ở tab Thông tin & Tài liệu.</p> : null}
         </section>
 
         <aside className="space-y-2">

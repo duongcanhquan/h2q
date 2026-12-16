@@ -1,26 +1,47 @@
 const SECTIONS = [
-  ["bat-dau", "1. Đăng nhập"],
-  ["man-hinh", "2. Menu và quyền"],
-  ["cua-so", "3. Chuyển cửa sổ một công trình"],
-  ["cong-trinh", "4. Quản lý công trình"],
-  ["mo-moi", "5. Mở công trình mới"],
-  ["nhat-ky", "6. Ngày công trường"],
-  ["phieu", "7. Số khối lượng"],
-  ["duyet", "8. Xác nhận số"],
-  ["tien-do", "9. Tiến độ"],
-  ["cham-cong", "10. Chấm công"],
-  ["dieu-hanh", "11. Điều hành đội"],
-  ["thuc-dia", "12. Thực địa"],
-  ["bao-gia-khach", "13. Báo giá cho khách"],
-  ["so-cong-trinh", "14. Sổ công trình"],
-  ["du-toan", "15. Dự toán, báo giá, báo cáo"],
-  ["kho", "16. Kho và báo giá mua"],
-  ["van-thu", "17. Hồ sơ và tìm kiếm"],
-  ["tien", "18. Thanh toán và sổ quỹ"],
-  ["nguoi-dung", "19. Người dùng và tài khoản"],
-  ["thu-tu", "20. Thứ tự làm việc"],
-  ["gap-loi", "21. Khi gặp vướng"],
+  ["bat-dau", "1. Vào hệ thống"],
+  ["menu", "2. Menu"],
+  ["duong-di", "3. Một công trình đi thế nào"],
+  ["chon", "4. Chọn khách và công trình"],
+  ["ngay", "5. Báo cáo ngày"],
+  ["chot", "6. Chốt số"],
+  ["gio", "7. Chấm công"],
+  ["mo", "8. Mở công trình"],
+  ["so", "9. Thông tin, tài liệu, báo cáo tổng"],
+  ["kho", "10. Kho"],
+  ["tien", "11. Tiền"],
+  ["nguoi", "12. Người dùng"],
+  ["ket", "13. Khi bị kẹt"],
 ] as const;
+
+function Path({ steps }: { steps: string[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2" role="img" aria-label={steps.join(". Rồi ")}>
+      {steps.map((step, index) => (
+        <span key={step} className="flex items-center gap-2">
+          <span className="rounded-xl bg-[#FFF7ED] px-3 py-2 text-sm font-semibold text-[#9A3412]">{index + 1}. {step}</span>
+          {index < steps.length - 1 ? <span aria-hidden className="text-slate-400">→</span> : null}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function CustomerTree() {
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm" role="img" aria-label="Tên khách hàng in hoa. Công trình của khách đó thụt vào bên dưới.">
+      <p className="font-black tracking-wide text-orange-950 uppercase">Công ty An</p>
+      <div className="ml-6 space-y-1 border-l-4 border-orange-400 pl-3">
+        <p>Nhà xưởng Bình Dương · Đang chạy</p>
+        <p>Văn phòng Quận 1 · Đã xong</p>
+      </div>
+      <p className="font-black tracking-wide text-sky-950 uppercase">Công ty Bình</p>
+      <div className="ml-6 border-l-4 border-sky-400 pl-3">
+        <p>Kho Long An · Đang chạy</p>
+      </div>
+    </div>
+  );
+}
 
 export function UserGuide() {
   return (
@@ -39,289 +60,192 @@ export function UserGuide() {
       </nav>
 
       <div className="min-w-0">
-      <p className="text-base leading-7 text-slate-700">
-        Mỗi mục nói phần đó dùng để làm gì, rồi các bước bấm. Chữ in đậm là đúng chữ trên nút. Không thấy một mục trên menu nghĩa là ô chức năng đó chưa được tích.
-      </p>
+        <p className="text-base leading-7 text-slate-700">
+          Chữ in đậm là đúng chữ trên nút. Không thấy một mục nghĩa là việc đó chưa được giao cho tài khoản này.
+        </p>
 
-      <article id="bat-dau" className="guide-section">
-        <h2>1. Đăng nhập</h2>
-        <p>Đây là cửa vào. Tài khoản do admin hoặc nhân sự cấp. Màn đăng nhập không có nút tự tạo tài khoản.</p>
-        <ol>
-          <li>Gõ email được cấp, rồi mật khẩu. Mật khẩu lúc tạo tài khoản cần ít nhất 6 ký tự.</li>
-          <li>Bấm <b>Đăng nhập</b>. Nút đổi thành <b>Đang đăng nhập…</b> thì đợi.</li>
-          <li>Vào được thì mở Bảng điều khiển, hoặc mở lại trang vừa bấm trước khi bị đưa ra đăng nhập.</li>
-          <li>Sai email hoặc mật khẩu thì có dòng đỏ <b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên mật khẩu thì nhờ admin đặt lại trong Người dùng.</li>
-          <li>Điện thoại: mở menu trình duyệt, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon H2Q Cons.</li>
-          <li>Máy tính thoát bằng <b>Đăng xuất</b> cuối menu trái. Điện thoại bấm nút cửa ra ở góc phải thanh trên.</li>
-        </ol>
-      </article>
+        <article id="bat-dau" className="guide-section">
+          <h2>1. Vào hệ thống</h2>
+          <p>Tài khoản do giám đốc hoặc nhân sự cấp. Màn đăng nhập không có nút tự tạo tài khoản.</p>
+          <ol>
+            <li>Gõ email và mật khẩu. Bấm <b>Đăng nhập</b>. Đợi đến khi vào được.</li>
+            <li>Sai thì có dòng đỏ. Gõ lại. Quên mật khẩu thì nhờ người cấp tài khoản đặt lại.</li>
+            <li>Máy tính: cuối menu trái có <b>Đăng xuất</b>. Điện thoại: nút cửa ra ở góc phải, phía trên.</li>
+            <li>Điện thoại có thể ghim trang ra màn hình chính để lần sau mở như một ứng dụng.</li>
+          </ol>
+        </article>
 
-      <article id="man-hinh" className="guide-section">
-        <h2>2. Menu và quyền</h2>
-        <p>Menu là chỗ chuyển giữa các sổ của cả công ty. Mỗi người chỉ thấy việc được tích. Ô chức năng mở một nhóm việc. Phụ trách một công trình không thay các ô này và không mở đơn giá.</p>
-        <ol>
-          <li>Máy tính: menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng. Các nhóm khác bấm tên để mở hoặc khép.</li>
-          <li>Điện thoại có thanh dưới: <b>Tổng quan</b>, <b>Quản lý</b>, <b>Tài khoản</b>, <b>Thêm</b>. <b>Thêm</b> kéo tấm các mục còn lại. <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên.</li>
-          <li><b>Thi công</b>: Báo cáo ngày, Quản lý công trình, Sổ công trình và Chấm công. Báo cáo ngày chỉ hiện công trình được giao. Bấm nút là vào màn khai báo ngày. Trên điện thoại, nút <b>Ngày</b> nằm ở thanh dưới.</li>
-          <li><b>Quản lý</b>: Kho dữ liệu, Kho. Không vào sổ kế toán.</li>
-          <li><b>Kế toán</b>: Ghi sổ, Sổ quỹ, Thanh toán, Báo cáo. Kiểm soát chỉ kế toán trưởng và giám đốc. Quỹ văn phòng, kết chuyển và ghi vốn cũng vậy. Kế toán viên ghi chứng từ hàng ngày.</li>
-          <li><b>Nhân sự</b>: Người dùng, Điều hành đội và Hồ sơ. Lương nằm ở Hồ sơ và cũng mở được từ nhóm Kế toán. Nhân sự lập hồ sơ và thưởng. Kế toán ghi phiếu lương vào sổ cái.</li>
-          <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ admin, để xem ai đã thêm, sửa hoặc xóa số. Sổ kiểm toán không dùng để sửa số.</li>
-          <li><b>Xác nhận số</b> không nằm trên menu. Đó là chỗ chốt khối lượng kỹ sư đã gõ, không phải kiểm soát giờ. Mở từ ô Số chờ trên bảng điều khiển.</li>
-        </ol>
-        <aside>
-          <p>Cửa chưa đủ quyền vẫn hiện nhưng mờ, dòng chữ <b>Chưa được phân quyền</b>, và không bấm được.</p>
-        </aside>
-      </article>
+        <article id="menu" className="guide-section">
+          <h2>2. Menu</h2>
+          <p>Máy tính: đưa chuột vào chữ <b>Menu</b> ở mép trái. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn làm việc. Dưới logo là câu Honesty · Hardwork · Quality.</p>
+          <p>Điện thoại có hàng nút dưới: <b>Ngày</b>, <b>Tổng</b>, <b>Quản lý</b>, <b>Tài khoản</b>, và <b>Thêm</b>. <b>Thêm</b> mở các mục còn lại.</p>
+          <ol>
+            <li><b>Thi công</b>: Báo cáo ngày, Quản lý công trình, Sổ công trình, Chấm công. Kỹ sư chỉ thấy công trình được giao.</li>
+            <li><b>Quản lý</b>: Kho dữ liệu và Kho. Khi đang ở Kho, phía trên còn có Nhà cung cấp và Báo giá mua.</li>
+            <li><b>Kế toán</b>: Ghi sổ, Sổ quỹ, Thanh toán, Lương, Báo cáo. Kiểm soát chỉ kế toán trưởng và giám đốc.</li>
+            <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ.</li>
+            <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ giám đốc, để xem ai đã sửa số. Không sửa số ở đó.</li>
+          </ol>
+          <aside>
+            <p>Cửa chưa được giao thì mờ, có chữ <b>Chưa được phân quyền</b>, và không bấm được.</p>
+          </aside>
+        </article>
 
-      <article id="cua-so" className="guide-section">
-        <h2>3. Chuyển cửa sổ một công trình</h2>
-        <p>Sổ công trình nằm trong Quản lý công trình. Menu Sổ chỉ là lối tắt để vào đúng công trình, cập nhật và nắm kỹ hơn. Hàng tab chỉ đổi phần bên dưới.</p>
-        <ol>
-          <li><b>Báo cáo ngày</b>: cửa mặc định, dùng để khai báo ngày đang làm. Nút <b>Các ngày trước</b> mở danh sách ngày cũ để đọc.</li>
-          <li><b>Báo cáo tổng</b>: xem các ngày, hạng mục đang mở và vấn đề còn lại. Người quản lý chọn khoảng ngày để xuất báo cáo, hoặc bấm <b>Kết thúc dự án</b>.</li>
-          <li><b>Tài liệu</b>: hồ sơ đính kèm, thông tin công trình và hạng mục. Dự toán hoặc báo giá chỉ hiện khi được phân quyền Báo giá, hoặc là admin.</li>
-          <li>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó, để mở cây khách hàng. Gõ tên để tìm, kể cả công trình đã xong. Bấm một tên là chuyển sang công trình đó, vẫn ở cửa đang mở.</li>
-        </ol>
-      </article>
+        <article id="duong-di" className="guide-section">
+          <h2>3. Một công trình đi thế nào</h2>
+          <p>Bỏ bước nào chưa cần. Đã có hạng mục thì vào thẳng báo cáo ngày.</p>
+          <Path steps={["Giao người", "Mở công trình", "Làm từng ngày", "Chốt số", "Trả tiền"]} />
+          <ol>
+            <li>Có khách và người trong Kho dữ liệu. Cấp tài khoản và chọn công trình được vào.</li>
+            <li>Cần đi xem đất trước thì giao thực địa, rồi mới báo giá. Đã rõ việc thì tạo công trình và bấm <b>Bắt đầu chạy</b>.</li>
+            <li>Mỗi ngày, kỹ sư bấm việc, ghi số nếu có, rồi <b>Lưu ngày</b>.</li>
+            <li>Người được giao chốt số thì xác nhận. Số nghiệm thu đủ bước mới đưa sang thanh toán.</li>
+            <li>Kế toán lập hồ sơ trả tiền và ghi sổ quỹ. Tiền không tự nhảy sang sổ kế toán.</li>
+          </ol>
+        </article>
 
-      <article id="cong-trinh" className="guide-section">
-        <h2>4. Quản lý công trình</h2>
-        <p>Đây là màn chính của nhóm Thi công. Ba cột nằm cạnh nhau. Cột tình trạng chiếm phần rộng còn lại. Cây mép phải vẫn chọn được công trình khi đang ở cửa khác.</p>
-        <ol>
-          <li>Cột <b>Khách hàng</b>: bấm một khách. Cột <b>Công trình</b> hiện các công trình của khách đó, đang làm đứng trước, đã xong ở dưới.</li>
-          <li>Ô <b>Tìm theo tên công trình</b> tìm trong toàn bộ danh sách. Bấm một tên là chuyển sang công trình đó.</li>
-          <li>Cột <b>Tình trạng</b> hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề.</li>
-          <li>Ngay dưới tên công trình có hàng nút: <b>Báo cáo ngày</b>, <b>Báo cáo tổng</b>, <b>Tài liệu</b>.</li>
-        </ol>
-        <aside>
-          <p>Câu <b>Chưa có dự án</b>: tài khoản chưa được cho vào công trình đang thi công. Nhân sự chọn công trình trong Người dùng.</p>
-        </aside>
-      </article>
+        <article id="chon" className="guide-section">
+          <h2>4. Chọn khách và công trình</h2>
+          <p>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó. Mỗi khách là một thư mục, tên in hoa đậm. Bấm tên khách thì công trình của khách đó sổ xuống, thụt vào.</p>
+          <CustomerTree />
+          <ol>
+            <li>Trong thư mục, nhóm <b>Đang chạy</b> ở trên, nhóm <b>Đã xong</b> ở dưới. Công trình mới hơn đứng trước.</li>
+            <li>Mỗi công trình có hai dòng: tên, rồi ngày và tình trạng.</li>
+            <li>Ở Quản lý công trình cũng có ba cột: Khách hàng, Công trình, Tình trạng. Dưới tên công trình có ba nút: <b>Báo cáo ngày</b>, <b>Báo cáo tổng</b>, <b>Thông tin & Tài liệu</b>.</li>
+            <li>Câu <b>Chưa có dự án</b> nghĩa là tài khoản chưa được cho vào công trình đang làm. Nhân sự chọn công trình trong Người dùng.</li>
+          </ol>
+        </article>
 
-      <article id="mo-moi" className="guide-section">
-        <h2>5. Mở công trình mới</h2>
-        <p>Người có ô Quản lý bấm <b>Mở công trình mới</b> ngay trên màn Quản lý công trình. Có hai cách. Ảnh chụp được thu nhỏ trước khi lưu.</p>
-        <ol>
-          <li><b>Giao thực địa</b>: điền mã, tên, khách, địa chỉ, chọn kỹ sư đi thực địa, bấm giao. Kỹ sư đó ghi khu vực, vấn đề và ảnh. Công trình chưa chạy.</li>
-          <li><b>Tạo chi tiết dự án</b>: điền mã, tên, khách, địa chỉ, ngày bắt đầu, ngày dự kiến kết thúc. Chọn kỹ sư quản lý và nhân công. Kỹ sư quản lý phải là tài khoản đã có. Nhân công lấy từ danh sách người. Không thấy khách hoặc nhân công thì bấm <b>Tạo mới</b>, điền cửa sổ hiện ra và lưu.</li>
-          <li>Mỗi hạng mục thêm xong thì chụp hoặc tải ảnh. Ảnh này là hiện trạng lúc mở, kỹ sư đọc lại ở Ngày công trường.</li>
-          <li>Khi đã có hai ngày và ít nhất một hạng mục, bấm <b>Bắt đầu chạy</b>. <b>Tạm dừng dự án</b> giữ hạng mục và hai ngày, ngừng tính trễ. <b>Chạy lại</b> tiếp tục từ mốc cũ.</li>
-        </ol>
-      </article>
+        <article id="ngay" className="guide-section">
+          <h2>5. Báo cáo ngày</h2>
+          <p>Đây là màn kỹ sư dùng mỗi ngày. Một lần lưu ghi việc, số nếu có, ảnh và người có mặt.</p>
+          <ol>
+            <li>Mở <b>Báo cáo ngày</b> trên menu, hoặc bấm nút <b>Ngày</b> ở điện thoại. Chọn công trình được giao.</li>
+            <li>Với từng việc, bấm <b>Cần làm</b>, <b>Đang làm</b> hoặc <b>Đã xong</b>. Việc trễ phải có lý do thì mới lưu được.</li>
+            <li>Có số đã làm thì gõ vào dòng đó. Muốn số dùng để trả tiền thì tích <b>Nghiệm thu</b>. Không gõ số thì chỉ lưu việc trong ngày.</li>
+            <li>Ghi chú và ảnh gắn đúng việc. Ảnh và video được thu nhỏ trước khi lưu. Video dài quá 90 giây thì không nhận.</li>
+            <li>Bật tên người có mặt. Bấm <b>Lưu ngày</b> và xác nhận. Nút hiện <b>Đang lưu…</b> thì đợi.</li>
+          </ol>
+          <aside>
+            <p>Mất mạng lúc gửi: nhật ký nằm trên máy và tự gửi khi có mạng. Ảnh phải lưu xong trước. Màn hỏi vị trí thì bấm <b>Lấy GPS</b> và cho trình duyệt dùng vị trí.</p>
+          </aside>
+        </article>
 
-      <article id="nhat-ky" className="guide-section">
-        <h2>6. Ngày công trường</h2>
-        <p>Đây là màn kỹ sư dùng nhiều nhất trong một ngày. Một lần lưu ghi tiến độ, báo cáo, số khối lượng nếu có, và người có mặt. Danh việc là hạng mục đã tạo lúc mở dự án.</p>
-        <ol>
-          <li>Ở Quản lý công trình, chọn tên, bấm <b>Tiến độ</b>. Hoặc mở menu <b>Sổ công trình</b> rồi chọn công trình. Tab đầu là Tiến độ.</li>
-          <li>Đọc hiện trạng: yêu cầu, đề xuất, lưu ý và ảnh lúc mở dự án.</li>
-          <li>Với từng việc, bấm <b>Cần làm</b>, <b>Đang làm</b> hoặc <b>Đã xong</b>. Việc trễ phải có lý do thì mới lưu được.</li>
-          <li>Có số đã làm thì gõ khối lượng vào dòng đó. Muốn số dùng để thanh toán thì tích <b>Nghiệm thu</b>. Không gõ số thì chỉ lưu báo cáo và tiến độ.</li>
-          <li>Ghi chú và ảnh gắn với đúng hạng mục. Thêm hạng mục mới ở cuối danh sách nếu phát sinh việc chưa có.</li>
-          <li>Viết sự cố, chỉ đạo, cách xử lý của ngày. Bật tên người có mặt.</li>
-          <li>Bấm <b>Lưu ngày</b>, rồi xác nhận. Nút hiện <b>Đang lưu…</b> thì đợi. Xong có dòng <b>Đã lưu ngày.</b> Nếu có số, dòng sẽ nói số đang chờ Xác nhận số.</li>
-        </ol>
-        <aside>
-          <p>Mất mạng lúc gửi: nhật ký nằm trên máy và tự gửi khi có mạng. Ảnh phải lưu xong trước. Đứng ngoài vùng làm việc thì làm theo câu báo trên màn.</p>
-        </aside>
-      </article>
+        <article id="chot" className="guide-section">
+          <h2>6. Chốt số</h2>
+          <p>Số kỹ sư gõ chưa phải số đã chốt. Người được tích <b>Xác nhận số</b>, và được vào đúng công trình, mới chốt được. Mở từ ô Số chờ trên bảng điều khiển. Mục này không nằm trong menu.</p>
+          <ol>
+            <li>Không tích nghiệm thu: sau khi chốt, số vào cột đã làm, chưa dùng để trả tiền.</li>
+            <li>Có tích nghiệm thu: chốt đủ bước thì số mới sang thanh toán.</li>
+            <li>Đồng ý thì bấm <b>Duyệt</b>, rồi <b>Xác nhận</b>. Không đồng ý thì bấm <b>Từ chối</b>, viết lý do, rồi gửi. Ô lý do trống thì số chưa bị trả.</li>
+          </ol>
+        </article>
 
-      <article id="phieu" className="guide-section">
-        <h2>7. Số khối lượng</h2>
-        <p>Số gõ ở từng hạng mục trên Ngày công trường. Bấm <b>Lưu ngày</b> thì số đó thành phiếu. Phiếu chưa phải số đã chốt.</p>
-        <ol>
-          <li>Không tích <b>Nghiệm thu</b>: phiếu là <b>Thực hiện</b>. Sau khi xác nhận, số vào cột đã làm, chưa dùng để thanh toán.</li>
-          <li>Có tích <b>Nghiệm thu</b>: phiếu là <b>Nghiệm thu</b>. Xác nhận đủ cấp mới vào thanh toán.</li>
-          <li>Hạng mục có nhiều dòng định mức thì chọn đúng dòng. Gõ khối lượng theo đơn vị của dòng đó. Số âm là điều chỉnh giảm. Dấu phẩy kiểu Việt Nam được nhận.</li>
-          <li>Chụp đủ ảnh nếu màn hình yêu cầu. Bấm <b>Lấy GPS</b> khi được nhắc. Ảnh lớn được thu nhỏ trước khi tải lên.</li>
-        </ol>
-      </article>
+        <article id="gio" className="guide-section">
+          <h2>7. Chấm công</h2>
+          <p>Chấm công ghi giờ của từng người. Không ghi việc trong ngày. Có mặt cả ca thì bật tên ngay trên báo cáo ngày. Giờ lẻ hoặc xem cả tháng thì mở <b>Chấm công</b>.</p>
+          <ol>
+            <li>Chọn khách, rồi chọn công trình. Gõ tên để lọc người.</li>
+            <li>Bấm <b>Có mặt</b> hoặc <b>Vắng</b> ngay trên dòng. Không cần nút lưu riêng.</li>
+            <li>Kỹ sư phụ trách công trình, hoặc người được chốt số, bấm <b>Xác nhận</b> để khóa giờ. Người thi công không khóa hộ.</li>
+          </ol>
+        </article>
 
-      <article id="duyet" className="guide-section">
-        <h2>8. Xác nhận số</h2>
-        <p>Đây là bước chốt số kỹ sư đã gõ. Người có ô Kiểm soát và được vào đúng công trình mới xác nhận được. Phụ trách hiện trường không đủ.</p>
-        <ol>
-          <li>Mở <b>Xác nhận số</b> từ ô Số chờ. Mỗi số một thẻ. Nhãn là <b>Thực hiện</b> hoặc <b>Nghiệm thu</b>.</li>
-          <li>Đọc công trình, khối lượng, hạng mục, người gửi và ngày. Bấm ảnh để xem lớn. Cờ <b>vượt mức</b> hoặc <b>ngoài vùng</b> hiện trên thẻ nếu có.</li>
-          <li>Dòng dưới nhãn nói kết quả nếu bấm duyệt. Thực hiện: ghi sản lượng. Nghiệm thu ở bước cuối: chứng nhận để thanh toán. Nhiều cấp thì thẻ ghi dạng Cấp 1/2.</li>
-          <li>Đồng ý: bấm <b>Duyệt</b>, rồi <b>Xác nhận</b>. Phiếu nghiệm thu ở bước cuối phải ghi địa điểm, chọn có cho làm tiếp hay không, và yêu cầu sửa nếu có.</li>
-          <li>Không đồng ý: bấm <b>Từ chối</b>, viết <b>Lý do từ chối</b>, bấm <b>Gửi từ chối</b>. Ô lý do trống thì phiếu chưa bị từ chối. Người hiện trường sửa và gửi lại.</li>
-        </ol>
-      </article>
+        <article id="mo" className="guide-section">
+          <h2>8. Mở công trình</h2>
+          <p>Người quản lý bấm <b>Mở công trình mới</b> trên màn Quản lý công trình.</p>
+          <h3>Đã rõ việc</h3>
+          <ol>
+            <li>Chọn <b>Tạo chi tiết dự án</b>. Điền mã, tên, khách, địa chỉ và hai ngày.</li>
+            <li>Chọn kỹ sư phụ trách và nhân công. Thiếu khách hoặc người thì bấm <b>Tạo mới</b>.</li>
+            <li>Thêm hạng mục và ảnh hiện trạng. Khi đã đủ, bấm <b>Bắt đầu chạy</b>.</li>
+            <li><b>Tạm dừng</b> giữ việc và ngày, ngừng tính trễ. <b>Chạy lại</b> tiếp tục.</li>
+          </ol>
+          <h3>Cần đi xem trước</h3>
+          <ol>
+            <li>Chọn <b>Giao thực địa</b> và chọn kỹ sư đi. Công trình chưa chạy.</li>
+            <li>Kỹ sư thêm khu vực, vấn đề và ảnh, rồi <b>Gửi kiểm tra</b>. Ảnh khảo sát chỉ nhận ảnh.</li>
+            <li>Quản lý bấm <b>Chuyển gói này cho người báo giá</b>, hoặc <b>Kết luận không làm</b>.</li>
+            <li>Người được báo giá bấm <b>Lập báo giá</b>, điền đơn giá, <b>Lưu khung giá</b> rồi <b>Chốt báo giá</b>. Khách nhận thì triển khai. Khách không nhận thì ghi lý do và hủy.</li>
+          </ol>
+          <aside>
+            <p>Điều hành đội chỉ giữ danh sách đội, máy và người. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ sơ.</p>
+          </aside>
+        </article>
 
-      <article id="tien-do" className="guide-section">
-        <h2>9. Tiến độ</h2>
-        <p>Tiến độ thực tế ghi bằng ba nút trên Ngày công trường. Ngày kế hoạch chỉ người quản lý sửa trong sổ.</p>
-        <ol>
-          <li><b>Đang làm</b> ghi ngày bắt đầu thực tế. <b>Đã xong</b> ghi ngày làm xong bằng ngày đang mở. <b>Cần làm</b> bỏ hai ngày đó.</li>
-          <li>Quá hạn mà chưa bấm Đã xong thì dòng ghi trễ. Phải có lý do trễ thì <b>Lưu ngày</b> mới nhận.</li>
-          <li>Ngày kế hoạch sửa ở <b>Tiến độ</b> trong sổ công trình. Hiện trường không sửa ngày kế hoạch.</li>
-        </ol>
-      </article>
+        <article id="so" className="guide-section">
+          <h2>9. Thông tin, tài liệu, báo cáo tổng</h2>
+          <p>Ba cửa này nằm dưới tên công trình. Đổi cửa không đổi công trình đang mở.</p>
+          <ol>
+            <li><b>Báo cáo ngày</b> là cửa mặc định, dùng để khai ngày đang làm. <b>Các ngày trước</b> mở ngày cũ để đọc.</li>
+            <li><b>Báo cáo tổng</b> để xem các ngày, việc đang làm và việc còn tồn. Bên phải là chỗ xuất file. Người quản lý chọn ngày rồi tải file, hoặc mở <b>Đóng công trình</b> rồi bấm <b>Kết thúc dự án</b> khi đã xong.</li>
+            <li><b>Thông tin & Tài liệu</b> giữ thông tin công trình, hạng mục và file. File nhận ảnh, video, PDF và Excel. Ảnh và video được nén. Word và file loại khác không nhận.</li>
+            <li>Bảng dự toán hoặc báo giá chỉ hiện với người được báo giá, hoặc giám đốc.</li>
+            <li>Ngày kế hoạch sửa ở đường <b>Tiến độ</b> khi đang mở sổ. Hiện trường không sửa ngày kế hoạch.</li>
+          </ol>
+        </article>
 
-      <article id="cham-cong" className="guide-section">
-        <h2>10. Chấm công</h2>
-        <p>Chấm công ghi giờ của từng người trên một công trình. Không ghi việc trong ngày và không ghi khối lượng. Có mặt cả ca thì bật tên ngay trên Ngày công trường. Giờ lẻ, thêm ca hoặc xem cả tháng thì mở menu <b>Chấm công</b>.</p>
-        <ol>
-          <li>Người phải có trong danh sách nhân sự. Kỹ sư có tài khoản thì gắn tài khoản đó vào dòng nhân sự ở Điều hành đội.</li>
-          <li>Cột <b>Khách hàng</b>, rồi cột <b>Công trình</b>. Ô <b>Tìm khách hoặc công trình</b> lọc danh sách. Cột giờ là cột rộng, hiện nhân công và kỹ sư đã gán.</li>
-          <li>Gõ tên ở ô <b>Gõ tên người</b> để lọc. Giờ vào và giờ ra đặt một lần ở trên, mặc định 07:30–17:00.</li>
-          <li>Bấm <b>Có mặt</b> hoặc <b>Vắng</b> ngay trên dòng. Không cần bấm lưu riêng.</li>
-          <li>Kỹ sư quản lý của công trình, và người có ô Kiểm soát, bấm <b>Xác nhận</b> để chốt giờ. Người thi công ghi có mặt hoặc vắng, không chốt hộ.</li>
-        </ol>
-      </article>
+        <article id="kho" className="guide-section">
+          <h2>10. Kho</h2>
+          <p>Tồn tăng khi ghi phiếu nhập và giảm khi ghi phiếu xuất. Không gõ số tồn bằng tay.</p>
+          <ol>
+            <li><b>Địa điểm và hàng</b>: thêm kho và mặt hàng. <b>Thiết bị</b>: thêm máy, tình trạng Sẵn sàng, Đang dùng hoặc Bảo dưỡng.</li>
+            <li><b>Nhập xuất</b>: nhập, xuất, chuyển hoặc nhập trả. Nhập ghi ngay. Xuất, chuyển và nhập trả để nháp, bấm <b>Ghi sổ</b> mới đổi tồn.</li>
+            <li><b>Tồn</b> xem số còn. <b>Sổ phiếu</b> xem phiếu đã ghi. Sai thì lập phiếu mới, không sửa phiếu cũ.</li>
+            <li><b>Nhà cung cấp</b> lưu tên và giá chào. Giá chào không làm hàng trong kho tăng.</li>
+            <li><b>Báo giá mua</b> là giá nhà cung cấp chào. Chọn một báo giá không tự nhập hàng.</li>
+          </ol>
+        </article>
 
-      <article id="dieu-hanh" className="guide-section">
-        <h2>11. Điều hành đội</h2>
-        <p>Mục này ở nhóm Nhân sự. Dùng để giữ danh sách đội, máy và người. Giờ vào, giờ ra và tăng ca không ghi ở đây. Giờ ghi ở Chấm công. Hồ sơ lương, thưởng và phiếu sang sổ cái nằm ở Hồ sơ. Xác nhận khối lượng không ghi ở đây. Khối lượng chốt ở Xác nhận số.</p>
-        <ol>
-          <li>Tab <b>Vai trò</b>: xem vai trò hợp đồng của từng công trình. Đổi người được vào công trình nào thì sửa ở Người dùng.</li>
-          <li>Tab <b>Đội và việc</b>: điền tên đội, đội trưởng, điện thoại, bấm <b>Thêm đội</b>. Rồi chọn công trình, đội, hạng mục, việc giao và chi phí giao cho đội, bấm <b>Giao việc</b>. Tiền này là tiền giao đội. Không đổi tồn kho và không đổi khối lượng hợp đồng.</li>
-          <li>Tab <b>Máy và người</b>: thêm thiết bị với tình trạng Sẵn sàng, Đang dùng hoặc Bảo dưỡng. Thêm nhân sự với họ tên, việc làm, điện thoại và đội. Gắn tài khoản đăng nhập nếu người đó có tài khoản. Ảnh nhân sự được thu nhỏ khi lưu.</li>
-        </ol>
-      </article>
+        <article id="tien" className="guide-section">
+          <h2>11. Tiền</h2>
+          <p>Kế toán viên ghi việc hàng ngày. Kế toán trưởng và giám đốc mới chốt sổ, mở quỹ văn phòng và mở Kiểm soát.</p>
+          <h3>Ghi sổ</h3>
+          <ol>
+            <li>Chọn kỳ bằng <b>Tháng này</b>, <b>Quý này</b>, <b>Năm nay</b>, hoặc tự chọn ngày rồi bấm <b>Xem kỳ</b>.</li>
+            <li>Ở <b>Ghi sổ</b>, chọn mẫu hoặc tự điền. Mỗi dòng có Nợ hoặc Có, không điền cả hai. Bấm <b>Ghi sổ</b>. Dòng đã ghi không sửa. Muốn đổi thì bấm <b>Đảo bút toán</b>.</li>
+            <li>Ảnh hóa đơn chỉ để xem lại. Kế toán tự đọc số và gõ vào. Phần mềm không đọc hộ.</li>
+            <li><b>Kết chuyển theo số dư</b> và <b>Cân số dư vào vốn</b> chỉ kế toán trưởng hoặc giám đốc.</li>
+          </ol>
+          <h3>Sổ quỹ và thanh toán</h3>
+          <ol>
+            <li>Mỗi công trình một quỹ. Quỹ văn phòng chỉ kế toán trưởng hoặc giám đốc. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>.</li>
+            <li>Phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng bấm <b>Ghi sổ</b>. Chi quá số đang có thì không nhận. Phiếu đã ghi không xóa. <b>Chuyển quỹ</b> ghi một phiếu chi và một phiếu thu.</li>
+            <li>Sổ quỹ và kho không tự ghi sang sổ kế toán. Kế toán ghi riêng khi cần.</li>
+            <li>Thanh toán chỉ nhận số nghiệm thu đã chốt và phát sinh đã duyệt. Ghi tạm ứng ở khối riêng. Chọn dòng, bấm <b>Lập hồ sơ</b>, rồi <b>Trình duyệt</b> và <b>Xác nhận</b>. Nháp thì có <b>Hủy nháp</b>. <b>Tải Excel</b> để mang hồ sơ ra file.</li>
+          </ol>
+          <h3>Lương</h3>
+          <ol>
+            <li>Nhân sự lập hồ sơ, ngày công và thưởng ở <b>Hồ sơ</b>. Kế toán mở <b>Lương</b>.</li>
+            <li>Lương tháng trừ ngày vắng. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm.</li>
+            <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
+          </ol>
+        </article>
 
-      <article id="thuc-dia" className="guide-section">
-        <h2>12. Thực địa</h2>
-        <p>Thực địa là bước ghi hiện trường trước khi chạy công trình. Mở từ <b>Giao thực địa</b> trong Mở công trình mới. Kỹ sư được giao ghi khu vực, vấn đề, ảnh và cách triển khai. Quản lý đọc rồi chuyển cho người báo giá, hoặc kết luận không làm.</p>
-        <ol>
-          <li>Kỹ sư thấy gói của mình. Nút trên thẻ là <b>Ghi hiện trường</b> khi còn đang kiểm tra.</li>
-          <li>Thêm khu vực, ví dụ Móng hoặc Tầng 1. Bấm một vấn đề để sửa mô tả, ảnh và ghi chú. Điện thoại xếp danh sách trên, báo cáo dưới.</li>
-          <li>Thêm vấn đề trong khung có <b>Gửi ảnh lên</b>. Viết ghi chú, bấm <b>Chụp ảnh</b> hoặc <b>Ảnh trong máy</b>, rồi bấm nút thêm vấn đề.</li>
-          <li>Ghi cách triển khai chung, bấm <b>Lưu cách triển khai</b>, rồi <b>Gửi kiểm tra</b>. Thiếu khu vực, thiếu vấn đề, thiếu ảnh hoặc thiếu cách triển khai thì nút gửi chưa bấm được.</li>
-          <li>Gửi xong, danh sách của quản lý có dòng vàng. Quản lý mở gói, bấm <b>Chuyển gói này cho người báo giá</b>. Người không có ô báo giá không thấy giá.</li>
-          <li>Chưa chuyển báo giá mà không làm thì quản lý bấm <b>Kết luận không làm</b>.</li>
-        </ol>
-      </article>
+        <article id="nguoi" className="guide-section">
+          <h2>12. Người dùng</h2>
+          <p>Người dùng là chỗ cấp tài khoản. Tài khoản là chỗ người đang đăng nhập đổi ảnh, tên và mật khẩu của mình. Không tự đổi quyền ở Tài khoản.</p>
+          <ol>
+            <li>Bấm <b>Thêm người</b>. Điền tên, email và mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp.</li>
+            <li>Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình.</li>
+            <li>Ở công trình được vào, chọn không vào, được vào, phụ trách hiện trường hoặc phụ trách sổ. Bấm <b>Lưu</b>.</li>
+            <li>Sửa người thì bấm dòng đó. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình.</li>
+          </ol>
+        </article>
 
-      <article id="bao-gia-khach" className="guide-section">
-        <h2>13. Báo giá cho khách</h2>
-        <p>Chỉ người được tích ô Báo giá cho khách, hoặc admin, mới lập được khung giá từ gói thực địa. Đây không phải báo giá mua của nhà cung cấp, và cũng không phải bảng Báo giá trong tab công trình.</p>
-        <ol>
-          <li>Sau khi quản lý đã chuyển gói, trên danh sách thực địa bấm <b>Lập báo giá</b>.</li>
-          <li>Bên trái là ảnh và ghi chú thực địa. Bên phải là hạng mục và đơn giá. Điện thoại xếp ảnh ở trên, khung giá ở dưới.</li>
-          <li>Bấm <b>Lấy vấn đề thực địa thành dòng</b>. Một vấn đề cần tách thành nhiều hạng mục thì bấm <b>Tách dòng</b>. Thêm dòng bằng <b>Thêm hạng mục</b>, bỏ dòng bằng <b>Bỏ dòng</b>.</li>
-          <li>Điền đơn vị, khối lượng, đơn giá. Bấm <b>Lưu khung giá</b>, rồi <b>Chốt báo giá</b>. Thiếu đơn vị hoặc đơn giá thì chưa chốt. Sau khi chốt chỉ xem và tải Excel.</li>
-          <li>Khách đồng ý: quản lý điền mã công trình, ngày làm, chọn ít nhất một người theo dõi, bấm triển khai. Hạng mục và địa chỉ sang sổ. Đơn giá không sang.</li>
-          <li>Đang lập giá mà dừng: ghi lý do, bấm <b>Dừng báo giá</b>. Khách không nhận sau khi đã chốt: ghi lý do, bấm <b>Hủy báo giá</b>.</li>
-        </ol>
-      </article>
-
-      <article id="so-cong-trinh" className="guide-section">
-        <h2>14. Sổ công trình</h2>
-        <p>Sổ công trình là lối tắt trong nhóm Thi công để vào công trình đang quản lý. Bên trong có tiến độ, báo cáo, hình ảnh và thông tin. Tab <b>Thông tin</b> giữ khách, hạng mục và khối lượng kế hoạch. Khối lượng kế hoạch nhân đơn giá ra thành tiền. Số đã làm lấy từ phiếu đã xác nhận.</p>
-        <ol>
-          <li>Mở ra là danh sách công trình kỹ sư đang quản lý. Cột <b>Khách hàng</b> lọc danh sách. Bấm một công trình là vào sổ để sửa, không mở cửa sổ nhỏ.</li>
-          <li>Tab <b>Hạng mục</b>: điền mã HM và tên, bấm <b>Thêm hạng mục</b>. Sửa thì bấm <b>Sửa</b> rồi <b>Lưu hạng mục</b>.</li>
-          <li>Tab <b>Khối lượng</b>: chọn hạng mục, điền mã việc, tên, đơn vị, khối lượng kế hoạch và đơn giá, bấm <b>Thêm công việc</b>. Đây là số kế hoạch, chưa phải số đã thi công.</li>
-          <li>Đổi chủ đầu tư hoặc đơn vị thì sửa đầu trang và bấm <b>Lưu công trình</b>.</li>
-          <li>Khách hàng, nhà thầu, nhà cung cấp và người nên có sẵn trong <b>Kho dữ liệu</b> trước khi gắn vào sổ.</li>
-        </ol>
-      </article>
-
-      <article id="du-toan" className="guide-section">
-        <h2>15. Dự toán, báo giá và báo cáo</h2>
-        <p>Tab <b>Dự toán hoặc báo giá</b> chỉ để xem hạng mục báo giá. Tab này chỉ hiện với người được phân quyền Báo giá, hoặc admin. Báo cáo là tab riêng để xem các ngày và báo cáo tổng.</p>
-        <h3>Báo giá</h3>
-        <p>Bảng giá gửi khách của một công trình đã có. Có bìa, tổng hợp và chi tiết. Xuất Excel. Nằm dưới dự toán trong cùng tab.</p>
-        <ol>
-          <li>Mở sổ công trình, bấm tab <b>Dự toán và báo giá</b>, rồi <b>Tạo báo giá</b>.</li>
-          <li>Thêm nhóm, hạng mục và dòng. Dòng có thông số kỹ thuật, đơn vị, số lượng, đơn giá vật liệu và đơn giá nhân công.</li>
-          <li>Điền bìa và chi phí gián tiếp: thiết kế, vận chuyển, thông quan, bảo hiểm, dự phòng, lợi nhuận, VAT. Tổng làm tròn đến hàng nghìn.</li>
-          <li>Bấm <b>Lưu</b>, rồi <b>Xuất Excel</b>. File có 3 sheet: Cover Page, Summary, Civil work.</li>
-        </ol>
-        <h3>Dự toán</h3>
-        <p>Bảng giá nội bộ. Dùng mẫu hoặc tự thêm dòng, rồi xuất Excel.</p>
-        <ol>
-          <li>Ở tab <b>Dự toán và báo giá</b>, gõ tên rồi bấm <b>Tạo dự toán</b>.</li>
-          <li>Bấm một mẫu: Phần thô, Hoàn thiện hoặc Điện nước. Bấm lại mẫu đã có thì không tạo trùng.</li>
-          <li>Thêm mục, thêm dòng, sửa nội dung, đơn vị, khối lượng, đơn giá, rồi <b>Lưu</b>. Xóa một mục thì xóa luôn các dòng trong mục đó.</li>
-          <li>Ảnh thực địa của công trình nằm cạnh bảng. <b>Xuất Excel</b> tải file của bản đang mở.</li>
-        </ol>
-        <h3>Báo cáo</h3>
-        <p>Xem lại việc đã ghi và ảnh theo ngày. Không phải chỗ nhập số mới. Số và việc nhập ở Ngày công trường.</p>
-        <ol>
-          <li>Trong sổ, bấm tab <b>Báo cáo</b>.</li>
-          <li>Mỗi ngày là việc đã ghi và vấn đề. Cột ảnh là hiện trạng lúc mở dự án và ảnh báo cáo.</li>
-          <li>Bấm <b>Xuất Excel</b> để tải báo cáo và danh sách ảnh.</li>
-        </ol>
-      </article>
-
-      <article id="kho" className="guide-section">
-        <h2>16. Kho và báo giá mua</h2>
-        <p>Kho ghi hàng vào và hàng ra. Tồn tăng khi ghi phiếu nhập và giảm khi ghi phiếu xuất. Không gõ số tồn bằng tay. Báo giá mua là giá nhà cung cấp chào, không phải báo giá gửi khách.</p>
-        <ol>
-          <li>Tab <b>Địa điểm và hàng</b>: thêm kho và mặt hàng.</li>
-          <li><b>Nhà cung cấp</b>: thêm tên, ngành hàng, mã số thuế. Nhập giá chào và định mức cho phép. Giá chào không làm hàng trong kho tăng.</li>
-          <li>Tab <b>Phiếu kho</b>: Nhập hàng, Xuất bàn giao, Chuyển kho, hoặc Nhập trả. Bấm <b>Ghi phiếu</b>. Nhập trả lưu nháp, bấm <b>Ghi sổ</b> mới cộng tồn.</li>
-          <li>Tab <b>Tồn</b> xem số còn. Tab <b>Sổ phiếu</b> xem phiếu gần đây.</li>
-          <li><b>Báo giá mua</b>: tạo báo giá, bấm <b>Gửi so sánh</b>, chấm điểm rồi <b>Chọn</b> hoặc ghi lý do rồi <b>Loại</b>. Chọn một báo giá không tự nhập hàng vào kho.</li>
-        </ol>
-      </article>
-
-      <article id="van-thu" className="guide-section">
-        <h2>17. Hồ sơ và tìm kiếm</h2>
-        <p>Hồ sơ lưu ảnh và PDF theo công trình. Tìm kiếm mở công trình hoặc hồ sơ khi nhớ một vài chữ. Công văn đang ẩn khỏi menu.</p>
-        <ol>
-          <li><b>Hồ sơ</b>: chọn công trình, hạng mục, loại ảnh hoặc PDF, ngày và tiêu đề. Bấm <b>Chụp ảnh</b> hoặc <b>Ảnh hoặc PDF trong máy</b>, rồi <b>Lưu hồ sơ</b>. Ảnh được thu nhỏ. PDF giữ nguyên.</li>
-          <li><b>Tìm kiếm</b>: gõ ít nhất 2 chữ. Công trình và hồ sơ bấm được để mở. Không thấy kết quả nghĩa là chưa có mục trùng chữ vừa gõ.</li>
-        </ol>
-      </article>
-
-      <article id="tien" className="guide-section">
-        <h2>18. Thanh toán và sổ quỹ</h2>
-        <p>Hai mục này ở nhóm Quản lý, chỉ người có ô Kế toán thấy. Thanh toán gom số đã được chứng nhận thành hồ sơ trả tiền. Sổ quỹ ghi thu, chi và tồn. Không chi quá tồn.</p>
-        <ol>
-          <li><b>Thanh toán</b> chỉ nhận phiếu nghiệm thu đã được chứng nhận và phát sinh đã duyệt. Phiếu thực hiện và phiếu bị từ chối không vào đây.</li>
-          <li>Ghi tạm ứng đã nhận. Chọn công trình, kỳ, giữ lại và thu hồi tạm ứng. Chọn dòng, bấm <b>Lập hồ sơ</b>, rồi <b>Trình</b> và <b>Xác nhận</b>. Hồ sơ đã xác nhận không hủy. Bấm <b>Tải Excel</b> để mang hồ sơ ra file.</li>
-          <li><b>Sổ quỹ</b>: mỗi công trình một quỹ. Quỹ văn phòng chỉ kế toán trưởng hoặc giám đốc. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>. Phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng bấm <b>Ghi sổ</b>. Chi quá số đang có thì sổ không nhận. Phiếu đã ghi không xóa. Chuyển quỹ ghi một phiếu chi và một phiếu thu.</li>
-        </ol>
-      </article>
-
-      <article id="nguoi-dung" className="guide-section">
-        <h2>19. Người dùng và tài khoản</h2>
-        <p>Người dùng là chỗ cấp tài khoản và chọn công trình được vào. Tài khoản là chỗ người đang đăng nhập đổi ảnh, họ tên và mật khẩu của chính mình. Không tự đổi quyền ở Tài khoản.</p>
-        <ol>
-          <li>Bấm <b>Thêm người</b>. Điền họ tên, email, mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp.</li>
-          <li>Tích đúng ô. Mỗi ô ghi mở được gì. Ô Admin hệ thống chỉ admin tích. Không tự tích cho mình. Không sửa admin nếu mình không phải admin.</li>
-          <li>Ở <b>Công trình được vào</b>, chọn Không vào, Được vào, Phụ trách hiện trường hoặc Phụ trách sổ. Bấm <b>Lưu</b>.</li>
-          <li>Sửa: bấm dòng người đó, đổi rồi lưu. Ô mật khẩu để trống nếu giữ mật khẩu cũ.</li>
-          <li>Xóa tài khoản chỉ admin. Không xóa chính tài khoản đang đăng nhập.</li>
-          <li>Trong <b>Tài khoản</b>, đổi ảnh đại diện, họ tên hiển thị và mật khẩu, rồi lưu.</li>
-        </ol>
-      </article>
-
-      <article id="thu-tu" className="guide-section">
-        <h2>20. Thứ tự làm việc</h2>
-        <p>Một công trình đi từ ghi hiện trường đến chốt tiền. Bước nào chưa cần thì bỏ qua. Ví dụ đã có hạng mục thì vào thẳng Ngày công trường.</p>
-        <ol>
-          <li>Có khách và người trong Kho dữ liệu. Cấp tài khoản, tích ô, cho vào công trình.</li>
-          <li>Cần khảo sát trước: Giao thực địa, kỹ sư gửi, quản lý chuyển báo giá, người có ô báo giá chốt. Khách nhận thì triển khai. Khách không nhận thì hủy kèm lý do.</li>
-          <li>Đã rõ việc: Mở công trình mới bằng Tạo chi tiết dự án, gán kỹ sư quản lý và nhân công, thêm hạng mục kèm ảnh, bấm Bắt đầu chạy.</li>
-          <li>Trong sổ: hạng mục, khối lượng kế hoạch, ngày kế hoạch. Admin lập dự toán hoặc báo giá nếu cần chốt giá.</li>
-          <li>Kho: nhà cung cấp, địa điểm, mặt hàng, phiếu nhập khi hàng về.</li>
-          <li>Ngoài công trường: mở Ngày công trường. Tích việc, gõ số nếu có, bật người có mặt, bấm Lưu ngày.</li>
-          <li>Người có ô Kiểm soát xác nhận số. Nghiệm thu đủ cấp thì kế toán lập thanh toán và ghi sổ quỹ.</li>
-        </ol>
-      </article>
-
-      <article id="gap-loi" className="guide-section">
-        <h2>21. Khi gặp vướng</h2>
-        <ol>
-          <li><b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên thì admin đặt mật khẩu mới trong Người dùng.</li>
-          <li><b>Bấm nút mà chưa thấy gì.</b> Dòng hiện <b>Đã nhận</b> rồi <b>Đang xử lý…</b>. Đợi đến <b>Đã xử lý</b>. Trên điện thoại, dòng này nằm phía trên thanh tab.</li>
-          <li><b>Đang tải rất lâu.</b> Tải lại trang. Nhật ký mất mạng vẫn nằm trên máy và gửi khi có mạng. Ảnh lớn được thu nhỏ nên lần sau mở nhanh hơn.</li>
-          <li><b>Chưa có dự án</b> ở Công trình. Phân công công trình và để trạng thái đang thi công.</li>
-          <li><b>Cửa mờ, chữ Chưa được phân quyền.</b> Thiếu ô. Phụ trách công trình không thay ô Kiểm soát, Quản lý, Báo giá hay Kế toán.</li>
-          <li><b>Không sửa được Dự toán và báo giá hoặc Báo cáo.</b> Hai tab này nằm trong sổ, nội dung chỉ admin dùng.</li>
-          <li><b>Không xác nhận được số.</b> Cần ô Kiểm soát và được vào đúng công trình. Việc này không nằm ở Điều hành đội.</li>
-          <li><b>Chưa có hạng mục</b> khi lưu ngày. Admin thêm hạng mục ở tab Tài liệu.</li>
-          <li><b>GPS bắt buộc.</b> Bấm Lấy GPS và cho trình duyệt dùng vị trí.</li>
-          <li><b>Ảnh chưa xong.</b> Đợi hết đang nhận hoặc đang lưu. Ảnh lỗi thì xóa và chọn lại.</li>
-          <li><b>Tồn kho lệch.</b> Xem sổ phiếu. Sửa bằng một phiếu mới, không gõ đè số tồn.</li>
-        </ol>
-      </article>
+        <article id="ket" className="guide-section">
+          <h2>13. Khi bị kẹt</h2>
+          <ol>
+            <li><b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên thì người cấp tài khoản đặt mật khẩu mới.</li>
+            <li><b>Bấm nút mà chưa thấy gì.</b> Đợi dòng <b>Đã nhận</b>, rồi <b>Đang xử lý…</b>, đến <b>Đã xử lý</b>.</li>
+            <li><b>Tải rất lâu.</b> Tải lại trang. Nhật ký mất mạng vẫn nằm trên máy.</li>
+            <li><b>Cửa mờ.</b> Tài khoản chưa được giao việc đó. Phụ trách một công trình không thay quyền chốt số, báo giá hay kế toán.</li>
+            <li><b>Chưa có hạng mục</b> khi lưu ngày. Giám đốc thêm hạng mục ở <b>Thông tin & Tài liệu</b>.</li>
+            <li><b>Không chốt được số.</b> Cần được giao xác nhận số và được vào đúng công trình.</li>
+            <li><b>Ảnh chưa xong.</b> Đợi hết đang lưu. Ảnh lỗi thì xóa và chọn lại.</li>
+            <li><b>Tồn kho lệch.</b> Xem sổ phiếu. Sửa bằng một phiếu mới.</li>
+          </ol>
+        </article>
       </div>
     </div>
   );

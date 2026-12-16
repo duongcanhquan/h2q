@@ -95,7 +95,7 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
         tone: "door-tile",
       },
       {
-        label: "Tài liệu",
+        label: "Thông tin & Tài liệu",
         detail: "Hồ sơ và thông tin",
         icon: FolderOpen,
         href: (code) => `/manage/${encodeURIComponent(code)}?tab=tai-lieu`,
