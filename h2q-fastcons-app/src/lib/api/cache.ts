@@ -74,8 +74,9 @@ export function invalidateAfterMutation(path: string) {
     invalidate("/api/projects");
     return;
   }
-  if (base.startsWith("/api/diaries")) {
+  if (base.startsWith("/api/diaries") || base.startsWith("/api/attendance")) {
     invalidate("/api/diaries");
+    invalidate("/api/projects");
     return;
   }
   if (base.startsWith("/api/documents")) {
@@ -143,7 +144,5 @@ export function warm(url: string) {
 /** Prefetch common screens after login / on idle. */
 export function warmShell() {
   warm("/api/projects?lite=1");
-  warm("/api/approvals");
   warm("/api/auth/session");
-  warm("/api/settings");
 }

@@ -25,7 +25,6 @@ export async function GET(request: Request) {
   let basicQuery = supabase.from("projects").select(basic).order("name");
   if (!all) basicQuery = basicQuery.eq("status", "Open");
   const projectRes = richRes.error && /column|schema cache/i.test(richRes.error.message) ? await basicQuery : richRes;
-  const [settings] = await Promise.all([loadSettings(supabase).catch(() => null)]);
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
 
   let rows = (projectRes.data || []) as (Pick<
@@ -60,6 +59,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ projects: payload, count: payload.length, lite: true });
   }
 
+  const settings = await loadSettings(supabase).catch(() => null);
   const ids = rows.map((row) => row.id);
   const source = settings?.dashboard_progress_source || "BOQ Qty";
 

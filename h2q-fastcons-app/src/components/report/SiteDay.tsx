@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { DayHistory } from "@/components/manage/DayHistory";
 import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
 import { useGeolocation } from "@/hooks/useGeolocation";
-import { useH2qSettings } from "@/hooks/useH2qSettings";
-import { useProjectWbs } from "@/hooks/useProjectWbs";
+import { getJson } from "@/lib/api/cache";
 import { submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { parseQuantity } from "@/lib/construction/rules";
@@ -33,6 +33,7 @@ type Job = {
   qty: string;
   accept: boolean;
   boqId: string;
+  lines: { name: string; code?: string; description?: string }[];
   photos: string[];
   isGroup: boolean;
   parentId: string | null;
@@ -66,9 +67,11 @@ function modeLabel(mode: Mode) {
 }
 
 export function SiteDay({ projectId }: { projectId: string }) {
-  const { tasks, projectName, geofence } = useProjectWbs(projectId);
-  const { settings } = useH2qSettings();
   const { fix, loading: gpsLoading, error: gpsError, capture } = useGeolocation();
+  const [projectName, setProjectName] = useState(projectId);
+  const [geofence, setGeofence] = useState<Array<[number, number]> | null>(null);
+  const [gpsRequired, setGpsRequired] = useState(false);
+  const [fenceMode, setFenceMode] = useState("Off");
   const [date, setDate] = useState(() => localDateInput());
   const [jobs, setJobs] = useState<Job[]>([]);
   const [opening, setOpening] = useState<Opening | null>(null);
@@ -87,13 +90,14 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [ask, setAsk] = useState<{ id: string; mode: Mode } | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadToken = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const fence = useMemo(
-    () => evaluateGeofence(settings.geofence_enforcement, fix?.lat, fix?.lng, geofence),
-    [settings.geofence_enforcement, fix?.lat, fix?.lng, geofence],
+    () => evaluateGeofence(fenceMode, fix?.lat, fix?.lng, geofence),
+    [fenceMode, fix?.lat, fix?.lng, geofence],
   );
 
   useEffect(() => {
@@ -103,32 +107,42 @@ export function SiteDay({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load(date);
+      void load(date, false);
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, date]);
 
-  async function load(day: string) {
+  async function load(day: string, force = false) {
+    const token = ++loadToken.current;
     setLoading(true);
     setError("");
     try {
-      const [scheduleRes, openingRes, diaryRes, attendanceRes] = await Promise.all([
-        fetch(`/api/projects/${encodeURIComponent(projectId)}/schedule`, { credentials: "include" }),
-        fetch(`/api/projects/${encodeURIComponent(projectId)}/opening`, { credentials: "include" }),
-        fetch(`/api/diaries?project=${encodeURIComponent(projectId)}&date=${day}`, { credentials: "include" }),
-        fetch(`/api/attendance?project=${encodeURIComponent(projectId)}&month=${day.slice(0, 7)}`, { credentials: "include" }),
-      ]);
-      const schedule = (await scheduleRes.json().catch(() => ({}))) as { message?: string; tasks?: Record<string, string | null>[] };
-      const opened = (await openingRes.json().catch(() => ({}))) as Opening & { message?: string };
-      const diary = (await diaryRes.json().catch(() => ({}))) as { message?: string; rows?: Record<string, unknown>[] };
-      const attendance = (await attendanceRes.json().catch(() => ({}))) as {
+      const entry = await getJson(`/api/projects/${encodeURIComponent(projectId)}/day?date=${day}`, force);
+      if (token !== loadToken.current) return;
+      const pack = (entry.body || {}) as {
         message?: string;
+        projectName?: string;
+        geofence?: Array<[number, number]> | null;
+        gpsRequired?: boolean;
+        geofenceEnforcement?: string;
+        phase?: { label?: string };
+        heads?: { id: string; title: string; detail?: string }[];
+        tasks?: Record<string, unknown>[];
+        rows?: Record<string, unknown>[];
         workers?: Worker[];
-        rows?: { worker_id: string; work_date: string; status: string }[];
+        attendance?: { worker_id: string; work_date: string; status: string }[];
       };
-      if (!scheduleRes.ok) throw new ApiError(schedule.message || "Không tải được việc của công trình.", scheduleRes.status);
-      if (openingRes.ok) setOpening(opened);
+      if (!entry.ok) throw new ApiError(pack.message || "Không tải được việc của công trình.", entry.status);
+      setProjectName(pack.projectName || projectId);
+      setGeofence(pack.geofence?.length ? pack.geofence : null);
+      setGpsRequired(Boolean(pack.gpsRequired));
+      setFenceMode(pack.geofenceEnforcement || "Off");
+      const opened = { phase: pack.phase, heads: pack.heads || [] };
+      setOpening(opened);
+      const schedule = { tasks: pack.tasks || [] };
+      const diary = { rows: pack.rows || [] };
+      const attendance = { workers: pack.workers || [], rows: pack.attendance || [] };
       const notes = new Map<string, { note: string; qty: string; photos: string[] }>();
       let dayRow: Record<string, unknown> | undefined;
       for (const row of diary.rows || []) {
@@ -143,27 +157,26 @@ export function SiteDay({ projectId }: { projectId: string }) {
           photos: Array.isArray(row.image_urls) ? row.image_urls.map(String) : [],
         });
       }
-      if (dayRow) {
-        setWeather(String(dayRow.weather || "Nắng"));
-        setSiteCondition(String(dayRow.site_condition || "Tốt"));
-        setSafety(String(dayRow.safety_status || "Tốt"));
-        setDayNote(String(dayRow.work_note || ""));
-        setIncident(String(dayRow.incident_note || ""));
-        setInstruction(String(dayRow.instruction_note || ""));
-        setRemedy(String(dayRow.remedy_note || ""));
-      }
+      setWeather(dayRow ? String(dayRow.weather || "Nắng") : "Nắng");
+      setSiteCondition(dayRow ? String(dayRow.site_condition || "Tốt") : "Tốt");
+      setSafety(dayRow ? String(dayRow.safety_status || "Tốt") : "Tốt");
+      setDayNote(dayRow ? String(dayRow.work_note || "") : "");
+      setIncident(dayRow ? String(dayRow.incident_note || "") : "");
+      setInstruction(dayRow ? String(dayRow.instruction_note || "") : "");
+      setRemedy(dayRow ? String(dayRow.remedy_note || "") : "");
       const listed = (schedule.tasks || []).map((task) => {
           const id = String(task.id);
-          const mode = modeOf(task.actualStart, task.actualEnd);
+          const taskLines = Array.isArray(task.lines) ? task.lines as { name: string; code?: string; description?: string }[] : [];
+          const mode = modeOf(task.actualStart ? String(task.actualStart) : null, task.actualEnd ? String(task.actualEnd) : null);
           const prior = notes.get(id);
           return {
             id,
             code: String(task.code || ""),
             subject: String(task.subject || ""),
-            plannedStart: task.plannedStart,
-            plannedEnd: task.plannedEnd,
-            actualStart: task.actualStart,
-            actualEnd: task.actualEnd,
+            plannedStart: task.plannedStart ? String(task.plannedStart) : null,
+            plannedEnd: task.plannedEnd ? String(task.plannedEnd) : null,
+            actualStart: task.actualStart ? String(task.actualStart) : null,
+            actualEnd: task.actualEnd ? String(task.actualEnd) : null,
             delayReason: String(task.delayReason || ""),
             recoveryNote: String(task.recoveryNote || ""),
             savedDelay: String(task.delayReason || ""),
@@ -174,6 +187,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
             qty: prior?.qty || "",
             accept: false,
             boqId: "",
+            lines: taskLines,
             photos: prior?.photos || [],
             isGroup: Boolean(task.isGroup),
             parentId: task.parentId ? String(task.parentId) : null,
@@ -201,6 +215,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
           qty: "",
           accept: false,
           boqId: "",
+          lines: [],
           photos: [],
           isGroup: false,
           parentId: null,
@@ -226,8 +241,10 @@ export function SiteDay({ projectId }: { projectId: string }) {
         document.getElementById("cham-cong")?.scrollIntoView();
       }
     } catch (err) {
+      if (token !== loadToken.current) return;
       setError(err instanceof ApiError ? err.message : "Không tải được ngày công trường.");
     } finally {
+      if (token !== loadToken.current) return;
       setLoading(false);
     }
   }
@@ -247,7 +264,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
       setSaving(false);
       return;
     }
-    if (settings.gps_required && (fix?.lat == null || fix?.lng == null)) {
+    if (gpsRequired && (fix?.lat == null || fix?.lng == null)) {
       setError("GPS bắt buộc. Bấm Lấy GPS.");
       setSaving(false);
       return;
@@ -310,7 +327,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
       if (taskId.startsWith("head:") || job.isGroup) return [];
       const qty = parseQuantity(job.qty);
       if (!Number.isFinite(qty) || qty === 0) return [];
-      const lines = tasks.find((task) => task.name === job.id)?.boq_items || [];
+      const lines = job.lines || [];
       const boqId = job.boqId || (lines.length === 1 ? lines[0].name : "");
       return [{
         project: projectId,
@@ -410,7 +427,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
     if (problems.length) setError(problems.join(" "));
     else setNotice(jobs.some((job) => { const qty = parseQuantity(job.qty); return Number.isFinite(qty) && qty !== 0; }) ? "Đã lưu ngày. Số đã gõ chờ Xác nhận số." : "Đã lưu ngày.");
     setSaving(false);
-    void load(date);
+    void load(date, true);
   }
 
   const counts = {
@@ -428,13 +445,14 @@ export function SiteDay({ projectId }: { projectId: string }) {
     <div className="space-y-4 pb-16 lg:pb-0">
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <p className="rounded-2xl bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412]">{notice}</p> : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">
-          {projectName} · Đã xong {counts.xong} · Đang làm {counts.dang} · Cần làm {counts.chua}
-          {opening?.phase?.label ? ` · ${opening.phase.label}` : ""}
-        </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm font-semibold text-slate-950">{projectName}{opening?.phase?.label ? ` · ${opening.phase.label}` : ""}</p>
+        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">Xong {counts.xong}</span>
+        <span className="rounded-full bg-[#FFF7ED] px-2.5 py-1 text-xs font-semibold text-[#9A3412]">Đang {counts.dang}</span>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Cần làm {counts.chua}</span>
+        <DayHistory code={projectId} />
         <div className="hidden lg:block">
-          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void onSave()}>
+          <button type="button" className="btn btn-primary" disabled={saving || loading} onClick={() => void onSave()}>
             {saving ? "Đang lưu…" : "Lưu ngày"}
           </button>
         </div>
@@ -461,7 +479,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </label>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.7fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_18rem]">
         <section className="space-y-2">
           {jobBlocks(ordered).map((block) => {
             const key = block.head?.id || block.rows[0]?.id || "";
@@ -484,7 +502,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
                           <span className="text-slate-500">{modeLabel(job.mode)}</span>
                         </button>
                       ) : null}
-                      {childOpen ? <JobEditor job={job} date={date} lines={tasks.find((task) => task.name === job.id)?.boq_items || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onAlbum={setAlbum} onError={setError} /> : null}
+                      {childOpen ? <JobEditor job={job} date={date} lines={job.lines || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onAlbum={setAlbum} onError={setError} /> : null}
                     </div>
                   );
                 }) : null}
@@ -533,7 +551,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </aside>
       </div>
       <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
-        <button type="button" className="btn btn-primary w-full" disabled={saving} onClick={() => void onSave()}>
+        <button type="button" className="btn btn-primary w-full" disabled={saving || loading} onClick={() => void onSave()}>
           {saving ? "Đang lưu…" : "Lưu ngày"}
         </button>
       </div>

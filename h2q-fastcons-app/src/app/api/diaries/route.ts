@@ -224,7 +224,6 @@ async function upsertDiary(
   };
   if (prior.data) {
     const existing = prior.data as Pick<DiaryRecord, "id" | "image_urls">;
-    fields.image_urls = [...new Set([...(existing.image_urls || []), ...input.imageUrls])];
     const updated = await supabase.from("diaries").update(fields).eq("id", existing.id).select("id").single();
     if (updated.error) return { error: updated.error.message, id: "" };
     await linkDiaryPhotos(supabase, input.projectId, input.taskId, input.date, input.userId, input.imageUrls);

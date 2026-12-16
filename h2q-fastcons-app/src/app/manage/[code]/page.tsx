@@ -1,5 +1,4 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { DayHistory } from "@/components/manage/DayHistory";
 import { ProjectBook } from "@/components/manage/ProjectBook";
 import { ProjectLinks } from "@/components/manage/ProjectLinks";
 import { ProjectReport } from "@/components/manage/ProjectReport";
@@ -16,12 +15,7 @@ export default async function ManageProjectPage({ params, searchParams }: Props)
   return (
     <AppShell title="Quản lý công trình" subtitle={projectCode} backHref={`/dashboard?project=${encodeURIComponent(projectCode)}`} wide>
       <ProjectLinks code={projectCode} tab={current} />
-      {current === "ngay" ? (
-        <div className="space-y-3">
-          <DayHistory code={projectCode} />
-          <SiteDay projectId={projectCode} />
-        </div>
-      ) : null}
+      {current === "ngay" ? <SiteDay projectId={projectCode} /> : null}
       {current === "bao-cao" ? <ProjectReport code={projectCode} /> : null}
       {current === "tai-lieu" ? <ProjectBook code={projectCode} /> : null}
     </AppShell>

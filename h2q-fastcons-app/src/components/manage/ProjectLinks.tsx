@@ -16,7 +16,7 @@ export function ledgerHref(code: string, tab: string) {
 
 export function ProjectLinks({ code, tab }: { code: string; tab: string }) {
   return (
-    <nav className="desk-tabs sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mb-4 lg:top-0" aria-label="Sổ công trình">
+    <nav className="desk-tabs ledger-tabs sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mb-4 lg:top-0" aria-label="Sổ công trình">
       {LEDGER_TABS.map((item) => {
         const on = item.id === tab;
         return (

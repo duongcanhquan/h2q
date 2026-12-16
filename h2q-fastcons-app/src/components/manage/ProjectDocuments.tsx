@@ -13,7 +13,7 @@ function isPdf(row: Doc) {
   return /\.pdf($|\?)/i.test(row.file_url) || /\.pdf$/i.test(row.title);
 }
 
-export function ProjectDocuments({ code }: { code: string }) {
+export function ProjectDocuments({ code, stacked = false }: { code: string; stacked?: boolean }) {
   const [rows, setRows] = useState<Doc[]>([]);
   const [open, setOpen] = useState("");
   const [canAdd, setCanAdd] = useState(false);
@@ -78,7 +78,7 @@ export function ProjectDocuments({ code }: { code: string }) {
           }}
         />
       </label> : null}
-      <div className="grid items-start gap-3 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className={stacked ? "space-y-3" : "grid items-start gap-3 lg:grid-cols-[18rem_minmax(0,1fr)]"}>
         <div className="space-y-2">
           {rows.map((row) => (
             <div key={row.id} className={`flex min-h-11 items-center justify-between gap-2 rounded-2xl px-3 ring-1 ${open === row.id ? "bg-[#FFF7ED] ring-[#EA580C]" : "bg-white ring-slate-200"}`}>
@@ -95,7 +95,7 @@ export function ProjectDocuments({ code }: { code: string }) {
           {rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có tệp. Thêm PDF hoặc file văn bản của công trình này.</p> : null}
         </div>
         {reading && isPdf(reading) ? (
-          <iframe title={reading.title} src={reading.file_url} className="h-[70vh] w-full rounded-2xl bg-white ring-1 ring-slate-200" />
+          <iframe title={reading.title} src={reading.file_url} className={`${stacked ? "h-80" : "h-[70vh]"} w-full rounded-2xl bg-white ring-1 ring-slate-200`} />
         ) : reading ? (
           <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Bấm Đọc để mở {reading.title}.</p>
         ) : null}
