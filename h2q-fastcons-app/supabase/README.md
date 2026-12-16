@@ -1,4 +1,4 @@
-# Supabase cho H2Q FastCons
+# Supabase cho H2Q Cons
 
 Supabase là nơi giữ tài khoản, công trình, phiếu khối lượng, nhật ký và ảnh. App Next.js trên Vercel chỉ là giao diện.
 

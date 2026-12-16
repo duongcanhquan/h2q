@@ -5,7 +5,7 @@ export async function GET() {
   const env = supabaseEnv();
   return NextResponse.json({
     ok: env.configured,
-    app: "h2q-fastcons",
+    app: "H2Q Cons",
     time: new Date().toISOString(),
     supabase_configured: env.configured,
   });

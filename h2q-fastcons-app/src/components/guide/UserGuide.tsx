@@ -51,7 +51,7 @@ export function UserGuide() {
           <li>Bấm <b>Đăng nhập</b>. Nút đổi thành <b>Đang đăng nhập…</b> thì đợi.</li>
           <li>Vào được thì mở Bảng điều khiển, hoặc mở lại trang vừa bấm trước khi bị đưa ra đăng nhập.</li>
           <li>Sai email hoặc mật khẩu thì có dòng đỏ <b>Sai email hoặc mật khẩu.</b> Gõ lại. Quên mật khẩu thì nhờ admin đặt lại trong Người dùng.</li>
-          <li>Điện thoại: mở menu trình duyệt, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon FastCons.</li>
+          <li>Điện thoại: mở menu trình duyệt, chọn <b>Thêm vào màn hình chính</b>. Lần sau bấm icon H2Q Cons.</li>
           <li>Máy tính thoát bằng <b>Đăng xuất</b> cuối menu trái. Điện thoại bấm nút cửa ra ở góc phải thanh trên.</li>
         </ol>
       </article>
@@ -77,14 +77,9 @@ export function UserGuide() {
         <h2>3. Chuyển cửa sổ một công trình</h2>
         <p>Sổ công trình nằm trong Quản lý công trình. Menu Sổ chỉ là lối tắt để vào đúng công trình, cập nhật và nắm kỹ hơn. Hàng tab chỉ đổi phần bên dưới.</p>
         <ol>
-          <li><b>Tiến độ</b>: ghi việc của ngày đang chọn.</li>
-          <li><b>Nhật ký</b>: đọc lại từng ngày. Không sửa ở đây.</li>
-          <li><b>Hình ảnh</b>: xem ảnh khảo sát và ảnh hoàn thành. Không tải ảnh ở đây.</li>
-          <li><b>Báo cáo hoàn thành</b>: thêm ảnh lúc công trình đã xong.</li>
-          <li><b>Tài liệu</b>: thêm và đọc PDF. Không chứa nhật ký.</li>
-          <li><b>Thông tin</b>: khách, hạng mục, khối lượng.</li>
-          <li><b>Báo cáo</b>: nhìn chung tiến độ, vấn đề, và một đường sang nhật ký.</li>
-          <li><b>Dự toán hoặc báo giá</b>: chỉ hiện khi được phân quyền Báo giá, hoặc là admin.</li>
+          <li><b>Báo cáo ngày</b>: cửa mặc định, dùng để khai báo ngày đang làm. Nút <b>Các ngày trước</b> mở danh sách ngày cũ để đọc.</li>
+          <li><b>Báo cáo tổng</b>: xem các ngày, hạng mục đang mở và vấn đề còn lại. Người quản lý chọn khoảng ngày để xuất báo cáo, hoặc bấm <b>Kết thúc dự án</b>.</li>
+          <li><b>Tài liệu</b>: hồ sơ đính kèm, thông tin công trình và hạng mục. Dự toán hoặc báo giá chỉ hiện khi được phân quyền Báo giá, hoặc là admin.</li>
           <li>Mép phải màn có chữ <b>Công trình</b> viết dọc. Đưa chuột vào, hoặc bấm chữ đó, để mở cây khách hàng. Gõ tên để tìm, kể cả công trình đã xong. Bấm một tên là chuyển sang công trình đó, vẫn ở cửa đang mở.</li>
         </ol>
       </article>
@@ -96,7 +91,7 @@ export function UserGuide() {
           <li>Cột <b>Khách hàng</b>: bấm một khách. Cột <b>Công trình</b> hiện các công trình của khách đó, đang làm đứng trước, đã xong ở dưới.</li>
           <li>Ô <b>Tìm theo tên công trình</b> tìm trong toàn bộ danh sách. Bấm một tên là chuyển sang công trình đó.</li>
           <li>Cột <b>Tình trạng</b> hiện hạng mục đã xong, đang làm, chưa xong, tỷ lệ và vấn đề.</li>
-          <li>Ngay dưới tên công trình có hàng nút: <b>Tiến độ</b>, <b>Tài liệu</b>, <b>Sổ công trình</b>. Tài liệu mở danh sách tệp của đúng công trình, bấm <b>Đọc</b> để xem. Admin còn thấy Báo cáo và Dự toán hoặc báo giá.</li>
+          <li>Ngay dưới tên công trình có hàng nút: <b>Báo cáo ngày</b>, <b>Báo cáo tổng</b>, <b>Tài liệu</b>.</li>
         </ol>
         <aside>
           <p>Câu <b>Chưa có dự án</b>: tài khoản chưa được cho vào công trình đang thi công. Nhân sự chọn công trình trong Người dùng.</p>
@@ -320,7 +315,7 @@ export function UserGuide() {
           <li><b>Cửa mờ, chữ Chưa được phân quyền.</b> Thiếu ô. Phụ trách công trình không thay ô Kiểm soát, Quản lý, Báo giá hay Kế toán.</li>
           <li><b>Không sửa được Dự toán và báo giá hoặc Báo cáo.</b> Hai tab này nằm trong sổ, nội dung chỉ admin dùng.</li>
           <li><b>Không xác nhận được số.</b> Cần ô Kiểm soát và được vào đúng công trình. Việc này không nằm ở Điều hành đội.</li>
-          <li><b>Chưa có hạng mục</b> khi lưu ngày. Người quản lý thêm ở sổ, tab Hạng mục, hoặc thêm ngay cuối Ngày công trường.</li>
+          <li><b>Chưa có hạng mục</b> khi lưu ngày. Admin thêm hạng mục ở tab Tài liệu.</li>
           <li><b>GPS bắt buộc.</b> Bấm Lấy GPS và cho trình duyệt dùng vị trí.</li>
           <li><b>Ảnh chưa xong.</b> Đợi hết đang nhận hoặc đang lưu. Ảnh lỗi thì xóa và chọn lại.</li>
           <li><b>Tồn kho lệch.</b> Xem sổ phiếu. Sửa bằng một phiếu mới, không gõ đè số tồn.</li>

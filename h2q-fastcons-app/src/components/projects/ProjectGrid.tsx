@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
-  Calculator,
   Camera,
   FolderKanban,
   Search,
@@ -59,13 +58,13 @@ type Door = {
 
 const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
   {
-    title: "Hiện trường",
+    title: "Sổ công trình",
     items: [
       {
-        label: "Tiến độ",
-        detail: "Cập nhật ngày làm",
+        label: "Báo cáo ngày",
+        detail: "Khai báo ngày làm",
         icon: BookOpen,
-        href: (code) => `/manage/${encodeURIComponent(code)}?tab=ngay`,
+        href: (code) => `/manage/${encodeURIComponent(code)}`,
         gate: "/project",
         tone: "door-tile door-tile-accent",
         stat: (project, live) =>
@@ -74,46 +73,19 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
             : `${projectPercent(project)}% tiến độ`,
       },
       {
-        label: "Tài liệu",
-        detail: "Mở và đọc tệp",
-        icon: BookOpen,
-        href: (code) => `/manage/${encodeURIComponent(code)}?tab=tai-lieu`,
-        gate: "/manage",
-        tone: "door-tile",
-      },
-    ],
-  },
-  {
-    title: "Văn phòng",
-    items: [
-      {
-        label: "Sổ công trình",
-        detail: "Khách, ngày, hạng mục",
-        icon: FolderKanban,
-        href: (code) => `/manage/${encodeURIComponent(code)}?tab=thong-tin`,
-        gate: "/manage",
-        tone: "door-tile",
-      },
-    ],
-  },
-  {
-    title: "Theo dõi",
-    adminOnly: true,
-    items: [
-      {
-        label: "Dự toán hoặc báo giá",
-        detail: "Nội bộ và gửi khách",
-        icon: Calculator,
-        href: (code) => `/manage/${encodeURIComponent(code)}?tab=gia`,
-        gate: "/estimate",
-        tone: "door-tile",
-      },
-      {
-        label: "Báo cáo",
-        detail: "Ngày làm và ảnh",
+        label: "Báo cáo tổng",
+        detail: "Vấn đề và tiến độ",
         icon: Camera,
         href: (code) => `/manage/${encodeURIComponent(code)}?tab=bao-cao`,
-        gate: "/reports",
+        gate: "/manage",
+        tone: "door-tile",
+      },
+      {
+        label: "Tài liệu",
+        detail: "Hồ sơ và thông tin",
+        icon: FolderKanban,
+        href: (code) => `/manage/${encodeURIComponent(code)}?tab=tai-lieu`,
+        gate: "/manage",
         tone: "door-tile",
       },
     ],

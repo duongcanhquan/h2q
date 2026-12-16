@@ -93,13 +93,33 @@ export function PhotoCapture({
 
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => cameraRef.current?.click()}>Chụp ảnh</button>
-        <button type="button" className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => galleryRef.current?.click()}>Tải ảnh</button>
-        <span className="text-sm text-slate-500">{value.length ? `${value.length} ảnh, bấm để xem` : emptyLabel}</span>
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" data-quiet className="min-h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white" onClick={() => cameraRef.current?.click()}>Chụp ảnh</button>
+          <button type="button" data-quiet className="min-h-11 rounded-xl bg-white text-sm font-semibold text-slate-800 ring-1 ring-slate-300" onClick={() => galleryRef.current?.click()}>Tải ảnh</button>
+        </div>
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
-        <input ref={galleryRef} type="file" accept="image/*,.pdf,.dwg,.dxf" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
-        {globalError ? <p className="w-full text-sm text-red-600">{globalError}</p> : null}
+        <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
+        {globalError ? <p className="text-sm text-red-600">{globalError}</p> : null}
+        {value.length === 0 ? <p className="text-sm text-slate-500">{emptyLabel}</p> : (
+          <ul className="grid grid-cols-3 gap-2">
+            {value.map((photo) => {
+              const src = photo.previewUrl || photo.remoteUrl || "";
+              return (
+                <li key={photo.id} className="relative">
+                  {src ? (
+                    <a href={src} target="_blank" rel="noreferrer" className="block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={photo.fileName} loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-cover" />
+                    </a>
+                  ) : <div className="aspect-square rounded-xl bg-slate-200" />}
+                  {photo.uploading ? <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 text-xs font-semibold text-white">Đang lưu</span> : null}
+                  <button type="button" data-quiet className="absolute right-1 top-1 size-11 rounded-full bg-black/65 text-sm font-semibold text-white" aria-label="Bỏ ảnh" onClick={() => remove(photo.id)}>×</button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     );
   }

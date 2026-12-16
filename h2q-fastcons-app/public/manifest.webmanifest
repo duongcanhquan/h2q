@@ -1,7 +1,7 @@
 {
-  "name": "H2Q FastCons",
-  "short_name": "FastCons",
-  "description": "Nhật ký thi công hiện trường H2Q",
+  "name": "H2Q Cons",
+  "short_name": "H2Q Cons",
+  "description": "Nhật ký thi công hiện trường H2Q Cons",
   "start_url": "/overview",
   "scope": "/",
   "display": "standalone",

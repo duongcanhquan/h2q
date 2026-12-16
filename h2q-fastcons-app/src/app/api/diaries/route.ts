@@ -82,14 +82,17 @@ export async function GET(request: Request) {
     if (row.incident_note) day.issues.push(row.incident_note);
     if (row.instruction_note) day.instructions.push(row.instruction_note);
     if (row.remedy_note) day.remedies.push(row.remedy_note);
-    day.photos.push(...(row.image_urls || []));
+    if (!all) day.photos.push(...(row.image_urls || []));
     days.set(key, day);
   }
   const report = [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const daysOut = all
+    ? report.map((day) => ({ date: day.date, weather: day.weather, site: day.site, safety: day.safety, lines: day.lines, issues: day.issues, instructions: day.instructions, remedies: day.remedies }))
+    : report;
   return NextResponse.json({
     from,
     to,
-    days: report,
+    days: daysOut,
     summary: {
       days: report.length,
       issues: report.filter((day) => day.issues.length).length,

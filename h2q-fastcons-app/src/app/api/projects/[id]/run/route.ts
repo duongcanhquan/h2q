@@ -104,5 +104,11 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json({ code, added: fresh.length });
   }
 
+  if (action === "finish") {
+    const updated = await gate.supabase.from("projects").update({ status: "Completed" }).eq("id", project.id);
+    if (updated.error) return jsonError(updated.error.message, 400);
+    return NextResponse.json({ code, status: "Completed" });
+  }
+
   return jsonError("Việc không hợp lệ.", 400);
 }

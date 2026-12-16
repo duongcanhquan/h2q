@@ -215,6 +215,13 @@ export function SiteDay({ projectId }: { projectId: string }) {
       }
       setPresent(on);
       setSavedPresent(on);
+      const savedPhotos = dayRow && Array.isArray(dayRow.image_urls) ? dayRow.image_urls.map(String).filter(Boolean) : [];
+      setPhotos(savedPhotos.map((url, index) => ({
+        id: `saved-${day}-${index}`,
+        fileName: `Ảnh ${index + 1}`,
+        previewUrl: url,
+        remoteUrl: url,
+      })));
       if (window.location.hash === "#cham-cong") {
         document.getElementById("cham-cong")?.scrollIntoView();
       }
@@ -418,7 +425,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16 lg:pb-0">
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <p className="rounded-2xl bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412]">{notice}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -426,9 +433,11 @@ export function SiteDay({ projectId }: { projectId: string }) {
           {projectName} · Đã xong {counts.xong} · Đang làm {counts.dang} · Cần làm {counts.chua}
           {opening?.phase?.label ? ` · ${opening.phase.label}` : ""}
         </p>
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void onSave()}>
-          {saving ? "Đang lưu…" : "Lưu ngày"}
-        </button>
+        <div className="hidden lg:block">
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void onSave()}>
+            {saving ? "Đang lưu…" : "Lưu ngày"}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 md:grid-cols-4">
@@ -482,7 +491,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
               </article>
             );
           })}
-          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có hạng mục. Thêm hạng mục ở tab Sổ.</p> : null}
+          {jobs.length === 0 ? <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Chưa có hạng mục. Admin thêm ở tab Tài liệu.</p> : null}
         </section>
 
         <aside className="space-y-2">
@@ -522,6 +531,11 @@ export function SiteDay({ projectId }: { projectId: string }) {
             </div>
           </section>
         </aside>
+      </div>
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
+        <button type="button" className="btn btn-primary w-full" disabled={saving} onClick={() => void onSave()}>
+          {saving ? "Đang lưu…" : "Lưu ngày"}
+        </button>
       </div>
       {album ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label={album.title} onClick={() => setAlbum(null)}>
@@ -591,6 +605,7 @@ function JobEditor({
 }) {
   const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
   const pending = ask?.id === job.id ? ask.mode : null;
+  const [sending, setSending] = useState(false);
   return (
     <div className="space-y-2">
       <p className="text-sm text-slate-500">{job.code}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}{late ? " · trễ" : ""}</p>
@@ -641,18 +656,21 @@ function JobEditor({
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#9A3412]">
-          Thêm ảnh
+          {sending ? "Đang tải ảnh…" : "Thêm ảnh"}
           <input
             className="sr-only"
             type="file"
             accept="image/*"
+            capture="environment"
+            disabled={sending}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
+              setSending(true);
               void uploadSitePhoto(file).then((saved) => onPatch(job.id, { photos: [...job.photos, saved.file_url] })).catch((err: unknown) => {
                 onError(err instanceof ApiError ? err.message : "Không lưu được ảnh.");
-              });
+              }).finally(() => setSending(false));
             }}
           />
         </label>

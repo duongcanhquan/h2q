@@ -232,7 +232,7 @@ Vercel: Project → Settings → Environment Variables (Production + Preview).
 |------|----------|--------|
 | `NEXT_PUBLIC_FRAPPE_URL` | ✅ | URL site Frappe (https, không slash cuối) |
 | `FRAPPE_URL` | ✅ khuyến nghị | Target BFF server-side (có thể = public URL) |
-| `NEXT_PUBLIC_APP_NAME` | tùy | Mặc định `H2Q FastCons` |
+| `NEXT_PUBLIC_APP_NAME` | tùy | Mặc định `H2Q Cons` |
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ offline/realtime | |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | |
 | `SUPABASE_SERVICE_ROLE_KEY` | ✅ flush worker | Không expose client |

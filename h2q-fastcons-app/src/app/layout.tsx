@@ -9,12 +9,12 @@ const inter = Inter({
   weight: ["400", "500", "600", "700"],
 });
 
-const appName = process.env.NEXT_PUBLIC_APP_NAME || "H2Q FastCons";
+const appName = process.env.NEXT_PUBLIC_APP_NAME || "H2Q Cons";
 
 
 export const metadata: Metadata = {
   title: appName,
-  description: "Nhật ký thi công hiện trường — H2Q FastCons PWA",
+  description: "Nhật ký thi công hiện trường — H2Q Cons",
   applicationName: appName,
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },

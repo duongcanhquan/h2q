@@ -45,7 +45,8 @@ export function LoginForm() {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="mb-8 text-center">
-        <img src="/h2q-logo-clear.webp" alt="H2Q" className="mx-auto h-auto w-56 sm:w-64" />
+        <img src="/h2q-logo-clear.webp" alt="H2Q Cons" className="mx-auto h-auto w-56 sm:w-64" />
+        <p className="mt-3 text-lg font-semibold text-slate-950">H2Q Cons</p>
         <BrandSlogan className="mt-3 text-balance text-xs font-semibold tracking-[0.08em] text-[#475569] uppercase sm:text-sm sm:tracking-[0.14em]" />
       </div>
 

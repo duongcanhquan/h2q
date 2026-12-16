@@ -15,6 +15,7 @@ const withPWA = withPWAInit({
 const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
+    optimizePackageImports: ["lucide-react"],
   },
   serverExternalPackages: ["sharp", "xlsx"],
   // Keep Turbopack CSS pipeline from create-next-app template
