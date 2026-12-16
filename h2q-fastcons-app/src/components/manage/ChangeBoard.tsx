@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { canManageOffice } from "@/lib/construction/duties";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; title: string; reason: string | null; decision_note: string | null; amount: number; status: string; project_code: string; project_name: string };
@@ -29,10 +30,10 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
     ]);
     const data = (res.body || {}) as { message?: string; rows?: Row[]; projects?: Project[] };
     if (!res.ok) throw new ApiError(data.message || "Không tải được phát sinh.", res.status);
-    const who = (session.body || {}) as { app_role?: string };
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     setRows(data.rows || []);
     setProjects(data.projects || []);
-    setAdmin(who.app_role === "admin");
+    setAdmin(canManageOffice(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {

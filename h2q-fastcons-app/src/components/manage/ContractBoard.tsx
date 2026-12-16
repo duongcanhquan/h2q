@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { canManageOffice } from "@/lib/construction/duties";
 
 type Project = { id: string; code: string; name: string };
 type Party = { id: string; name: string; tax_code: string | null; phone: string | null };
@@ -42,11 +43,11 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
     ]);
     const data = (res.body || {}) as { message?: string; rows?: Row[]; parties?: Party[]; projects?: Project[] };
     if (!res.ok) throw new ApiError(data.message || "Không tải được giao thầu.", res.status);
-    const who = (session.body || {}) as { app_role?: string };
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     setRows(data.rows || []);
     setParties(data.parties || []);
     setProjects(data.projects || []);
-    setAdmin(who.app_role === "admin");
+    setAdmin(canManageOffice(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {

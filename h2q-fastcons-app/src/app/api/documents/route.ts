@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, requireAdmin, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
-import { fileFolder, storeFile } from "@/lib/storage/files";
+import { fileFolder, removeStoredFile, storedKeyFromUrl, storeFile } from "@/lib/storage/files";
 import { MEDIA_BYTES, uploadKind } from "@/lib/media/kinds";
 
 export const runtime = "nodejs";
@@ -34,6 +34,26 @@ export async function DELETE(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   const id = new URL(request.url).searchParams.get("id") || "";
   if (!id) return jsonError("Thiếu tài liệu.", 400);
+  type StoredDoc = { storage_key?: string | null; file_url?: string | null };
+  let row: StoredDoc | null = null;
+  const found = await gate.supabase.from("documents").select("id, storage_key, file_url").eq("id", id).maybeSingle();
+  if (found.error && /column|schema cache/i.test(found.error.message)) {
+    const plain = await gate.supabase.from("documents").select("id, file_url").eq("id", id).maybeSingle();
+    if (plain.error) return jsonError(plain.error.message, 400);
+    row = plain.data as StoredDoc | null;
+  } else if (found.error) {
+    return jsonError(found.error.message, 400);
+  } else {
+    row = found.data as StoredDoc | null;
+  }
+  const key = String(row?.storage_key || "") || storedKeyFromUrl(String(row?.file_url || ""));
+  if (key) {
+    try {
+      await removeStoredFile(key);
+    } catch (err) {
+      return jsonError(err instanceof Error ? err.message : "Không xóa được tệp.", 400);
+    }
+  }
   const removed = await gate.supabase.from("documents").delete().eq("id", id);
   if (removed.error) return jsonError(removed.error.message, 400);
   return NextResponse.json({ id });

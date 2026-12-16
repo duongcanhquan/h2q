@@ -106,6 +106,10 @@ export function dutiesFromRole(role: string, canQuote: boolean): Duty[] {
   return ALL.filter((id) => duties.includes(id));
 }
 
+export function canManageOffice(role: string, duties: readonly string[]) {
+  return role === "admin" || duties.includes("quan_ly");
+}
+
 export function allowsDuty(role: string, duties: readonly string[], duty: Duty): boolean {
   if (role === "admin") return true;
   if (duties.includes(duty)) return true;

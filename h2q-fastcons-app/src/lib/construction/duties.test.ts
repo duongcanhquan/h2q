@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowsDuty, canOpenPath, cleanDuties, dutiesFromRole } from "./duties.ts";
+import { allowsDuty, canManageOffice, canOpenPath, cleanDuties, dutiesFromRole } from "./duties.ts";
 
 test("quyền lấy từ ô được tích, admin có mọi ô", () => {
   assert.deepEqual(cleanDuties(["bao_gia", "bao_gia", "khac", "ke_toan"]), ["bao_gia", "ke_toan"]);
@@ -9,6 +9,9 @@ test("quyền lấy từ ô được tích, admin có mọi ô", () => {
   assert.equal(allowsDuty("engineer", ["ke_toan"], "ke_toan"), true);
   assert.equal(allowsDuty("engineer", ["ke_toan_truong"], "ke_toan"), true);
   assert.equal(allowsDuty("engineer", ["ke_toan"], "ke_toan_truong"), false);
+  assert.equal(canManageOffice("admin", []), true);
+  assert.equal(canManageOffice("engineer", ["quan_ly"]), true);
+  assert.equal(canManageOffice("engineer", ["ke_toan"]), false);
   assert.deepEqual(dutiesFromRole("approver", true), ["thi_cong", "kiem_soat", "quan_ly", "bao_gia"]);
   assert.deepEqual(dutiesFromRole("engineer", false), ["thi_cong"]);
 });

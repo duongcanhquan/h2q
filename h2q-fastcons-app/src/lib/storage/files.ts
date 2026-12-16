@@ -79,3 +79,63 @@ export async function storeFile(folder: FileFolder, fileName: string, bytes: Uin
   const { data } = supabase.storage.from("site-photos").getPublicUrl(key);
   return { url: data.publicUrl, key, store: "supabase" as const };
 }
+
+function r2Env() {
+  const account = process.env.R2_ACCOUNT_ID?.trim();
+  const access = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secret = process.env.R2_SECRET_ACCESS_KEY?.trim();
+  const bucket = process.env.R2_BUCKET?.trim();
+  if (!account || !access || !secret || !bucket) return null;
+  return { account, access, secret, bucket };
+}
+
+async function deleteR2(key: string) {
+  const env = r2Env();
+  if (!env) return;
+  const host = `${env.account}.r2.cloudflarestorage.com`;
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const payload = sha256("");
+  const canonicalUri = `/${env.bucket}/${encodeKey(key)}`;
+  const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payload}\nx-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonical = `DELETE\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${payload}`;
+  const scope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${sha256(canonical)}`;
+  const signingKey = hmac(hmac(hmac(hmac(`AWS4${env.secret}`, dateStamp), "auto"), "s3"), "aws4_request");
+  const signature = createHmac("sha256", signingKey).update(stringToSign, "utf8").digest("hex");
+  const response = await fetch(`https://${host}${canonicalUri}`, {
+    method: "DELETE",
+    headers: {
+      authorization: `AWS4-HMAC-SHA256 Credential=${env.access}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+      "x-amz-content-sha256": payload,
+      "x-amz-date": amzDate,
+    },
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`R2 không xóa được tệp (${response.status}).`);
+  }
+}
+
+export function storedKeyFromUrl(url: string) {
+  const raw = url.trim();
+  const publicUrl = process.env.R2_PUBLIC_URL?.trim().replace(/\/$/, "");
+  if (publicUrl && raw.startsWith(`${publicUrl}/`)) {
+    return decodeURIComponent(raw.slice(publicUrl.length + 1).split("?")[0] || "");
+  }
+  const marker = "/object/public/site-photos/";
+  const at = raw.indexOf(marker);
+  if (at >= 0) return decodeURIComponent(raw.slice(at + marker.length).split("?")[0] || "");
+  return "";
+}
+
+export async function removeStoredFile(key: string) {
+  const trimmed = key.trim();
+  if (!trimmed) return;
+  await deleteR2(trimmed);
+  const supabase = await createSupabaseServer();
+  const gone = await supabase.storage.from("site-photos").remove([trimmed]);
+  if (gone.error && !/not found|does not exist/i.test(gone.error.message)) {
+    throw new Error(gone.error.message);
+  }
+}

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { canManageOffice } from "@/lib/construction/duties";
 
 type Row = { id: string; code: string; title: string; amount: number; status: string; score: number | null; review: string | null; supplier_name: string; project_code: string };
 type Rating = { supplier_id: string; supplier_name: string; average: number; count: number };
@@ -32,12 +33,12 @@ export function QuoteBoard() {
     ]);
     const data = (res.body || {}) as { message?: string; rows?: Row[]; ratings?: Rating[]; suppliers?: Option[]; projects?: Option[] };
     if (!res.ok) throw new ApiError(data.message || "Không tải được báo giá.", res.status);
-    const who = (session.body || {}) as { app_role?: string };
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     setRows(data.rows || []);
     setRatings(data.ratings || []);
     setSuppliers(data.suppliers || []);
     setProjects(data.projects || []);
-    setAdmin(who.app_role === "admin");
+    setAdmin(canManageOffice(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {

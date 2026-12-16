@@ -13,6 +13,7 @@ import {
   quoteLineAmount,
   quoteLinesFromFindings,
 } from "@/lib/construction/rules";
+import { removeStoredFile, storedKeyFromUrl } from "@/lib/storage/files";
 import type { CustomerQuoteLineRow, CustomerQuoteRow, Json, SurveyAreaRow, SurveyFindingRow, SurveyPhotoRow, SurveyRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -256,9 +257,20 @@ export async function POST(request: Request, { params }: Params) {
     }
     if (action === "delete_photo") {
       if (survey.status !== "mo") return jsonError("Gói đã gửi thì không xóa ảnh.", 400);
-      const removed = await gate.supabase.from("survey_photos").delete().eq("id", String(body?.photoId || "")).eq("survey_id", id).select("id");
+      const photoId = String(body?.photoId || "");
+      const photo = await gate.supabase.from("survey_photos").select("id, file_url").eq("id", photoId).eq("survey_id", id).maybeSingle();
+      if (photo.error) return jsonError(photo.error.message, 400);
+      if (!photo.data) return jsonError("Không có ảnh này trong gói.", 404);
+      const key = storedKeyFromUrl(String((photo.data as { file_url?: string }).file_url || ""));
+      if (key) {
+        try {
+          await removeStoredFile(key);
+        } catch (err) {
+          return jsonError(err instanceof Error ? err.message : "Không xóa được ảnh.", 400);
+        }
+      }
+      const removed = await gate.supabase.from("survey_photos").delete().eq("id", photoId).eq("survey_id", id);
       if (removed.error) return jsonError(removed.error.message, 400);
-      if (!removed.data?.length) return jsonError("Không có ảnh này trong gói.", 404);
       return NextResponse.json({ ok: true });
     }
     if (action === "quote" || action === "seed") {

@@ -26,7 +26,7 @@ export async function GET() {
     const [locations, items, moves, lines, suppliers, projects, tasks, workers, machines] = await Promise.all([
       gate.supabase.from("stock_locations").select("*").order("code"),
       gate.supabase.from("stock_items").select("*").order("code"),
-      gate.supabase.from("stock_moves").select("*").order("move_date", { ascending: false }),
+      gate.supabase.from("stock_moves").select("id, code, kind, status, move_date, location_id, to_location_id, supplier_id, project_id, task_id, receiver_worker_id, receiver_name").order("move_date", { ascending: false }),
       gate.supabase.from("stock_move_lines").select("id, move_id, item_id, qty, unit_cost"),
       gate.supabase.from("suppliers").select("id, name").order("name"),
       gate.supabase.from("projects").select("id, code, name").order("name"),

@@ -179,7 +179,7 @@ export function UserAdmin() {
                 <span className="block text-sm text-slate-500">{person.email}</span>
               </span>
               <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                {person.app_role === "admin" ? "Admin" : (person.duties || []).map((duty) => dutyLabel(duty)).join(", ") || "Chưa giao quyền"}
+                {person.app_role === "admin" ? "Giám đốc" : (person.duties || []).map((duty) => dutyLabel(duty)).join(", ") || "Chưa giao quyền"}
                 {person.id === me ? " · bạn" : ""}
               </span>
             </button>

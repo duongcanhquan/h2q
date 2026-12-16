@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { canManageOffice } from "@/lib/construction/duties";
 import { letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
 
 type Project = { name: string; project_name?: string };
@@ -46,7 +47,8 @@ export function LetterBoard() {
     ]);
     const projectsBody = (list.body || {}) as { projects?: Project[] };
     setProjects(projectsBody.projects || []);
-    setAdmin(((session.body || {}) as { app_role?: string }).app_role === "admin");
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
+    setAdmin(canManageOffice(who.app_role || "", who.duties || []));
     const body = (letters.body || {}) as { message?: string; rows?: Letter[] };
     if (!letters.ok) throw new ApiError(body.message || "Không tải được sổ công văn.", letters.status);
     setRows(body.rows || []);
@@ -254,7 +256,7 @@ export function LetterBoard() {
           </button>
         </form>
       ) : (
-        <p className="text-sm text-slate-600">Chỉ admin ghi sổ công văn.</p>
+        <p className="text-sm text-slate-600">Chỉ người quản lý hoặc giám đốc ghi sổ công văn.</p>
       )}
       <ul className="list-rows space-y-2">
         {rows.map((row) => (

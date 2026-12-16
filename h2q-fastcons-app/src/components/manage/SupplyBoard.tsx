@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ApiError } from "@/lib/api/errors";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { canManageOffice } from "@/lib/construction/duties";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -51,13 +52,13 @@ export function SupplyBoard() {
       tasks?: Task[];
     };
     if (!supply.ok) throw new ApiError(data.message || "Không tải được vật tư.", supply.status);
-    const who = (session.body || {}) as { app_role?: string };
+    const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     setSuppliers(data.suppliers || []);
     setPrices(data.prices || []);
     setControls(data.controls || []);
     setProjects(data.projects || []);
     setTasks(data.tasks || []);
-    setAdmin(who.app_role === "admin");
+    setAdmin(canManageOffice(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {

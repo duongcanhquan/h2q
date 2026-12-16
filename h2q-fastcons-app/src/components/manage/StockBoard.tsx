@@ -270,14 +270,14 @@ export function StockBoard() {
                   <td className="py-2">
                     {row.code}{row.status === "posted" ? " · Đã ghi" : ""}
                     {row.status === "draft" ? (
-                      <>
-                        <button type="button" className="ml-2 rounded-lg bg-slate-900 px-2 py-1 text-xs text-white" disabled={busy} onClick={() => void send({ kind: "post_move", id: row.move_id })}>
+                      <span className="mt-1 flex flex-wrap gap-2">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send({ kind: "post_move", id: row.move_id })}>
                           Ghi sổ
                         </button>
-                        <button type="button" className="ml-2 rounded-lg bg-white px-2 py-1 text-xs ring-1 ring-slate-300" disabled={busy} onClick={() => void send({ kind: "void_move", id: row.move_id })}>
+                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send({ kind: "void_move", id: row.move_id })}>
                           Hủy nháp
                         </button>
-                      </>
+                      </span>
                     ) : null}
                   </td>
                   <td>{row.move_date}</td>
