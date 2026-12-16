@@ -12,10 +12,14 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File) || file.size <= 0) {
-    return jsonError("Chưa có tệp ảnh.", 400);
+    return jsonError("Chưa có ảnh hoặc video.", 400);
+  }
+  const type = file.type || "";
+  if (!type.startsWith("image/") && !type.startsWith("video/")) {
+    return jsonError("Chỉ nhận ảnh hoặc video.", 400);
   }
   if (file.size > 15 * 1024 * 1024) {
-    return jsonError("Tệp lớn hơn 15 MB.", 400);
+    return jsonError("Tệp sau khi nén vẫn lớn hơn 15 MB.", 400);
   }
 
   try {

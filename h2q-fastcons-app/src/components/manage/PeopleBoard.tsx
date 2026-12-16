@@ -97,7 +97,7 @@ export function PeopleBoard() {
       <p className="text-sm text-slate-600">Lương tháng trả đủ mức, trừ ngày vắng và nửa ngày. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm: ngày thường theo hệ số ngày thường, thứ bảy và chủ nhật theo hệ số cuối tuần. Ngày lễ nhập vào thưởng.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       {tab === "ho-so" ? (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="list-rows grid gap-3 lg:grid-cols-2">
           {people.map((person) => (
             <form key={person.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
               event.preventDefault();
@@ -130,19 +130,19 @@ export function PeopleBoard() {
                 <input name="ot_weekend" type="number" min="0" max="5" step="0.1" defaultValue={person.otWeekend} placeholder="Hệ số cuối tuần" className={field} disabled={!canEdit} />
                 <input name="dossier_note" defaultValue={person.dossier} placeholder="Ghi chú hồ sơ" className={`${field} sm:col-span-2`} disabled={!canEdit} />
               </div>
-              {canEdit ? <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu hồ sơ</button> : null}
+              {canEdit ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu hồ sơ</button> : null}
             </form>
           ))}
           {people.length === 0 ? <p className="text-sm text-slate-500">Chưa có nhân sự. Thêm ở Điều hành đội.</p> : null}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="list-rows space-y-3">
           <form className="flex flex-wrap items-center gap-2" onSubmit={(event: FormEvent) => {
             event.preventDefault();
             void load(period, true);
           }}>
             <input type="month" className={field} value={period} onChange={(event) => setPeriod(event.target.value)} />
-            <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Xem tháng</button>
+            <button type="submit" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Xem tháng</button>
             <p className="text-sm">Thực lĩnh <b>{money(total)} đ</b>{journal ? ` · Đã ghi ${journal}` : ""}</p>
           </form>
           {people.map((person) => (
@@ -164,11 +164,11 @@ export function PeopleBoard() {
                 <input name="deduction" type="number" min="0" step="1" defaultValue={person.deduction} placeholder="Khấu trừ" className={field} disabled={!canEdit || Boolean(journal)} />
                 <input name="note" defaultValue={person.note} placeholder="Lý do thưởng, khấu trừ" className={field} disabled={!canEdit || Boolean(journal)} />
               </div>
-              {canEdit && !journal ? <button disabled={busy} className="mt-3 rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-slate-200">Lưu thưởng</button> : null}
+              {canEdit && !journal ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm ring-1 ring-slate-200">Lưu thưởng</button> : null}
             </form>
           ))}
           {canPost && !journal ? (
-            <button type="button" disabled={busy || total <= 0} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white" onClick={() => {
+            <button type="button" disabled={busy || total <= 0} className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white" onClick={() => {
               if (!window.confirm(`Ghi lương ${period} vào sổ cái, Nợ 642 Có 334?`)) return;
               void send({ kind: "post", period }).then((result) => {
                 if (result && result.code) setMessage(`Đã ghi ${result.code}. Xem ở Ghi sổ.`);

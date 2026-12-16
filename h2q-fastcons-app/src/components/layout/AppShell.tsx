@@ -58,6 +58,7 @@ const PREFETCH: Record<string, string[]> = {
   "/reports": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/client-quote": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/attendance": ["/api/projects?all=1&lite=1", "/api/auth/session"],
+  "/day": ["/api/projects?lite=1", "/api/auth/session"],
 };
 
 function prefetchRoute(href: string, prefetch?: (path: string) => void) {
@@ -74,6 +75,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Thi công",
     items: [
+      { href: "/day", label: "Báo cáo ngày", icon: BookOpen },
       { href: "/dashboard", label: "Quản lý công trình", icon: Home },
       { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/attendance", label: "Chấm công", icon: Clock },
@@ -146,6 +148,7 @@ function sectionFor(pathname: string) {
 }
 
 const PHONE_TABS: NavItem[] = [
+  { href: "/day", label: "Báo cáo ngày", icon: BookOpen },
   { href: "/overview", label: "Tổng quan", icon: BarChart3 },
   { href: "/dashboard", label: "Quản lý công trình", icon: Home },
   { href: "/account", label: "Tài khoản", icon: User },
@@ -154,6 +157,7 @@ const PHONE_TABS: NavItem[] = [
 function phoneTabOn(pathname: string, href: string) {
   if (pathActive(pathname, href)) return true;
   if (href === "/dashboard" && pathname.startsWith("/project")) return true;
+  if (href === "/day" && pathname.startsWith("/manage/")) return true;
   return false;
 }
 
@@ -590,7 +594,7 @@ export function AppShell({
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
-              const short = item.href === "/dashboard" ? "Quản lý" : item.label;
+              const short = item.href === "/dashboard" ? "Quản lý" : item.href === "/day" ? "Ngày" : item.href === "/overview" ? "Tổng" : item.label;
               return (
                 <Link
                   key={item.href}

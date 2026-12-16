@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { PhotoReview } from "@/components/media/PhotoReview";
+import { MediaStrip } from "@/components/media/MediaStrip";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { DOCUMENT_ACCEPT, isImageName, isVideoName } from "@/lib/media/kinds";
+import { prepareDocumentFile } from "@/lib/media/compress";
 
 type Project = { code: string; name: string };
 type Task = { id: string; code: string | null; subject: string };
@@ -113,12 +116,17 @@ export function ArchiveBoard() {
           return;
         }
         if (!window.confirm("Lưu hồ sơ này?")) return;
-        if (file instanceof File && file.type.startsWith("image/")) {
-          const { compressImageFile } = await import("@/lib/media/compress");
-          const slim = await compressImageFile(file);
-          data.set("file", slim);
-        }
         setBusy(true);
+        setMessage("Đang nén…");
+        try {
+          const slim = await prepareDocumentFile(file);
+          data.set("file", slim);
+        } catch (err) {
+          setBusy(false);
+          setMessage(err instanceof Error ? err.message : "Không nén được tệp.");
+          return;
+        }
+        setMessage("Đang lưu…");
         const response = await fetch("/api/documents", { method: "POST", body: data });
         const body = await response.json();
         setBusy(false);
@@ -174,16 +182,16 @@ export function ArchiveBoard() {
               }} />
             </label>
             <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl bg-white px-3 text-sm font-semibold text-slate-900 ring-1 ring-slate-300">
-              Ảnh hoặc PDF trong máy
-              <input name="file" type="file" required accept="image/*,.pdf" className="sr-only" onChange={(event) => {
+              Ảnh, video, PDF hoặc Excel
+              <input name="file" type="file" required accept={DOCUMENT_ACCEPT} className="sr-only" onChange={(event) => {
                 const picked = event.target.files?.[0];
                 setMessage(picked ? `Đã chọn ${picked.name}. Bấm Lưu hồ sơ.` : "");
               }} />
             </label>
           </div>
-          <p className="text-sm text-slate-600 lg:col-span-3">Ảnh được thu nhỏ trước khi lưu. PDF giữ nguyên.</p>
+          <p className="text-sm text-slate-600 lg:col-span-3">Ảnh được thu nhỏ, video được nén xuống 720p và không quá 90 giây trước khi lưu. PDF và Excel giữ nguyên, mỗi tệp không quá 15 MB.</p>
         </div>
-        <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu hồ sơ</button>
+        <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu hồ sơ</button>
       </form>,
       <div key="days" className="space-y-3">
       {rows.length === 0 ? <p className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">Chưa có ảnh. Chọn công trình ở tab Tải hồ sơ.</p> : null}
@@ -191,15 +199,18 @@ export function ArchiveBoard() {
         <section key={day} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="font-semibold">{day}</h2>
           <div className="mt-3 space-y-3">
-            {items.some((item) => /\.(png|jpe?g|webp|gif)$/i.test(item.file_url)) ? (
+            {items.some((item) => isImageName(item.file_url)) ? (
               <PhotoReview
-                photos={items.filter((item) => /\.(png|jpe?g|webp|gif)$/i.test(item.file_url)).map((item) => {
+                photos={items.filter((item) => isImageName(item.file_url)).map((item) => {
                   const task = tasks.find((row) => row.id === item.task_id);
                   return { id: item.id, url: item.file_url, note: item.note || item.title, caption: [KINDS.find(([value]) => value === item.kind)?.[1], task?.subject].filter(Boolean).join(" · ") };
                 })}
               />
             ) : null}
-            {items.filter((item) => !/\.(png|jpe?g|webp|gif)$/i.test(item.file_url)).map((item) => (
+            {items.some((item) => isVideoName(item.file_url)) ? (
+              <MediaStrip urls={items.filter((item) => isVideoName(item.file_url)).map((item) => item.file_url)} title="Video hồ sơ" />
+            ) : null}
+            {items.filter((item) => !isImageName(item.file_url) && !isVideoName(item.file_url)).map((item) => (
               <a key={item.id} href={item.file_url} target="_blank" rel="noreferrer" className="block rounded-2xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-800 ring-1 ring-slate-200">{item.title}</a>
             ))}
           </div>

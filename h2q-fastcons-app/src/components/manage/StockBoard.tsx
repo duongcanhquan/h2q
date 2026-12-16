@@ -169,8 +169,8 @@ export function StockBoard() {
             <select name="place_kind" className={field}><option value="kho">Kho cơ sở</option><option value="cong_truong">Kho công trường</option></select>
             <input name="note" placeholder="Ghi chú" className={field} />
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm địa điểm</button>
-          <ul className="mt-3 space-y-1 text-sm">{places.map((place) => <li key={place.id}>{place.code} · {place.name} · {place.kind === "cong_truong" ? "Công trường" : "Kho cơ sở"}</li>)}</ul>
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm địa điểm</button>
+          <ul className="list-rows mt-3 space-y-1 px-1 text-sm">{places.map((place) => <li key={place.id}>{place.code} · {place.name} · {place.kind === "cong_truong" ? "Công trường" : "Kho cơ sở"}</li>)}</ul>
         </form>
 
         <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
@@ -186,8 +186,8 @@ export function StockBoard() {
             <input name="unit" required placeholder="Đơn vị" className={field} />
             <select name="item_kind" className={field}><option value="vat_lieu">Vật liệu</option><option value="cong_cu">Công cụ</option></select>
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm mặt hàng</button>
-          <ul className="mt-3 space-y-1 text-sm">{items.map((item) => <li key={item.id}>{item.code} · {item.name} · {item.unit} · {item.kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</li>)}</ul>
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm mặt hàng</button>
+          <ul className="list-rows mt-3 space-y-1 px-1 text-sm">{items.map((item) => <li key={item.id}>{item.code} · {item.name} · {item.unit} · {item.kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</li>)}</ul>
         </form>
       </div>,
 
@@ -217,7 +217,7 @@ export function StockBoard() {
           ) : null}
           <input name="note" placeholder="Ghi chú phiếu" className={field} />
         </div>
-        <div className="mt-3 space-y-2">
+        <div className="list-rows mt-3 space-y-2">
           {lines.map((line, index) => (
             <div key={index} className="grid gap-2 sm:grid-cols-3">
               <select className={field} required value={line.item_id} onChange={(event) => setLines(lines.map((row, at) => at === index ? { ...row, item_id: event.target.value } : row))}>
@@ -231,7 +231,7 @@ export function StockBoard() {
         </div>
         <div className="mt-3 flex gap-2">
           <button type="button" className="rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-slate-200" onClick={() => setLines([...lines, { item_id: "", qty: "", unit_cost: "" }])}>Thêm dòng</button>
-          <button disabled={busy || (moveKind === "nhap" && suppliers.length === 0)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">{moveKind === "nhap" ? "Nhập kho" : "Lưu nháp"}</button>
+          <button disabled={busy || (moveKind === "nhap" && suppliers.length === 0)} className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">{moveKind === "nhap" ? "Nhập kho" : "Lưu nháp"}</button>
         </div>
       </form>,
 
@@ -243,7 +243,7 @@ export function StockBoard() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Địa điểm</th><th>Hàng</th><th>Loại</th><th className="text-right">Số lượng</th><th className="text-right">Giá trị còn</th></tr></thead>
-            <tbody>
+            <tbody className="list-rows">
               {balances.filter((row) => `${row.place} ${row.place_name} ${row.item}`.toLowerCase().includes(findStock.trim().toLowerCase())).map((row) => (
                 <tr key={`${row.place}-${row.item}`} className="border-t border-slate-100">
                   <td className="py-2">{row.place} · {row.place_name}</td>
@@ -264,7 +264,7 @@ export function StockBoard() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Số</th><th>Ngày</th><th>Việc</th><th>Hàng</th><th className="text-right">SL</th><th className="text-right">Tiền</th><th>Từ</th><th>Đến</th><th>Ai nhận</th></tr></thead>
-            <tbody>
+            <tbody className="list-rows">
               {journal.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
                   <td className="py-2">
@@ -313,11 +313,11 @@ export function StockBoard() {
             </select>
             <select name="status" className={field}>{MACHINE_STATUS.map((status) => <option key={status}>{status}</option>)}</select>
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm thiết bị</button>
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm thiết bị</button>
         </form>
         <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="font-semibold">Máy đang quản lý</h2>
-          <div className="mt-3 space-y-2">
+          <div className="list-rows mt-3 space-y-2">
             {machines.map((item) => (
               <form key={item.id} className="grid gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_auto]" onSubmit={(event) => {
                 event.preventDefault();

@@ -113,7 +113,7 @@ export function DirectoryBoard() {
         ) : null}
         <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : "Thêm vào kho"}</button>
       </form> : null}
-      <ul className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+      <ul className="list-rows overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {rows.length === 0 ? <li className="px-4 py-6 text-sm text-slate-500">Chưa có dòng nào.</li> : null}
         {rows.map((row) => {
           const person = "full_name" in row ? row : null;

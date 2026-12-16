@@ -11,7 +11,7 @@ Supabase là nơi giữ tài khoản, công trình, phiếu khối lượng, nh�
 
 ## 2. Chạy SQL
 
-Với project mới, mở **SQL Editor** và chạy lần lượt mọi file trong `migrations`, theo tên từ cũ đến mới. File đầu `20261103180000_standalone_app.sql` tạo bảng gốc, quyền theo dòng, bucket ảnh `site-photos`, và trigger: user đầu tiên là `admin`. Các file sau thêm kho, quỹ, sổ cái, lương. Bỏ một file giữa chừng thì màn hình tương ứng báo chưa chạy SQL.
+Với project mới, mở **SQL Editor** và chạy năm file trong `migrations` theo tên: `20261102120000_base.sql`, rồi sổ cái, thiết bị, lương và `20261216240000_load_speed.sql`. File gốc tạo bảng, quyền theo dòng, bucket `site-photos`, và trigger: user đầu tiên là `admin`. Cơ sở đã chạy bản file rời thì không chạy lại file gốc. Cơ sở đang chạy vẫn cần chạy file tốc độ một lần.
 
 ## 3. Dữ liệu tối thiểu
 
@@ -37,7 +37,7 @@ join public.tasks t on t.project_id = p.id and t.code = 'HM-01'
 where p.code = 'CT-01';
 ```
 
-Admin đăng nhập rồi vào biểu tượng người dùng để tạo, sửa, xóa tài khoản và phân công công trình. Nếu đã chạy file SQL lớn trước khi có màn này, chạy thêm `migrations/20261103220000_admin_user_management.sql`.
+Admin đăng nhập rồi vào biểu tượng người dùng để tạo, sửa, xóa tài khoản và phân công công trình. Phần quản lý tài khoản đã nằm trong file gốc.
 
 Nếu tài khoản `duongcanhquan@gmail.com` được tạo trước khi chạy SQL, gán lại quyền admin:
 

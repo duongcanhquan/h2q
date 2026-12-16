@@ -8,6 +8,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import type { BoqItemRow, ProjectWbsData } from "@/lib/domain/types";
+import { rowWash } from "@/lib/construction/list-tone";
 
 const fieldClass = "field text-sm";
 
@@ -331,10 +332,10 @@ export function ProjectDesk({ code }: { code: string }) {
             <button className="btn btn-primary text-sm md:col-span-6" disabled={saving}>{boq.id ? "Lưu công việc" : "Thêm công việc"}</button>
           </form>
         ) : null}
-        {tasks.map((row) => {
+        {tasks.map((row, index) => {
           const lines = items.filter((item) => item.task === row.name);
           return (
-            <article key={row.name} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <article key={row.name} className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${rowWash(index)}`}>
               <div className="flex items-center gap-2 px-3">
                 <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left" aria-expanded={openTask === row.name} onClick={() => setOpenTask(openTask === row.name ? "" : row.name)}>
                   <span className="truncate font-semibold text-slate-950">{row.code ? `${row.code} · ` : ""}{row.subject}</span>
@@ -350,10 +351,11 @@ export function ProjectDesk({ code }: { code: string }) {
               {openTask === row.name && lines.length ? (
                 <table className="min-w-full text-left text-sm">
                   <tbody>
-                    {lines.map((item) => (
+                    {lines.map((item, lineIndex) => (
                       <BoqLine
                         key={item.name}
                         item={item}
+                        wash={rowWash(lineIndex + 1)}
                         admin={admin}
                         onEdit={() => {
                           setComposer("line");
@@ -385,11 +387,13 @@ export function ProjectDesk({ code }: { code: string }) {
 
 function BoqLine({
   item,
+  wash,
   admin,
   onEdit,
   onDelete,
 }: {
   item: BoqItemRow;
+  wash: string;
   admin: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -398,7 +402,7 @@ function BoqLine({
   const rate = Number(item.rate || 0);
   const done = Number(item.executed_qty || 0);
   return (
-    <tr className="border-t border-slate-100">
+    <tr className={`border-t border-white/80 ${wash}`}>
       <td className="px-3 py-2">
         <p className="font-medium text-slate-900">{item.description}</p>
         <p className="text-xs text-slate-500">{[item.code, item.unit, `${qty(planned)} KH`, done ? `${qty(done)} đã làm` : "", money(planned * rate)].filter(Boolean).join(" · ")}</p>

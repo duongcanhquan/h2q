@@ -165,7 +165,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
               <th className="px-3 py-3 text-left">Trạng thái</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="list-rows">
             {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
                 <td className="px-3 py-3">{row.code} · {row.title}</td>

@@ -103,13 +103,13 @@ export function InspectionBoard({ id }: { id: string }) {
       <div className="grid items-start gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="max-h-[38vh] overflow-y-auto rounded-2xl bg-white p-2 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:max-h-[calc(100vh-7rem)]">
           <p className="px-2 py-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Vấn đề</p>
-          <ul className="space-y-2">
+          <ul className="list-rows space-y-2">
             {(pack.areas || []).map((area) => (
               <li key={area.id}>
                 <button type="button" onClick={() => pick({ kind: "area", id: area.id })} className={`flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-bold ${focus?.kind === "area" && focus.id === area.id ? "bg-slate-900 text-white" : "text-slate-900"}`}>
                   {area.name}
                 </button>
-                <ul className="space-y-1 pl-2">
+                <ul className="list-rows space-y-1 pl-2">
                   {pack.findings.filter((finding) => finding.areaId === area.id).map((finding) => {
                     const on = focus?.kind === "finding" && focus.id === finding.id;
                     return (
@@ -123,7 +123,7 @@ export function InspectionBoard({ id }: { id: string }) {
                   })}
                 </ul>
                 {open ? (
-                  <button type="button" onClick={() => pick({ kind: "add", areaId: area.id })} className="min-h-10 px-2 text-sm font-semibold text-amber-800">+ Thêm vấn đề</button>
+                  <button type="button" onClick={() => pick({ kind: "add", areaId: area.id })} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-amber-800">+ Thêm vấn đề</button>
                 ) : null}
               </li>
             ))}
@@ -227,7 +227,7 @@ function AreaRename({ id, area, busy, onRun }: { id: string; area: Pack["areas"]
   const [name, setName] = useState(area.name);
   return (
     <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (!name.trim() || name.trim() === area.name || !window.confirm("Đổi tên khu vực này?")) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "rename_area", areaId: area.id, name }).then(() => undefined)); }}>
-      <input className="field min-h-10 w-40" aria-label={`Tên khu vực ${area.name}`} value={name} onChange={(e) => setName(e.target.value)} required />
+      <input className="field min-h-11 w-40" aria-label={`Tên khu vực ${area.name}`} value={name} onChange={(e) => setName(e.target.value)} required />
       <button className="text-sm font-semibold text-slate-900" disabled={busy || name.trim() === area.name}>Lưu tên</button>
     </form>
   );

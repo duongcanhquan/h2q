@@ -246,7 +246,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
         <p className="text-sm text-slate-600">Chỉ admin lập và xác nhận hồ sơ. Bạn vẫn xem được các hồ sơ của công trình.</p>
       )}
 
-      <ul className="space-y-3">
+      <ul className="list-rows space-y-3">
         {certificates.map((certificate) => (
           <li key={certificate.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <div className="flex items-start justify-between gap-3">
@@ -261,7 +261,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
             <p className="mt-2 text-sm text-slate-700">
               Thành tiền {money(certificate.gross)} · giữ lại {certificate.retentionPercent}% ({money(certificate.retentionAmount)}) · còn {money(certificate.net)}
             </p>
-            <ul className="mt-2 space-y-1 text-sm text-slate-600">
+            <ul className="list-rows mt-2 space-y-1 text-sm text-slate-600">
               {certificate.lines.map((line, index) => (
                 <li key={`${certificate.id}-${index}`}>
                   {line.description} — {money(line.amount)}

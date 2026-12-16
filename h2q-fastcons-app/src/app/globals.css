@@ -450,3 +450,25 @@ a.text-blue-700,
   color: #14181d;
   font-weight: 700;
 }
+
+.list-rows > :nth-child(odd):not(.tone-keep, button, a) {
+  background-color: #ffffff;
+}
+
+.list-rows > :nth-child(even):not(.tone-keep, button, a) {
+  background-color: #ffedd5;
+}
+
+.list-rows > li:not(:has(button, a, form)) {
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.scroll-rows button,
+.scroll-rows a,
+.list-rows > li,
+.list-rows > article,
+.list-rows > form {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3rem;
+}

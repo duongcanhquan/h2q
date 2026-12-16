@@ -70,7 +70,7 @@ export function SurveyBoard() {
       {viewer.manager && surveys.some((row) => row.status === "da_gui") ? (
         <div className="space-y-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800 ring-1 ring-amber-200">
           <p className="font-semibold">Có gói thực địa đã gửi, chờ xem và chuyển báo giá.</p>
-          <ul className="space-y-1">
+          <ul className="list-rows space-y-1">
             {surveys.filter((row) => row.status === "da_gui").map((row) => (
               <li key={row.id}><Link className="font-semibold text-slate-900 underline" href={`/surveys/${row.id}`}>{row.code} · {row.title}</Link></li>
             ))}
@@ -94,7 +94,7 @@ export function SurveyBoard() {
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang tải các gói…</p>
       ) : (
-        <ul className="grid gap-2 lg:grid-cols-2">
+        <ul className="list-rows grid gap-2 lg:grid-cols-2">
           {surveys.length === 0 ? <li className="text-sm text-slate-500">Chưa có gói nào.</li> : null}
           {surveys.map((row) => (
             <li key={row.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">

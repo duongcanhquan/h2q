@@ -193,7 +193,7 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
             <button type="button" onClick={addHead} className="btn btn-secondary shrink-0">Thêm</button>
           </div>
           {heads.length ? (
-            <ul className="sm:col-span-2 space-y-3">
+            <ul className="list-rows sm:col-span-2 space-y-3">
               {heads.map((item) => (
                 <li key={item.key} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
                   <p className="font-semibold text-slate-950">{item.title}</p>

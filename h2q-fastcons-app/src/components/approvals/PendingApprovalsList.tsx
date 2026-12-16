@@ -129,7 +129,7 @@ export function PendingApprovalsList() {
         />
       ) : null}
 
-      <ul className="grid gap-3 xl:grid-cols-2">
+      <ul className="list-rows grid gap-3 xl:grid-cols-2">
         {items.map((row) => {
           const kind = describeSlip(row);
           const confirming = confirmId === row.name;

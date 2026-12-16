@@ -3,6 +3,7 @@ import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, requireAdmin, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import { fileFolder, storeFile } from "@/lib/storage/files";
+import { MEDIA_BYTES, uploadKind } from "@/lib/media/kinds";
 
 export const runtime = "nodejs";
 
@@ -46,7 +47,9 @@ export async function POST(request: Request) {
   const kind = String(form.get("kind") || "");
   const title = String(form.get("title") || "").trim();
   if (!(file instanceof File) || file.size <= 0) return jsonError("Chưa chọn tệp.", 400);
-  if (file.size > 15 * 1024 * 1024) return jsonError("Tệp lớn hơn 15 MB.", 400);
+  const fileKind = uploadKind(file.name, file.type || "");
+  if (!fileKind) return jsonError("Chỉ nhận ảnh, video, PDF hoặc Excel.", 400);
+  if (file.size > MEDIA_BYTES) return jsonError(fileKind === "video" || fileKind === "image" ? "Tệp sau khi nén vẫn lớn hơn 15 MB." : "Tệp lớn hơn 15 MB.", 400);
   if (!KINDS.includes(kind as (typeof KINDS)[number]) || !title) {
     return jsonError("Chọn loại hồ sơ và nhập tiêu đề.", 400);
   }

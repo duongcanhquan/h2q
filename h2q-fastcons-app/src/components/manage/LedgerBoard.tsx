@@ -381,7 +381,7 @@ export function LedgerBoard() {
                 <input className="field" value={sourceNo} onChange={(event) => setSourceNo(event.target.value)} placeholder="Nếu có" />
               </label>
             </div>
-            <div className="space-y-2">
+            <div className="list-rows space-y-2">
               {lines.map((line, index) => (
                 <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_7rem]">
                   <select className="field" value={line.account} onChange={(event) => setLines((rows) => rows.map((item, at) => at === index ? { ...item, account: event.target.value } : item))}>
@@ -443,7 +443,7 @@ export function LedgerBoard() {
               <thead className="bg-[#0F172A] text-left text-white">
                 <tr><th className="px-3 py-2">Ngày</th><th className="px-3 py-2">Chứng từ</th><th className="px-3 py-2">Diễn giải</th><th className="px-3 py-2">Đối ứng</th><th className="px-3 py-2">Nợ</th><th className="px-3 py-2">Có</th></tr>
               </thead>
-              <tbody>
+              <tbody className="list-rows">
                 <tr className="border-t border-slate-100 font-semibold">
                   <td className="px-3 py-2" colSpan={4}>Số dư đầu kỳ</td>
                   <td className="px-3 py-2">{money(ledger?.openDebit || 0)}</td>
@@ -478,7 +478,7 @@ export function LedgerBoard() {
       {tab === "can-doi" ? <TrialTable rows={trial} /> : null}
 
       {tab === "cong-trinh" ? (
-        <section className="grid gap-3 lg:grid-cols-2">
+        <section className="list-rows grid gap-3 lg:grid-cols-2">
           {jobs.map((job) => {
             const name = projects.find((project) => project.code === job.project)?.name;
             return (
@@ -497,7 +497,7 @@ export function LedgerBoard() {
       ) : null}
 
       {tab === "cong-no" ? (
-        <section className="grid gap-3 lg:grid-cols-2">
+        <section className="list-rows grid gap-3 lg:grid-cols-2">
           {GL_ACCOUNTS.filter((item) => item.debt).map((item) => {
             const rows = debts.filter((debt) => debt.account === item.code);
             return (
@@ -531,9 +531,9 @@ export function LedgerBoard() {
 
       {tab === "kiem-soat" ? (
         <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="space-y-2">
+          <div className="list-rows space-y-2">
             {checks.map((check) => (
-              <p key={check.text} className={`rounded-2xl px-3 py-2 text-sm ${check.level === "ok" ? "bg-emerald-50 text-emerald-900" : "bg-[#FFF7ED] text-[#9A3412]"}`}>{check.text}</p>
+              <p key={check.text} className={`tone-keep rounded-2xl px-3 py-2 text-sm ${check.level === "ok" ? "bg-emerald-50 text-emerald-900" : "bg-[#FFF7ED] text-[#9A3412]"}`}>{check.text}</p>
             ))}
           </div>
           <aside className="space-y-3">
@@ -598,7 +598,7 @@ function FinanceReport({
         <p className="mt-1 text-sm text-slate-300">{balanced ? "Sổ cái cân." : "Sổ cái đang lệch. Xem Kiểm soát trước khi dùng số này."}</p>
         <button type="button" data-quiet className="btn btn-secondary mt-3 text-sm" onClick={onDownload}>Tải báo cáo</button>
       </section>
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="list-rows grid gap-3 lg:grid-cols-2">
         <article className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
           <h2 className="text-sm font-semibold text-slate-950">Kết quả kinh doanh</h2>
           {income.map((row) => (
@@ -626,7 +626,7 @@ function FinanceReport({
           </div>
         </article>
       </section>
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="list-rows grid gap-3 lg:grid-cols-2">
         {debtBooks.map((book) => (
           <article key={book.code} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <h2 className="text-sm font-semibold text-slate-950">{book.code} · {book.name}</h2>
@@ -638,7 +638,7 @@ function FinanceReport({
           </article>
         ))}
       </section>
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="list-rows grid gap-3 lg:grid-cols-2">
         {ranked.map((job) => {
           const name = projects.find((project) => project.code === job.project)?.name;
           const note = jobNote(job);
@@ -680,7 +680,7 @@ function TrialTable({ rows }: { rows: TrialRow[] }) {
             <th className="px-3 py-2">Dư cuối Có</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="list-rows">
           {rows.map((row) => (
             <tr key={row.code} className="border-t border-slate-100">
               <td className="px-3 py-2">{row.code} · {row.name}</td>

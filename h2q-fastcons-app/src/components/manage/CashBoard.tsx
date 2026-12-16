@@ -246,7 +246,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
               <th className="text-right">Tồn</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="list-rows">
             {(sheet?.entries || []).map((row) => (
               <tr key={row.id} className="border-t border-slate-100">
                 <td className="px-3 py-2">{row.bookDate}</td>

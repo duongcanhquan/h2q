@@ -9,6 +9,9 @@ export const runtime = "nodejs";
 type Journal = { id: string; code: string; voucher_date: string; description: string; source_no?: string | null; image_url: string | null; seq: number };
 type Line = { journal_id: string; account_code: string; partner: string; project_code?: string | null; debit: number; credit: number };
 
+const LEDGER_TTL_MS = 15_000;
+const ledgerCache = new Map<string, { at: number; body: unknown }>();
+
 export async function GET(request: Request) {
   const gate = await requireAnyDuty(["ke_toan", "ke_toan_truong"]);
   if (!gate.user || !gate.supabase) return gate.response;
@@ -17,14 +20,17 @@ export async function GET(request: Request) {
   const to = String(url.searchParams.get("to") || "").slice(0, 10);
   if (!isCalendarDay(from) || !isCalendarDay(to) || from > to) return jsonError("Chọn kỳ báo cáo từ ngày đến ngày.", 400);
 
-  const withSource = await gate.supabase.from("gl_journals").select("id, seq, code, voucher_date, description, source_no, image_url").order("voucher_date").order("seq");
+  const cached = ledgerCache.get(`${from}|${to}`);
+  if (cached && Date.now() - cached.at < LEDGER_TTL_MS) return NextResponse.json(cached.body);
+
+  const withSource = await gate.supabase.from("gl_journals").select("id, seq, code, voucher_date, description, source_no, image_url").lte("voucher_date", to).order("voucher_date").order("seq");
   const journals = withSource.error && /source_no/i.test(withSource.error.message)
-    ? await gate.supabase.from("gl_journals").select("id, seq, code, voucher_date, description, image_url").order("voucher_date").order("seq")
+    ? await gate.supabase.from("gl_journals").select("id, seq, code, voucher_date, description, image_url").lte("voucher_date", to).order("voucher_date").order("seq")
     : withSource;
-  const withProject = await gate.supabase.from("gl_lines").select("journal_id, account_code, partner, project_code, debit, credit");
-  const lines = withProject.error && /project_code/i.test(withProject.error.message)
-    ? await gate.supabase.from("gl_lines").select("journal_id, account_code, partner, debit, credit")
-    : withProject;
+  const journalRows = (journals.data || []) as Journal[];
+  const lineRows: Line[] = [];
+  let lineError = journals.error ? null : await readLines(gate.supabase, journalRows.map((row) => row.id), lineRows);
+  const lines = { data: lineRows, error: lineError };
   const projects = await gate.supabase.from("projects").select("code, name, status").order("code");
   if (journals.error) return jsonError(/schema cache|does not exist/i.test(journals.error.message) ? "Chưa chạy file SQL sổ cái trên Supabase." : journals.error.message, 400);
   if (lines.error) return jsonError(lines.error.message, 400);
@@ -49,7 +55,7 @@ export async function GET(request: Request) {
   });
   const trial = trialBalance(posted, from, to);
   const debts = debtBalances(posted, from, to);
-  return NextResponse.json({
+  const body = {
     accounts: GL_ACCOUNTS,
     from,
     to,
@@ -60,7 +66,25 @@ export async function GET(request: Request) {
     trial,
     debts,
     checks: bookChecks(trial, debts),
-  });
+  };
+  ledgerCache.set(`${from}|${to}`, { at: Date.now(), body });
+  return NextResponse.json(body);
+}
+
+async function readLines(supabase: NonNullable<Awaited<ReturnType<typeof requireAnyDuty>>["supabase"]>, ids: string[], into: Line[]) {
+  if (!ids.length) return null;
+  let columns = "journal_id, account_code, partner, project_code, debit, credit";
+  for (let i = 0; i < ids.length; i += 120) {
+    const chunk = ids.slice(i, i + 120);
+    let part = await supabase.from("gl_lines").select(columns).in("journal_id", chunk);
+    if (part.error && /project_code/i.test(part.error.message)) {
+      columns = "journal_id, account_code, partner, debit, credit";
+      part = await supabase.from("gl_lines").select(columns).in("journal_id", chunk);
+    }
+    if (part.error) return part.error;
+    into.push(...((part.data || []) as unknown as Line[]));
+  }
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -100,5 +124,6 @@ export async function POST(request: Request) {
       : posted.error.message;
     return jsonError(message, 400);
   }
+  ledgerCache.clear();
   return NextResponse.json(posted.data);
 }

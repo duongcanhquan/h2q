@@ -3,14 +3,21 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { MediaStrip } from "@/components/media/MediaStrip";
 import { getJson } from "@/lib/api/cache";
+import { DOCUMENT_ACCEPT, isImageName, isPdfName, isSheetName, isVideoName } from "@/lib/media/kinds";
+import { prepareDocumentFile } from "@/lib/media/compress";
 
 type Doc = { id: string; title: string; file_url: string; taken_on: string; kind: string };
 
 const FILES = new Set(["tep", "hoa_don"]);
 
-function isPdf(row: Doc) {
-  return /\.pdf($|\?)/i.test(row.file_url) || /\.pdf$/i.test(row.title);
+function face(url: string) {
+  if (isPdfName(url)) return "pdf";
+  if (isVideoName(url)) return "video";
+  if (isImageName(url)) return "image";
+  if (isSheetName(url)) return "sheet";
+  return "file";
 }
 
 export function ProjectDocuments({ code, stacked = false }: { code: string; stacked?: boolean }) {
@@ -19,6 +26,7 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
   const [canAdd, setCanAdd] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
   async function load() {
@@ -27,7 +35,7 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
     if (!response.ok) throw new Error(body.message || "Không mở được tài liệu.");
     const files = (body.rows || []).filter((row) => FILES.has(row.kind));
     setRows(files);
-    setOpen((current) => current || files.find(isPdf)?.id || "");
+    setOpen((current) => current || files[0]?.id || "");
   }
 
   useEffect(() => {
@@ -44,18 +52,27 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
 
   async function onFile(file: File) {
     setError("");
-    const body = new FormData();
-    body.set("file", file);
-    body.set("kind", "tep");
-    body.set("title", file.name || "Tài liệu");
-    body.set("project_code", code);
-    const response = await fetch("/api/documents", { method: "POST", body, credentials: "include" });
-    const data = (await response.json().catch(() => ({}))) as { message?: string };
-    if (!response.ok) {
-      setError(data.message || "Không lưu được tài liệu.");
-      return;
+    setBusy("Đang nén…");
+    try {
+      const slim = await prepareDocumentFile(file);
+      setBusy("Đang lưu…");
+      const body = new FormData();
+      body.set("file", slim);
+      body.set("kind", "tep");
+      body.set("title", slim.name || "Tài liệu");
+      body.set("project_code", code);
+      const response = await fetch("/api/documents", { method: "POST", body, credentials: "include" });
+      const data = (await response.json().catch(() => ({}))) as { message?: string };
+      if (!response.ok) {
+        setError(data.message || "Không lưu được tài liệu.");
+        return;
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không lưu được tài liệu.");
+    } finally {
+      setBusy("");
     }
-    await load();
   }
 
   const reading = rows.find((row) => row.id === open) || null;
@@ -65,12 +82,13 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
   return (
     <div className="space-y-3">
       {error ? <ErrorBanner message={error} /> : null}
-      {canAdd ? <label className="btn btn-primary cursor-pointer text-sm">
-        Thêm tài liệu
+      {canAdd ? <label className={`btn btn-primary cursor-pointer text-sm ${busy ? "pointer-events-none opacity-70" : ""}`}>
+        {busy || "Thêm tài liệu"}
         <input
           type="file"
-          accept="application/pdf,.pdf,.doc,.docx,.xls,.xlsx"
+          accept={DOCUMENT_ACCEPT}
           className="hidden"
+          disabled={Boolean(busy)}
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -92,12 +110,16 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
               </span>
             </div>
           ))}
-          {rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có tệp. Thêm PDF hoặc file văn bản của công trình này.</p> : null}
+          {rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có tệp. Thêm ảnh, video, PDF hoặc Excel của công trình này.</p> : null}
         </div>
-        {reading && isPdf(reading) ? (
+        {reading && face(reading.file_url) === "pdf" ? (
           <iframe title={reading.title} src={reading.file_url} className={`${stacked ? "h-80" : "h-[70vh]"} w-full rounded-2xl bg-white ring-1 ring-slate-200`} />
+        ) : reading && (face(reading.file_url) === "image" || face(reading.file_url) === "video") ? (
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <MediaStrip urls={[reading.file_url]} title={reading.title} />
+          </div>
         ) : reading ? (
-          <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Bấm Đọc để mở {reading.title}.</p>
+          <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-slate-200">Bấm Đọc để mở {reading.title}. Excel và tệp khác mở bằng ứng dụng trên máy.</p>
         ) : null}
       </div>
     </div>

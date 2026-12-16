@@ -166,13 +166,13 @@ export function UserAdmin() {
         Thêm người
       </button>
 
-      <ul className={editing ? "space-y-2" : "grid gap-2 md:grid-cols-2 xl:grid-cols-3"}>
+      <ul className={editing ? "list-rows space-y-2" : "list-rows grid gap-2 md:grid-cols-2 xl:grid-cols-3"}>
         {people.map((person) => (
           <li key={person.id}>
             <button
               type="button"
               onClick={() => openEdit(person)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm ring-1 ring-slate-200"
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 ring-slate-200"
             >
               <span>
                 <span className="block font-semibold text-slate-900">{person.full_name}</span>

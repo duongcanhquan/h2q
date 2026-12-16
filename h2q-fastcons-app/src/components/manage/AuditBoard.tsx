@@ -43,7 +43,7 @@ export function AuditBoard() {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="list-rows">
             {rows.map((row) => (
               <tr key={row.id} className="border-t border-slate-100">
                 <td className="px-3 py-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString("vi-VN")}</td>

@@ -16,6 +16,8 @@ test("quyền lấy từ ô được tích, admin có mọi ô", () => {
 test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   const field = ["thi_cong"];
   assert.equal(canOpenPath("engineer", field, "/dashboard"), true);
+  assert.equal(canOpenPath("engineer", field, "/day"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/day"), false);
   assert.equal(canOpenPath("engineer", field, "/schedule"), true);
   assert.equal(canOpenPath("engineer", field, "/attendance"), true);
   assert.equal(canOpenPath("engineer", field, "/manage"), true);

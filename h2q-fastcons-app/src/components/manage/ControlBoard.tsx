@@ -139,8 +139,8 @@ export function ControlBoard() {
             <input name="leader" placeholder="Đội trưởng" className="rounded-xl border border-slate-200 px-3 py-2" />
             <input name="phone" placeholder="Điện thoại" className="rounded-xl border border-slate-200 px-3 py-2" />
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm đội</button>
-          <ul className="mt-3 space-y-1 text-sm text-slate-700">
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm đội</button>
+          <ul className="list-rows mt-3 space-y-1 text-sm text-slate-700">
             {crews.map((crew) => <li key={crew.id}>{crew.name}{crew.leader ? ` · ${crew.leader}` : ""}{crew.phone ? ` · ${crew.phone}` : ""}</li>)}
           </ul>
         </form>
@@ -173,7 +173,7 @@ export function ControlBoard() {
             <input name="title" required placeholder="Việc giao, ví dụ đổ bê tông móng" className="rounded-xl border border-slate-200 px-3 py-2" />
             <input name="cost" type="number" min="0" step="1000" required placeholder="Chi phí giao cho đội" className="rounded-xl border border-slate-200 px-3 py-2" />
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Giao việc</button>
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Giao việc</button>
         </form>
       </div>
 
@@ -182,7 +182,7 @@ export function ControlBoard() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Công trình</th><th>Hạng mục</th><th>Gói</th><th>Đội</th><th>Việc</th><th className="text-right">Chi phí đội</th></tr></thead>
-            <tbody>
+            <tbody className="list-rows">
               {jobs.map((job) => (
                 <tr key={job.id} className="border-t border-slate-100">
                   <td className="py-2">{job.project_code}</td>
@@ -225,8 +225,8 @@ export function ControlBoard() {
               <option>Sẵn sàng</option><option>Đang dùng</option><option>Bảo dưỡng</option>
             </select>
           </div>
-          <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm thiết bị</button>
-          <ul className="mt-3 space-y-1 text-sm">
+          <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm thiết bị</button>
+          <ul className="list-rows mt-3 space-y-1 text-sm">
             {equipment.map((item) => <li key={item.id}>{item.code} · {item.name} · {item.status}{item.project_code ? ` · ${item.project_code}` : ""}</li>)}
           </ul>
         </form>
@@ -284,7 +284,7 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
         }} />
       </div>
       {photo ? <img src={photo} alt="Ảnh nhân sự vừa chọn" className="mt-3 h-16 w-16 rounded-xl object-cover" /> : null}
-      <button disabled={busy} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Thêm nhân sự</button>
+      <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm nhân sự</button>
       <p className="mt-2 text-sm text-slate-500">Ảnh được thu nhỏ trước khi lưu.</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {workers.map((worker) => (

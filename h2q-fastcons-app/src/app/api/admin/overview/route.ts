@@ -3,7 +3,8 @@ import { dutyLabel, type Duty } from "@/lib/construction/duties";
 import { scheduleMark, todayInHoChiMinh, workShift } from "@/lib/construction/rules";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, loadAccess } from "@/lib/data/people";
-import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
+import type { Db } from "@/lib/data/field";
+import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,93 @@ const FIELD_LABEL: Record<string, string> = {
   trien_khai: "Đã triển khai",
   khong_lam: "Không làm",
 };
+
+type Roll = {
+  counts: Map<string, { total: number; done: number; late: number }>;
+  pending: Map<string, number>;
+  late: { project_id: string; subject: string; planned_end: string | null }[];
+};
+
+const ROLL_TTL_MS = 20_000;
+const rollCache = new Map<string, { at: number } & Roll>();
+
+function rollKey(ids: string[]) {
+  return (ids.length > 1 ? ids.slice().sort() : ids).join(",");
+}
+
+async function loadRoll(supabase: Db, ids: string[], today: string): Promise<Roll> {
+  if (!ids.length) return { counts: new Map(), pending: new Map(), late: [] };
+  const key = rollKey(ids);
+  const hit = rollCache.get(key);
+  if (hit && Date.now() - hit.at < ROLL_TTL_MS) return hit;
+  const fresh = await loadRollFresh(supabase, ids, today);
+  const saved = { at: Date.now(), ...fresh };
+  rollCache.set(key, saved);
+  if (rollCache.size > 40) {
+    const oldest = [...rollCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) rollCache.delete(oldest[0]);
+  }
+  return saved;
+}
+
+async function loadRollFresh(supabase: Db, ids: string[], today: string): Promise<Roll> {
+  const allowed = new Set(ids);
+  const rpc = await (supabase.rpc as unknown as (fn: string, args: { p_today: string }) => Promise<{ data: unknown; error: { message: string } | null }>)("overview_roll", { p_today: today });
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const body = rpc.data as {
+      tasks?: { project_id: string; total: number; done: number; late: number }[];
+      pending?: { project_id: string; count: number }[];
+      late?: { project_id: string; subject: string; planned_end: string | null }[];
+    };
+    const counts = new Map<string, { total: number; done: number; late: number }>();
+    for (const row of body.tasks || []) {
+      if (allowed.has(row.project_id)) counts.set(row.project_id, { total: row.total, done: row.done, late: row.late });
+    }
+    const pending = new Map<string, number>();
+    for (const row of body.pending || []) {
+      if (allowed.has(row.project_id)) pending.set(row.project_id, row.count);
+    }
+    return { counts, pending, late: (body.late || []).filter((row) => allowed.has(row.project_id)) };
+  }
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
+  const tasks: { project_id: string; planned_end: string | null; actual_end: string | null }[] = [];
+  const slips: { project_id: string }[] = [];
+  const lateNames: { project_id: string; subject: string; planned_end: string | null }[] = [];
+  for (const chunk of chunks) {
+    const [taskPart, slipPart, latePart] = await Promise.all([
+      supabase.from("tasks").select("project_id, planned_end, actual_end").eq("is_group", false).in("project_id", chunk),
+      supabase.from("measurements").select("project_id").eq("approval_status", "Pending Approval").in("project_id", chunk),
+      lateNames.length >= 40
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from("tasks").select("project_id, subject, planned_end").eq("is_group", false).is("actual_end", null).lt("planned_end", today).in("project_id", chunk).order("planned_end").limit(40),
+    ]);
+    if (taskPart.error) throw new Error(taskPart.error.message);
+    if (slipPart.error) throw new Error(slipPart.error.message);
+    if (latePart.error) throw new Error(latePart.error.message);
+    tasks.push(...((taskPart.data || []) as { project_id: string; planned_end: string | null; actual_end: string | null }[]));
+    slips.push(...((slipPart.data || []) as { project_id: string }[]));
+    lateNames.push(...((latePart.data || []) as { project_id: string; subject: string; planned_end: string | null }[]));
+  }
+  const counts = new Map<string, { total: number; done: number; late: number }>();
+  for (const row of tasks) {
+    const bucket = counts.get(row.project_id) || { total: 0, done: 0, late: 0 };
+    bucket.total += 1;
+    if (row.actual_end) bucket.done += 1;
+    else if (row.planned_end && row.planned_end < today) bucket.late += 1;
+    counts.set(row.project_id, bucket);
+  }
+  const pending = new Map<string, number>();
+  for (const row of slips) {
+    pending.set(row.project_id, (pending.get(row.project_id) || 0) + 1);
+  }
+  return {
+    counts,
+    pending,
+    late: lateNames.slice(0, 40),
+  };
+}
 
 function inScope(scope: Set<string> | null, projectId: string | null | undefined) {
   if (!scope) return true;
@@ -56,9 +144,8 @@ export async function GET() {
     const ids = [...siteIds];
     const empty = Promise.resolve({ data: [], error: null });
     const workerIdList = ((workers.error ? [] : workers.data || []) as { id: string }[]).map((row) => row.id);
-    const [tasks, slips, surveys, todayAttendance, mineAttendance, certificates, directory, memberships] = await Promise.all([
-      ids.length ? supabase.from("tasks").select("project_id, subject, planned_end, actual_end").eq("is_group", false).in("project_id", ids) : empty,
-      ids.length ? supabase.from("measurements").select("project_id").eq("approval_status", "Pending Approval").in("project_id", ids) : empty,
+    const [roll, surveys, todayAttendance, mineAttendance, certificates, directory, memberships] = await Promise.all([
+      loadRoll(supabase, ids, today),
       supabase.from("surveys").select("status, project_id"),
       ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").eq("work_date", today).in("project_id", ids) : empty,
       workerIdList.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").in("worker_id", workerIdList).gte("work_date", monthStart).lte("work_date", today) : empty,
@@ -72,24 +159,9 @@ export async function GET() {
         ? supabase.from("project_members").select("user_id")
         : empty,
     ]);
-    if (tasks.error) return jsonError(tasks.error.message, 400);
-    if (slips.error) return jsonError(slips.error.message, 400);
     const nameOf = new Map(sites.map((site) => [site.id, site]));
-
-    const taskRows = ((tasks.data || []) as Pick<TaskRecord, "project_id" | "subject" | "planned_end" | "actual_end">[])
-      .filter((task) => siteIds.has(task.project_id));
-    const taskCount = new Map<string, { total: number; done: number }>();
-    for (const task of taskRows) {
-      const bucket = taskCount.get(task.project_id) || { total: 0, done: 0 };
-      bucket.total += 1;
-      if (task.actual_end) bucket.done += 1;
-      taskCount.set(task.project_id, bucket);
-    }
-    const pendingByProject = new Map<string, number>();
-    for (const row of (slips.data || []) as { project_id: string }[]) {
-      if (!siteIds.has(row.project_id)) continue;
-      pendingByProject.set(row.project_id, (pendingByProject.get(row.project_id) || 0) + 1);
-    }
+    const taskCount = roll.counts;
+    const pendingByProject = roll.pending;
     function sitePercent(id: string) {
       const bucket = taskCount.get(id);
       if (!bucket?.total) return 0;
@@ -109,15 +181,17 @@ export async function GET() {
       })
       .sort((a, b) => a.percent - b.percent);
 
-    const lateAll = taskRows
+    const late = roll.late
       .map((task) => {
-        const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
+        const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: null }, today);
         const site = nameOf.get(task.project_id);
         return { project: site?.code || "", name: site?.name || "", task: task.subject, days: mark.lateDays, mark: mark.mark };
       })
-      .filter((task) => task.mark === "tre")
-      .sort((a, b) => b.days - a.days);
-    const late = lateAll.slice(0, 8);
+      .filter((task) => task.mark === "tre" && task.project)
+      .sort((a, b) => b.days - a.days)
+      .slice(0, 8);
+    let lateTotal = 0;
+    for (const bucket of taskCount.values()) lateTotal += bucket.late;
 
     const pending = [...pendingByProject.entries()]
       .map(([id, count]) => ({ project: nameOf.get(id)?.code || "", name: nameOf.get(id)?.name || "", count }))
@@ -240,20 +314,19 @@ export async function GET() {
       mine: {
         linked: workerIds.size > 0,
         month: monthStart.slice(0, 7),
-        projects: sites.map((site) => ({ code: site.code, name: site.name })),
         ...mineShift,
       },
       cards: {
         sites: sites.length,
         openSites: statusCount.get("Đang thi công") || 0,
         pendingSlips: pendingTotal,
-        lateTasks: lateAll.length,
+        lateTasks: lateTotal,
       },
       statuses: [...statusCount.entries()].map(([label, count]) => ({ label, count })),
       progress: progress.slice(0, 12),
       progressMore: Math.max(0, progress.length - 12),
       late,
-      lateMore: Math.max(0, lateAll.length - late.length),
+      lateMore: Math.max(0, lateTotal - late.length),
       pending,
       field: [...fieldCount.entries()].map(([label, count]) => ({ label, count })),
       attendance: todayAttendance.error ? null : todayShift,

@@ -179,7 +179,7 @@ export function SystemBoard() {
       {board.late.length > 0 || board.pending.length > 0 ? (
         <section className="grid gap-3 lg:grid-cols-2">
           {board.late.length > 0 ? (
-            <ul className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <ul className="list-rows rounded-2xl bg-white p-3 ring-1 ring-slate-200">
               {board.late.slice(0, 5).map((row) => (
                 <li key={`${row.project}-${row.task}`}>
                   <Link href={href(row.project)} className="flex min-h-11 items-center justify-between gap-3 text-sm">
@@ -191,7 +191,7 @@ export function SystemBoard() {
             </ul>
           ) : null}
           {board.pending.length > 0 ? (
-            <ul className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <ul className="list-rows rounded-2xl bg-white p-3 ring-1 ring-slate-200">
               {board.pending.slice(0, 5).map((row) => (
                 <li key={row.project}>
                   <Link href={href(row.project)} className="flex min-h-11 items-center justify-between gap-3 text-sm">
@@ -240,7 +240,7 @@ function Donut({ slices }: { slices: { label: string; count: number; color: stri
       <div className="grid size-28 shrink-0 place-items-center rounded-full" style={{ background: paint }}>
         <span className="grid size-16 place-items-center rounded-full bg-white text-lg font-semibold text-slate-950">{slices.reduce((sum, item) => sum + item.count, 0)}</span>
       </div>
-      <ul className="min-w-0 space-y-1 text-sm">
+      <ul className="list-rows min-w-0 space-y-1 text-sm">
         {slices.map((item) => (
           <li key={item.label} className="flex items-center gap-2">
             <span className="size-2.5 rounded-full" style={{ background: item.color }} />
@@ -256,7 +256,7 @@ function Donut({ slices }: { slices: { label: string; count: number; color: stri
 function Bars({ rows }: { rows: [string, number, string][] }) {
   const max = Math.max(1, ...rows.map((row) => row[1]));
   return (
-    <ul className="space-y-2">
+    <ul className="list-rows space-y-2">
       {rows.map(([label, count, color]) => (
         <li key={label}>
           <div className="flex justify-between text-sm">

@@ -8,8 +8,11 @@ import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { getJson } from "@/lib/api/cache";
 import { submitSiteDiary, uploadSitePhoto } from "@/lib/api/client";
+import { isVideoName } from "@/lib/media/compress";
+import { MediaStrip } from "@/components/media/MediaStrip";
 import { ApiError } from "@/lib/api/errors";
 import { parseQuantity } from "@/lib/construction/rules";
+import { rowWash } from "@/lib/construction/list-tone";
 import { localDateInput } from "@/lib/date/local";
 import { evaluateGeofence } from "@/lib/geo/geofence";
 
@@ -86,7 +89,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const [instruction, setInstruction] = useState("");
   const [remedy, setRemedy] = useState("");
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
-  const [album, setAlbum] = useState<{ title: string; urls: string[] } | null>(null);
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [ask, setAsk] = useState<{ id: string; mode: Mode } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -233,9 +235,10 @@ export function SiteDay({ projectId }: { projectId: string }) {
       const savedPhotos = dayRow && Array.isArray(dayRow.image_urls) ? dayRow.image_urls.map(String).filter(Boolean) : [];
       setPhotos(savedPhotos.map((url, index) => ({
         id: `saved-${day}-${index}`,
-        fileName: `Ảnh ${index + 1}`,
+        fileName: isVideoName(url) ? `Video ${index + 1}` : `Ảnh ${index + 1}`,
         previewUrl: url,
         remoteUrl: url,
+        video: isVideoName(url),
       })));
       if (window.location.hash === "#cham-cong") {
         document.getElementById("cham-cong")?.scrollIntoView();
@@ -480,29 +483,29 @@ export function SiteDay({ projectId }: { projectId: string }) {
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_18rem]">
-        <section className="space-y-2">
-          {jobBlocks(ordered).map((block) => {
+        <section className="list-rows space-y-2">
+          {jobBlocks(ordered).map((block, blockIndex) => {
             const key = block.head?.id || block.rows[0]?.id || "";
             const open = Boolean(openIds[key]);
             const title = block.head?.subject || block.rows[0]?.subject || "";
             const done = block.rows.filter((job) => job.mode === "xong").length;
             return (
-              <article key={key} className="rounded-2xl bg-white ring-1 ring-slate-200">
+              <article key={key} className={`rounded-2xl ring-1 ring-slate-200 ${rowWash(blockIndex)}`}>
                 <button type="button" data-quiet className="flex min-h-11 w-full items-start justify-between gap-3 px-3 py-2 text-left" onClick={() => setOpenIds((rows) => ({ ...rows, [key]: !rows[key] }))}>
                   <span className="min-w-0 flex-1 break-words font-semibold text-slate-950">{title}</span>
                   <span className="shrink-0 text-sm text-slate-500">{block.head ? `${done}/${block.rows.length}` : modeLabel(block.rows[0].mode)} · {open ? "Thu" : "Xổ"}</span>
                 </button>
-                {open ? block.rows.map((job) => {
+                {open ? block.rows.map((job, jobIndex) => {
                   const childOpen = !block.head || Boolean(openIds[job.id]);
                   return (
-                    <div key={job.id} className="border-t border-slate-100 px-3 py-2">
+                    <div key={job.id} className={`mx-2 mb-2 rounded-xl px-3 py-2 ring-1 ring-white/80 ${rowWash(jobIndex + 1)}`}>
                       {block.head ? (
                         <button type="button" data-quiet className="flex min-h-11 w-full items-start justify-between gap-3 py-2 text-left text-sm" onClick={() => setOpenIds((rows) => ({ ...rows, [job.id]: !rows[job.id] }))}>
                           <span className="min-w-0 flex-1 break-words">{job.subject}</span>
                           <span className="text-slate-500">{modeLabel(job.mode)}</span>
                         </button>
                       ) : null}
-                      {childOpen ? <JobEditor job={job} date={date} lines={job.lines || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onAlbum={setAlbum} onError={setError} /> : null}
+                      {childOpen ? <JobEditor job={job} date={date} lines={job.lines || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onError={setError} /> : null}
                     </div>
                   );
                 }) : null}
@@ -555,24 +558,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
           {saving ? "Đang lưu…" : "Lưu ngày"}
         </button>
       </div>
-      {album ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label={album.title} onClick={() => setAlbum(null)}>
-          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-semibold text-slate-950">{album.title}</h3>
-              <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setAlbum(null)}>Đóng</button>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {album.urls.map((url) => (
-                <a key={url} href={url} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt="" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-cover" />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -609,7 +594,6 @@ function JobEditor({
   ask,
   onAsk,
   onPatch,
-  onAlbum,
   onError,
 }: {
   job: Job;
@@ -618,7 +602,6 @@ function JobEditor({
   ask: { id: string; mode: Mode } | null;
   onAsk: (next: { id: string; mode: Mode } | null) => void;
   onPatch: (id: string, next: Partial<Job>) => void;
-  onAlbum: (album: { title: string; urls: string[] }) => void;
   onError: (message: string) => void;
 }) {
   const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
@@ -674,12 +657,11 @@ function JobEditor({
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[#9A3412]">
-          {sending ? "Đang tải ảnh…" : "Thêm ảnh"}
+          {sending ? "Đang nén và tải…" : "Thêm ảnh hoặc video"}
           <input
             className="sr-only"
             type="file"
-            accept="image/*"
-            capture="environment"
+            accept="image/*,video/*"
             disabled={sending}
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -692,12 +674,8 @@ function JobEditor({
             }}
           />
         </label>
-        {job.photos.length ? (
-          <button type="button" data-quiet className="min-h-11 text-sm font-semibold text-[#9A3412]" onClick={() => onAlbum({ title: job.subject, urls: job.photos })}>
-            Xem {job.photos.length} ảnh
-          </button>
-        ) : null}
       </div>
+      {job.photos.length ? <MediaStrip urls={job.photos} title={job.subject} /> : null}
     </div>
   );
 }

@@ -146,7 +146,7 @@ export function AccountPanel() {
         </label>
         <p className="mt-2 text-sm text-slate-600">Email đăng nhập: {profile?.email || "…"}</p>
         <p className="mt-1 text-sm text-slate-600">Việc được giao: {duties}</p>
-        <button disabled={saving} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Lưu thông tin</button>
+        <button disabled={saving} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu thông tin</button>
       </form>
 
       <form onSubmit={savePassword} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
@@ -165,7 +165,7 @@ export function AccountPanel() {
             <input type="password" required minLength={6} value={again} onChange={(event) => setAgain(event.target.value)} autoComplete="new-password" className="rounded-xl border border-slate-200 px-3 py-2" />
           </label>
         </div>
-        <button disabled={saving} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">Đổi mật khẩu</button>
+        <button disabled={saving} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Đổi mật khẩu</button>
       </form>
     </div>
   );

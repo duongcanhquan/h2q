@@ -69,8 +69,17 @@ export function LetterBoard() {
     let fileUrl = "";
     const file = form.get("file");
     if (file instanceof File && file.size > 0) {
+      let slim = file;
+      try {
+        const { prepareDocumentFile } = await import("@/lib/media/compress");
+        slim = await prepareDocumentFile(file);
+      } catch (err) {
+        setBusy(false);
+        setError(err instanceof Error ? err.message : "Không nén được tệp.");
+        return;
+      }
       const upload = new FormData();
-      upload.set("file", file);
+      upload.set("file", slim);
       upload.set("kind", "tep");
       upload.set("title", String(form.get("summary") || "Công văn"));
       const projectCode = String(form.get("projectCode") || "");
@@ -234,7 +243,7 @@ export function LetterBoard() {
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Tệp</span>
-            <input className="field" type="file" name="file" />
+            <input className="field" type="file" name="file" accept="image/*,video/*,.pdf,.xls,.xlsx" />
           </label>
           <label className="block space-y-1 text-sm sm:col-span-2">
             <span className="font-medium text-slate-700">Ghi chú</span>
@@ -247,7 +256,7 @@ export function LetterBoard() {
       ) : (
         <p className="text-sm text-slate-600">Chỉ admin ghi sổ công văn.</p>
       )}
-      <ul className="space-y-2">
+      <ul className="list-rows space-y-2">
         {rows.map((row) => (
           <li key={row.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <p className="font-bold text-slate-900">{row.label}</p>

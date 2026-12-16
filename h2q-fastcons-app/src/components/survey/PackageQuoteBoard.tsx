@@ -150,7 +150,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       {pack.viewer.canQuote && (status === "da_bao_gia" || status === "trien_khai") && pack.quote ? (
         <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <h3 className="text-sm font-semibold text-slate-800">Khung giá đã chốt, không sửa nữa</h3>
-          <ul className="space-y-2 text-sm text-slate-800">
+          <ul className="list-rows space-y-2 text-sm text-slate-800">
             {pack.quote.lines.map((line, index) => (
               <li key={`${line.findingId}-${index}`}>{[areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), line.description].filter(Boolean).join(" — ")} · {line.qty} {line.unit} · {money.format(line.amount)}</li>
             ))}

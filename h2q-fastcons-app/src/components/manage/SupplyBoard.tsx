@@ -185,7 +185,7 @@ function Table({ title, headers, children }: { title: string; headers: string[];
         <thead>
           <tr>{headers.map((header) => <th key={header} className="px-3 py-3 text-left font-medium text-stone-600">{header}</th>)}</tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody className="list-rows">{children}</tbody>
       </table>
     </div>
   );

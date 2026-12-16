@@ -52,7 +52,7 @@ export function LookupField({
         onBlur={() => window.setTimeout(() => setOpen(false), 160)}
       />
       {open ? (
-        <ul className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-slate-200">
+        <ul className="list-rows absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-slate-200">
           {hits.map((option) => (
             <li key={option.id}>
               <button

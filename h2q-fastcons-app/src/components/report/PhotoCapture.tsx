@@ -6,12 +6,14 @@ import { uploadSitePhoto } from "@/lib/api/client";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api/errors";
 import { Card, CardContent } from "@/components/ui/card";
+import { MediaStage, MediaThumb, type MediaClip } from "@/components/media/MediaStrip";
 
 export type PhotoItem = {
   id: string;
   fileName: string;
   previewUrl: string;
   remoteUrl?: string;
+  video?: boolean;
   uploading?: boolean;
   error?: string;
 };
@@ -34,6 +36,7 @@ export function PhotoCapture({
   const galleryRef = useRef<HTMLInputElement>(null);
   const valueRef = useRef(value);
   const [globalError, setGlobalError] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
 
   useEffect(() => {
     valueRef.current = value;
@@ -48,6 +51,7 @@ export function PhotoCapture({
       id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
       fileName: file.name,
       previewUrl: "",
+      video: file.type.startsWith("video/"),
       uploading: true,
     }));
     valueRef.current = [...valueRef.current, ...starters];
@@ -66,9 +70,9 @@ export function PhotoCapture({
       const file = files[index]!;
       const stub = starters[index]!;
       try {
-        const { compressImageFile } = await import("@/lib/media/compress");
-        const slim = await compressImageFile(file);
-        patch(stub.id, { previewUrl: URL.createObjectURL(slim), fileName: slim.name });
+        const { prepareMediaFile } = await import("@/lib/media/compress");
+        const slim = await prepareMediaFile(file);
+        patch(stub.id, { previewUrl: URL.createObjectURL(slim), fileName: slim.name, video: slim.type.startsWith("video/") });
         const res = await uploadSitePhoto(slim);
         patch(stub.id, { uploading: false, remoteUrl: res.file_url });
       } catch (err) {
@@ -96,10 +100,10 @@ export function PhotoCapture({
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
           <button type="button" data-quiet className="min-h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white" onClick={() => cameraRef.current?.click()}>Chụp ảnh</button>
-          <button type="button" data-quiet className="min-h-11 rounded-xl bg-white text-sm font-semibold text-slate-800 ring-1 ring-slate-300" onClick={() => galleryRef.current?.click()}>Tải ảnh</button>
+          <button type="button" data-quiet className="min-h-11 rounded-xl bg-white text-sm font-semibold text-slate-800 ring-1 ring-slate-300" onClick={() => galleryRef.current?.click()}>Ảnh hoặc video</button>
         </div>
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
-        <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
+        <input ref={galleryRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(event) => void handleFiles(event.target.files)} />
         {globalError ? <p className="text-sm text-red-600">{globalError}</p> : null}
         {value.length === 0 ? <p className="text-sm text-slate-500">{emptyLabel}</p> : (
           <ul className="grid grid-cols-3 gap-2">
@@ -108,10 +112,9 @@ export function PhotoCapture({
               return (
                 <li key={photo.id} className="relative">
                   {src ? (
-                    <a href={src} target="_blank" rel="noreferrer" className="block">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt={photo.fileName} loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-cover" />
-                    </a>
+                    <button type="button" className="block w-full" aria-label="Xem lớn" onClick={() => setOpen(clipIndex(value, photo))}>
+                      <MediaThumb clip={{ url: src, video: photo.video }} />
+                    </button>
                   ) : <div className="aspect-square rounded-xl bg-slate-200" />}
                   {photo.uploading ? <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 text-xs font-semibold text-white">Đang lưu</span> : null}
                   <button type="button" data-quiet className="absolute right-1 top-1 size-11 rounded-full bg-black/65 text-sm font-semibold text-white" aria-label="Bỏ ảnh" onClick={() => remove(photo.id)}>×</button>
@@ -120,6 +123,7 @@ export function PhotoCapture({
             })}
           </ul>
         )}
+        {open != null ? <MediaStage clips={clipsOf(value)} index={open} title="Ảnh và video của ngày" onIndex={setOpen} onClose={() => setOpen(null)} /> : null}
       </div>
     );
   }
@@ -147,7 +151,7 @@ export function PhotoCapture({
             className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-2 text-sm font-semibold text-slate-800 ring-1 ring-slate-300 active:scale-[0.98]"
           >
             <ImagePlus className="size-6" />
-            Tải ảnh lên
+            Ảnh hoặc video
           </button>
         </div>
 
@@ -162,7 +166,7 @@ export function PhotoCapture({
         <input
           ref={galleryRef}
           type="file"
-          accept="image/*,.pdf,.dwg,.dxf"
+          accept="image/*,video/*"
           multiple
           className="hidden"
           onChange={(e) => void handleFiles(e.target.files)}
@@ -183,14 +187,10 @@ export function PhotoCapture({
                 className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {photo.previewUrl ? (
-                  <img
-                    src={photo.previewUrl}
-                    alt={photo.fileName}
-                    loading="lazy"
-                    decoding="async"
-                    className="aspect-square w-full object-cover"
-                  />
+                {photo.previewUrl || photo.remoteUrl ? (
+                  <button type="button" className="block w-full" aria-label="Xem lớn" onClick={() => setOpen(clipIndex(value, photo))}>
+                    <MediaThumb clip={{ url: photo.previewUrl || photo.remoteUrl || "", video: photo.video }} />
+                  </button>
                 ) : (
                   <div className="aspect-square w-full bg-slate-200" />
                 )}
@@ -222,7 +222,18 @@ export function PhotoCapture({
             ))}
           </ul>
         )}
+        {open != null ? <MediaStage clips={clipsOf(value)} index={open} title="Ảnh và video" onIndex={setOpen} onClose={() => setOpen(null)} /> : null}
       </CardContent>
     </Card>
   );
+}
+
+function clipsOf(items: PhotoItem[]): MediaClip[] {
+  return items.map((item) => ({ url: item.previewUrl || item.remoteUrl || "", video: item.video })).filter((item) => item.url);
+}
+
+function clipIndex(items: PhotoItem[], photo: PhotoItem) {
+  const url = photo.previewUrl || photo.remoteUrl || "";
+  const at = clipsOf(items).findIndex((item) => item.url === url);
+  return at < 0 ? 0 : at;
 }

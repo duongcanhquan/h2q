@@ -10,6 +10,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import type { ProjectRow } from "@/lib/domain/types";
+import { rowWash } from "@/lib/construction/list-tone";
 
 const fieldClass = "field text-sm";
 
@@ -241,9 +242,9 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
         <section className="glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] lg:w-[16rem] lg:shrink-0">
           <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Khách hàng</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <button type="button" data-quiet aria-pressed={customer === ""} onClick={() => setCustomer("")} className={`flex min-h-11 w-full items-center px-3 py-2 text-left text-sm ${customer === "" ? "bg-[#EA580C] font-semibold text-[#111111]" : "text-slate-900"}`}>Tất cả</button>
-            {customers.map(([name, list]) => (
-              <button key={name} type="button" data-quiet aria-pressed={customer === name} onClick={() => setCustomer(name)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : "text-slate-900"}`}>
+            <button type="button" data-quiet aria-pressed={customer === ""} onClick={() => setCustomer("")} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-center rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === "" ? "bg-[#EA580C] font-semibold text-[#111111]" : "bg-white text-slate-900"}`}>Tất cả</button>
+            {customers.map(([name, list], index) => (
+              <button key={name} type="button" data-quiet aria-pressed={customer === name} onClick={() => setCustomer(name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
                 <span className="min-w-0 flex-1 break-words">{name}</span>
                 <span className={`shrink-0 text-xs ${customer === name ? "text-[#111111]" : "text-slate-500"}`}>{list.length}</span>
               </button>
@@ -254,8 +255,8 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
         <section className="glass-card flex w-full min-w-0 flex-1 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)]">
           <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {sites.map((project) => (
-              <Link key={project.name} href={`/manage/${encodeURIComponent(project.name)}`} className="flex min-h-11 w-full items-start px-3 py-2 text-left text-slate-900 hover:bg-[#FFF7ED]">
+            {sites.map((project, index) => (
+              <Link key={project.name} href={`/manage/${encodeURIComponent(project.name)}`} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left text-slate-900 ring-1 ring-slate-200 ${rowWash(index)}`}>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold break-words">{project.project_name || project.name}</span>
                   <span className="mt-0.5 block text-xs text-slate-600">{project.customer || "Chưa gắn khách hàng"} · {project.phase_label || project.name}</span>

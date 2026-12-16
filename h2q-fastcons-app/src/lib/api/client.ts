@@ -124,8 +124,8 @@ export async function submitSiteDiary(payload: SiteDiaryPayload): Promise<SiteDi
 }
 
 export async function uploadSitePhoto(file: File): Promise<{ file_url: string; name?: string }> {
-  const { compressImageFile } = await import("@/lib/media/compress");
-  const slim = await compressImageFile(file);
+  const { prepareMediaFile } = await import("@/lib/media/compress");
+  const slim = await prepareMediaFile(file);
   const form = new FormData();
   form.append("file", slim, slim.name);
   return apiSend("/api/photos?folder=hien-truong", { method: "POST", body: form });

@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Search } from "lucide-react";
 import type { ProjectRow } from "@/lib/domain/types";
 import { getJson, peek } from "@/lib/api/cache";
 import { screenHref } from "@/lib/construction/screens";
 import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/construction/rules";
 import { projectStatusLabel } from "@/components/projects/ProjectCard";
+import { folderTone, rowWash } from "@/lib/construction/list-tone";
 
 const PROJECTS_URL = "/api/projects?lite=1";
 
@@ -116,22 +117,25 @@ export function ProjectRail({ code }: { code: string }) {
         </div>
         <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-3" aria-label="Danh sách công trình theo khách hàng">
           {visible.length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
-          {customerGroups(visible).map(([customer, rows]) => {
+          {customerGroups(visible).map(([customer, rows], index) => {
             const open = Boolean(query.trim()) || (openCustomer ? openCustomer === customer : Boolean(code) && currentCustomer === customer);
+            const tone = folderTone(index);
             return (
-              <section key={customer} className="overflow-hidden rounded-xl bg-white/70">
+              <section key={customer} className={`overflow-hidden rounded-xl ring-1 ring-black/5 ${tone.head}`}>
                 <button
                   type="button"
                   aria-expanded={open}
                   onClick={() => setOpenCustomer(open ? "__none__" : customer)}
-                  className="flex min-h-11 w-full items-center px-3 text-left text-sm font-semibold text-slate-800"
+                  className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-semibold"
                 >
-                  {customer}
-                  <span className="ml-2 text-xs font-medium text-slate-500">{rows.length}</span>
+                  <ChevronRight className={`size-4 shrink-0 ${open ? "rotate-90" : ""}`} aria-hidden />
+                  {open ? <FolderOpen className="size-4 shrink-0" aria-hidden /> : <Folder className="size-4 shrink-0" aria-hidden />}
+                  <span className="min-w-0 flex-1 break-words">{customer}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{rows.length}</span>
                 </button>
                 {open ? (
-                  <ul>
-                    {rows.map((project) => {
+                  <ul className={`mr-2 mb-2 ml-5 space-y-1 border-l-2 py-1 pl-2 ${tone.line}`}>
+                    {rows.map((project, rowIndex) => {
                       const on = project.name === code;
                       return (
                         <li key={project.name}>
@@ -139,7 +143,7 @@ export function ProjectRail({ code }: { code: string }) {
                             type="button"
                             aria-pressed={on}
                             onClick={() => choose(project.name)}
-                            className={`flex min-h-11 w-full items-start px-3 py-2 text-left ${on ? "bg-[#EA580C] text-[#111111]" : "text-slate-900"}`}
+                            className={`flex min-h-11 w-full items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-[#EA580C] text-[#111111]" : `${rowWash(rowIndex)} text-slate-900`}`}
                           >
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm leading-5 font-semibold break-words">{project.project_name || project.name}</span>

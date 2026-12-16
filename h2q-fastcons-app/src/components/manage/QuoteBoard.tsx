@@ -113,7 +113,7 @@ export function QuoteBoard() {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="list-rows">
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
                   <td className="px-3 py-3">{row.project_code}</td>

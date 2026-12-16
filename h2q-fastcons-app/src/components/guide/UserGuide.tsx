@@ -62,7 +62,7 @@ export function UserGuide() {
         <ol>
           <li>Máy tính: menu trái thụt vào mép. Đưa chuột vào chữ <b>Menu</b> thì menu thò ra. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn hình. <b>Bảng điều khiển</b> là một dòng riêng, bấm thẳng. Các nhóm khác bấm tên để mở hoặc khép.</li>
           <li>Điện thoại có thanh dưới: <b>Tổng quan</b>, <b>Quản lý</b>, <b>Tài khoản</b>, <b>Thêm</b>. <b>Thêm</b> kéo tấm các mục còn lại. <b>Đóng</b> hoặc bấm vùng tối để khép. Màn con có mũi tên quay lại ở góc trái thanh trên.</li>
-          <li><b>Thi công</b>: Quản lý công trình, Sổ công trình và Chấm công. Sổ công trình là chỗ tìm theo khách hàng và theo công trình để sửa sổ.</li>
+          <li><b>Thi công</b>: Báo cáo ngày, Quản lý công trình, Sổ công trình và Chấm công. Báo cáo ngày chỉ hiện công trình được giao. Bấm nút là vào màn khai báo ngày. Trên điện thoại, nút <b>Ngày</b> nằm ở thanh dưới.</li>
           <li><b>Quản lý</b>: Kho dữ liệu, Kho. Không vào sổ kế toán.</li>
           <li><b>Kế toán</b>: Ghi sổ, Sổ quỹ, Thanh toán, Báo cáo. Kiểm soát chỉ kế toán trưởng và giám đốc. Quỹ văn phòng, kết chuyển và ghi vốn cũng vậy. Kế toán viên ghi chứng từ hàng ngày.</li>
           <li><b>Nhân sự</b>: Người dùng, Điều hành đội và Hồ sơ. Lương nằm ở Hồ sơ và cũng mở được từ nhóm Kế toán. Nhân sự lập hồ sơ và thưởng. Kế toán ghi phiếu lương vào sổ cái.</li>

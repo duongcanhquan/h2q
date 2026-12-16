@@ -5,21 +5,35 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
-  Camera,
+  CircleCheck,
+  CircleDashed,
+  ClipboardList,
+  Folder,
   FolderKanban,
+  FolderOpen,
+  Hammer,
+  ListPlus,
+  ListTree,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
   Search,
+  Trash2,
+  TriangleAlert,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { ProjectRow } from "@/lib/domain/types";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getJson, invalidate, peek } from "@/lib/api/cache";
-import { getSupabaseBrowserClient } from "@/lib/supabaseClient";
 import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Progress } from "@/components/ui/progress";
 import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@/components/projects/ProjectCard";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { projectCounts, projectShelfRank } from "@/lib/construction/rules";
+import { folderTone, rowWash } from "@/lib/construction/list-tone";
 import { OpenProject } from "@/components/projects/OpenProject";
 import { LookupField } from "@/components/ui/LookupField";
 
@@ -75,7 +89,7 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
       {
         label: "Báo cáo tổng",
         detail: "Vấn đề và tiến độ",
-        icon: Camera,
+        icon: ClipboardList,
         href: (code) => `/manage/${encodeURIComponent(code)}?tab=bao-cao`,
         gate: "/manage",
         tone: "door-tile",
@@ -83,7 +97,7 @@ const DOORS: { title: string; adminOnly?: boolean; items: Door[] }[] = [
       {
         label: "Tài liệu",
         detail: "Hồ sơ và thông tin",
-        icon: FolderKanban,
+        icon: FolderOpen,
         href: (code) => `/manage/${encodeURIComponent(code)}?tab=tai-lieu`,
         gate: "/manage",
         tone: "door-tile",
@@ -97,7 +111,6 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   const pathname = usePathname();
   const [projects, setProjects] = useState<ProjectRow[]>(() => cachedProjects());
   const [ready, setReady] = useState(() => cachedProjects().length > 0);
-  const [progressById, setProgressById] = useState<Record<string, ProjectProgressRow>>({});
   const [error, setError] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [selected, setSelected] = useState(projectCode);
@@ -181,51 +194,6 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
     };
   }, [selected]);
 
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
-
-    async function hydrateProgress() {
-      const { data } = await supabase!.from("project_progress").select("*").limit(200);
-      if (cancelled || !data) return;
-      const map: Record<string, ProjectProgressRow> = {};
-      for (const row of data as ProjectProgressRow[]) {
-        map[row.project_id] = row;
-      }
-      setProgressById(map);
-    }
-
-    void hydrateProgress();
-
-    const channel = supabase
-      .channel("h2q-project-progress")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "project_progress" },
-        (payload) => {
-          const row = (payload.new || payload.old) as ProjectProgressRow | undefined;
-          if (!row?.project_id) return;
-          if (payload.eventType === "DELETE") {
-            setProgressById((prev) => {
-              const next = { ...prev };
-              delete next[row.project_id];
-              return next;
-            });
-            return;
-          }
-          setProgressById((prev) => ({ ...prev, [row.project_id]: row }));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      void supabase.removeChannel(channel);
-    };
-  }, []);
-
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
     if (!text) return projects;
@@ -291,28 +259,30 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
           <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2" aria-live="polite">
             <TreeColumn title="Khách hàng" size="side">
               {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
-              {customerGroups(visible).map(([customer, rows]) => {
+              {customerGroups(visible).map(([customer, rows], index) => {
                 const on = openCustomer === customer;
+                const tone = folderTone(index);
                 return (
-                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm font-semibold text-blue-950 ${on ? "bg-blue-50" : ""}`}>
+                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ring-1 ring-black/10 ${on ? "bg-white ring-2 ring-[#EA580C] text-slate-950" : tone.head}`}>
+                    {on ? <FolderOpen className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Folder className="mt-0.5 size-4 shrink-0" aria-hidden />}
                     <span className="min-w-0 flex-1 break-words">{customer}</span>
-                    <span className="shrink-0 text-xs font-medium text-blue-800">{rows.length}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-[#FFF7ED] text-[#9A3412]" : tone.chip}`}>{rows.length}</span>
                   </button>
                 );
               })}
             </TreeColumn>
             {openCustomer || query.trim() ? (
-              <TreeColumn title="Công trình" size="jobs" phone="show" compact={Boolean(current)}>
+              <TreeColumn title={openCustomer || "Kết quả tìm"} size="jobs" phone="show" compact={Boolean(current)}>
                 {shelfBuckets(query.trim() ? visible : ((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || [])).map((bucket) => (
                   <section key={bucket.label}>
                     <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{bucket.label}</p>
-                    {bucket.rows.map((project) => {
+                    {bucket.rows.map((project, index) => {
                       const on = project.name === selected;
-                      const trouble = on && tasksReady && (splitTasks(tasks).issues.length > 0 || (progressById[project.name]?.pending_count || 0) > 0);
+                      const trouble = on && tasksReady && splitTasks(tasks).issues.length > 0;
                       const tone = projectTone(project.phase_code, trouble);
                       const done = project.phase_code === "xong";
                       return (
-                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`flex min-h-11 w-full items-start px-3 py-2 text-left ${on ? "bg-slate-50" : ""} ${tone}`}>
+                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-white ring-2 ring-[#EA580C]" : rowWash(index)} ${tone}`}>
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold break-words">{project.project_name || project.name}</span>
                             <span className="mt-0.5 block text-xs">{done ? "Đã xong" : project.phase_label || projectStatusLabel(project.status)}</span>
@@ -328,7 +298,6 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
               <TreeColumn title="Tình trạng" size="status" phone="show">
                 <ProjectStatus
                   project={current}
-                  live={progressById[current.name]}
                   tasks={tasks}
                   tasksReady={tasksReady}
                   note={tasksNote}
@@ -371,7 +340,7 @@ function TreeColumn({ title, size, phone = "show", compact = false, children }: 
   return (
     <section className={`glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] ${phone === "hide" ? "max-lg:hidden" : ""} ${width}`}>
       <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
-      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "max-lg:max-h-64" : "lg:overflow-y-auto"}`}>{children}</div>
+      <div className={`scroll-rows min-h-0 flex-1 overflow-y-auto ${compact ? "max-lg:max-h-64" : "lg:overflow-y-auto"}`}>{children}</div>
     </section>
   );
 }
@@ -433,10 +402,10 @@ function ProjectStatus({
   const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "admin").flatMap((group) => group.items);
   const [openBucket, setOpenBucket] = useState("");
   const buckets = [
-    { id: "done", title: "Đã xong", rows: groups.done },
-    { id: "doing", title: "Đang làm", rows: groups.doing },
-    { id: "wait", title: "Chưa xong", rows: groups.waiting },
-    { id: "issue", title: "Vấn đề", rows: groups.issues },
+    { id: "done", title: "Đã xong", rows: groups.done, icon: CircleCheck },
+    { id: "doing", title: "Đang làm", rows: groups.doing, icon: Hammer },
+    { id: "wait", title: "Chưa xong", rows: groups.waiting, icon: CircleDashed },
+    { id: "issue", title: "Vấn đề", rows: groups.issues, icon: TriangleAlert },
   ];
   const opened = buckets.find((bucket) => bucket.id === openBucket);
 
@@ -451,13 +420,23 @@ function ProjectStatus({
           {project.phase_label || projectStatusLabel(project.status)}
         </span>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
         {doors.map((item) => {
           const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
+          const Icon = item.icon;
+          const inner = (
+            <>
+              <Icon className="size-5 shrink-0" aria-hidden />
+              <span className="min-w-0 text-left">
+                <span className="block leading-tight">{item.label}</span>
+                <span className="mt-0.5 block text-xs font-medium opacity-80">{item.detail}</span>
+              </span>
+            </>
+          );
           return allowed ? (
-            <Link key={item.label} href={item.href(code)} className="btn btn-secondary text-sm">{item.label}</Link>
+            <Link key={item.label} href={item.href(code)} className={`btn min-h-11 w-full justify-start gap-2 px-3 text-sm ${item.tone}`}>{inner}</Link>
           ) : (
-            <span key={item.label} className="btn btn-secondary text-sm text-slate-400" aria-disabled="true">{item.label}</span>
+            <span key={item.label} className={`btn min-h-11 w-full justify-start gap-2 px-3 text-sm opacity-50 ${item.tone}`} aria-disabled="true">{inner}</span>
           );
         })}
       </div>
@@ -471,6 +450,7 @@ function ProjectStatus({
           {buckets.map((bucket) => {
             const on = openBucket === bucket.id;
             const count = bucket.id === "issue" ? bucket.rows.length + pending : bucket.rows.length;
+            const Icon = bucket.icon;
             return (
               <button
                 key={bucket.id}
@@ -478,8 +458,9 @@ function ProjectStatus({
                 data-quiet
                 aria-expanded={on}
                 onClick={() => setOpenBucket(on ? "" : bucket.id)}
-                className={`btn text-sm ${on ? "btn-primary" : "btn-secondary"}`}
+                className={`btn min-h-11 gap-2 text-sm ${on ? "btn-primary" : "btn-secondary"}`}
               >
+                <Icon className="size-4 shrink-0" aria-hidden />
                 {bucket.title} {count}
               </button>
             );
@@ -492,9 +473,9 @@ function ProjectStatus({
           {project.phase_code === "tam_dung" ? <p className="text-sm text-slate-600">Đang tạm dừng, chưa tính trễ.</p> : null}
           {pending > 0 ? <p className="text-sm text-slate-800">{pending} số đang chờ xác nhận</p> : null}
           {projectCounts(project.phase_code) && groups.issues.length === 0 && pending === 0 ? <p className="text-sm text-slate-500">Chưa thấy việc trễ.</p> : null}
-          <ul>
-            {groups.issues.map((task) => (
-              <li key={task.id} className="py-1 text-sm text-slate-800">
+          <ul className="mt-1 space-y-1">
+            {groups.issues.map((task, index) => (
+              <li key={task.id} className={`rounded-lg px-2 py-2 text-sm text-slate-800 ring-1 ring-slate-200 ${rowWash(index)}`}>
                 <span className="font-semibold">{task.subject}</span>
                 {task.lateDays > 0 ? <span className="text-red-700"> · trễ {task.lateDays} ngày</span> : null}
                 {task.delayReason ? <span className="text-slate-600"> · {task.delayReason}</span> : null}
@@ -503,10 +484,10 @@ function ProjectStatus({
           </ul>
         </div>
       ) : opened ? (
-        <ul className="rounded-xl bg-slate-50 px-3 py-2">
+        <ul className="space-y-1">
           {opened.rows.length === 0 ? <li className="py-1 text-sm text-slate-500">Không có</li> : null}
-          {opened.rows.map((task) => (
-            <li key={task.id} className="py-1 text-sm text-slate-800">{task.subject}</li>
+          {opened.rows.map((task, index) => (
+            <li key={task.id} className={`rounded-lg px-2 py-2 text-sm text-slate-800 ring-1 ring-slate-200 ${rowWash(index)}`}>{task.subject}</li>
           ))}
         </ul>
       ) : null}
@@ -677,13 +658,13 @@ function AdminProject({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {canStart ? <button type="button" className="btn btn-primary text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}>Bắt đầu chạy</button> : null}
-        {canPause ? <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("pause")}>Tạm dừng</button> : null}
-        {canResume ? <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void run("resume")}>Chạy lại</button> : null}
-        {admin ? <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => void run("heads")}>Lấy hạng mục từ dự toán</button> : null}
-        {admin ? <button type="button" className="btn btn-secondary text-sm" onClick={() => setEditing((open) => !open)}>{editing ? "Đóng sửa" : "Sửa"}</button> : null}
-        {admin ? <button type="button" className="btn bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}>Xóa</button> : null}
-        <button type="button" data-quiet aria-expanded={headsOpen} className={`btn text-sm ${headsOpen ? "btn-primary" : "btn-secondary"}`} onClick={() => setHeadsOpen((open) => !open)}>Hạng mục {leaves}</button>
+        {canStart ? <button type="button" className="btn btn-primary min-h-11 gap-2 text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}><Play className="size-4 shrink-0" aria-hidden />Bắt đầu chạy</button> : null}
+        {canPause ? <button type="button" className="btn btn-secondary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("pause")}><Pause className="size-4 shrink-0" aria-hidden />Tạm dừng</button> : null}
+        {canResume ? <button type="button" className="btn btn-primary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("resume")}><RotateCcw className="size-4 shrink-0" aria-hidden />Chạy lại</button> : null}
+        {admin ? <button type="button" className="btn btn-secondary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("heads")}><ListPlus className="size-4 shrink-0" aria-hidden />Lấy hạng mục từ dự toán</button> : null}
+        {admin ? <button type="button" className="btn btn-secondary min-h-11 gap-2 text-sm" onClick={() => setEditing((open) => !open)}>{editing ? <X className="size-4 shrink-0" aria-hidden /> : <Pencil className="size-4 shrink-0" aria-hidden />}{editing ? "Đóng sửa" : "Sửa"}</button> : null}
+        {admin ? <button type="button" className="btn min-h-11 gap-2 bg-red-50 text-sm text-red-700" disabled={busy} onClick={() => void removeProject()}><Trash2 className="size-4 shrink-0" aria-hidden />Xóa</button> : null}
+        <button type="button" data-quiet aria-expanded={headsOpen} className={`btn min-h-11 gap-2 text-sm ${headsOpen ? "btn-primary" : "btn-secondary"}`} onClick={() => setHeadsOpen((open) => !open)}><ListTree className="size-4 shrink-0" aria-hidden />Hạng mục {leaves}</button>
       </div>
       {canStart && (!form.start || !form.end || leaves < 1) ? <p className="text-sm text-slate-600">Cần ngày bắt đầu, ngày dự kiến kết thúc và ít nhất một hạng mục.</p> : null}
       {message ? <p className="text-sm text-red-700">{message}</p> : null}
@@ -720,9 +701,9 @@ function AdminProject({
               <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
             </div>
           ) : null}
-          <ul>
-            {tasks.filter((task) => !task.isGroup).map((task) => (
-              <li key={task.id} className="flex items-center justify-between gap-2 py-1 text-sm">
+          <ul className="mt-2 space-y-1">
+            {tasks.filter((task) => !task.isGroup).map((task, index) => (
+              <li key={task.id} className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm ring-1 ring-slate-200 ${rowWash(index)}`}>
                 <span className="min-w-0 flex-1 break-words">{task.subject}</span>
                 {admin ? <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button> : null}
               </li>

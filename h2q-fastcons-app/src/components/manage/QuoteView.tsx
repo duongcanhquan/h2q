@@ -73,7 +73,7 @@ export function QuoteView({ code }: { code: string }) {
               <th className="px-3 py-2 text-right">Tiền</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="list-rows">
             {lines.map((line) => line.kind === "item" ? (
               <tr key={line.id} className="border-b border-slate-100 last:border-0">
                 <td className="px-3 py-2">{line.description}</td>
@@ -82,7 +82,7 @@ export function QuoteView({ code }: { code: string }) {
                 <td className="px-3 py-2 text-right">{money(lineMoney(line).total)}</td>
               </tr>
             ) : (
-              <tr key={line.id} className="bg-slate-50">
+              <tr key={line.id} className="tone-keep bg-slate-200">
                 <td colSpan={4} className="px-3 py-2 font-semibold text-slate-900">{line.description}</td>
               </tr>
             ))}

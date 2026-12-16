@@ -13,10 +13,12 @@ Hướng dẫn thao tác nằm trong app, mục Hướng dẫn.
 
 ## SQL
 
-Chạy mọi file trong `h2q-fastcons-app/supabase/migrations` theo tên, từ cũ đến mới, trên SQL Editor. File sau sửa file trước, không gộp ngược.
+Project mới chạy bốn file trong `h2q-fastcons-app/supabase/migrations`, theo tên:
 
-Ba file mới nhất nếu cơ sở đã chạy đến giữa tháng 12:
-
+- `20261102120000_base.sql` — toàn bộ bảng, quyền và kho từ trước
 - `20261216180000_general_ledger.sql` — sổ cái
-- `20261216220000_equipment_yard.sql` — quản lý sửa thiết bị
+- `20261216220000_equipment_yard.sql` — thiết bị
 - `20261216230000_payroll.sql` — hồ sơ lương
+- `20261216240000_load_speed.sql` — đếm tiến độ trong cơ sở dữ liệu, để bảng tổng không kéo cả danh sách hạng mục
+
+Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Chỉ chạy các file tháng 12 nếu chưa chạy, kể cả file tốc độ.

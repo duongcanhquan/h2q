@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { getJson } from "@/lib/api/cache";
 import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/construction/rules";
+import { rowWash } from "@/lib/construction/list-tone";
 
 type Project = {
   code: string;
@@ -198,8 +199,8 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
       </label>
       <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2">
         <Column title="Khách hàng" className="w-full min-w-0 lg:w-[16rem] lg:shrink-0">
-          {customers.map(([name, list]) => (
-            <button key={name} type="button" aria-pressed={customer === name} onClick={() => chooseCustomer(name)} className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-sm ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : "text-slate-900"}`}>
+          {customers.map(([name, list], index) => (
+            <button key={name} type="button" aria-pressed={customer === name} onClick={() => chooseCustomer(name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
               <span className="min-w-0 flex-1 break-words">{name}</span>
               <span className={`shrink-0 text-xs ${customer === name ? "text-[#111111]" : "text-slate-500"}`}>{list.length}</span>
             </button>
@@ -207,8 +208,8 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
         </Column>
         {customer ? (
           <Column title="Công trình" className="w-full min-w-0 lg:w-[18rem] lg:shrink-0" compact={Boolean(project)}>
-            {grouped.map((item) => (
-              <button key={item.code} type="button" aria-pressed={project === item.code} onClick={() => chooseProject(item.code)} className={`flex min-h-11 w-full items-start px-3 py-2 text-left ${project === item.code ? "bg-[#EA580C] text-[#111111]" : "text-slate-900"}`}>
+            {grouped.map((item, index) => (
+              <button key={item.code} type="button" aria-pressed={project === item.code} onClick={() => chooseProject(item.code)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${project === item.code ? "bg-[#EA580C] text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold break-words">{item.name}</span>
                   <span className="mt-0.5 block text-xs opacity-80">{item.phaseLabel}</span>
@@ -229,7 +230,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
                 </div>
               </div>
               {shown.length === 0 ? <p className="text-sm text-slate-500">{needle ? "Không thấy tên này trong công trình." : "Chưa gán nhân công hoặc kỹ sư quản lý cho công trình này."}</p> : null}
-              <ul className="space-y-2">
+              <ul className="list-rows space-y-2">
                 {shown.map((worker) => {
                   const shifts = byWorker.get(worker.id) || [];
                   const hours = Math.round(shifts.reduce((sum, row) => sum + row.workedHours, 0) * 10) / 10;

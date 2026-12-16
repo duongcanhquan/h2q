@@ -118,7 +118,7 @@ export function PackageBoard() {
               <th className="px-3 py-3 text-right">Lệch</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="list-rows">
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
                 <td className="px-3 py-3">{row.project_code} · {row.project_name}</td>
