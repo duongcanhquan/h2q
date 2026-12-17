@@ -330,6 +330,20 @@ export type PayTermsRow = {
   id_no: string | null;
   started_on: string | null;
   dossier_note: string | null;
+  born_on?: string | null;
+  address?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
+};
+
+export type WorkerSafetyRow = {
+  id: string;
+  worker_id: string;
+  title: string;
+  issued_on: string | null;
+  expires_on: string | null;
+  note: string | null;
+  created_at: string;
 };
 
 export type PayAdjustmentRow = {
@@ -707,6 +721,7 @@ export type Database = {
       equipment: Table<EquipmentRow>;
       workers: Table<WorkerRow>;
       pay_terms: Table<PayTermsRow>;
+      worker_safety: Table<WorkerSafetyRow>;
       pay_adjustments: Table<PayAdjustmentRow>;
       pay_posts: Table<PayPostRow>;
       project_staff: Table<ProjectStaffRow>;

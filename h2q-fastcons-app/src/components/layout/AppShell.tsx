@@ -91,12 +91,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Kế toán",
     items: [
-      { href: "/accounting", label: "Ghi sổ", icon: Wallet },
-      { href: "/cash", label: "Sổ quỹ", icon: Wallet },
-      { href: "/payments", label: "Thanh toán", icon: Wallet },
-      { href: "/people?tab=luong", label: "Lương", icon: Users },
-      { href: "/accounting?tab=bao-cao", label: "Báo cáo", icon: BarChart3 },
-      { href: "/accounting?tab=kiem-soat", label: "Kiểm soát", icon: ShieldCheck },
+      { href: "/accounting", label: "Sổ kế toán", icon: Wallet },
+      { href: "/cash", label: "Tiền", icon: Wallet },
     ],
   },
   {

@@ -18,6 +18,11 @@ type Person = {
   idNo: string;
   startedOn: string;
   dossier: string;
+  bornOn: string;
+  address: string;
+  emergencyName: string;
+  emergencyPhone: string;
+  safety: Safety[];
   dayUnits: number;
   absentUnits: number;
   base: number;
@@ -29,14 +34,18 @@ type Person = {
   note: string;
 };
 
+type Safety = { id: string; title: string; issuedOn: string; expiresOn: string; note: string };
+type Watch = { kind: string; text: string };
+
 const money = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0));
 const field = "field text-sm";
 
-export function PeopleBoard() {
+export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = params.get("tab") === "luong" ? "luong" : "ho-so";
+  const tab = mode === "luong" || params.get("tab") === "luong" ? "luong" : "ho-so";
   const [period, setPeriod] = useState(todayInHoChiMinh().slice(0, 7));
+  const [watch, setWatch] = useState<Watch[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [total, setTotal] = useState(0);
   const [journal, setJournal] = useState("");
@@ -47,7 +56,7 @@ export function PeopleBoard() {
 
   async function load(month = period, force = false) {
     const entry = await getJson(`/api/payroll?period=${month}`, force);
-    const body = entry.body as { message?: string; people?: Person[]; total?: number; journal?: string; canEdit?: boolean; canPost?: boolean };
+    const body = entry.body as { message?: string; people?: Person[]; total?: number; journal?: string; canEdit?: boolean; canPost?: boolean; watch?: Watch[] };
     if (!entry.ok) {
       setMessage(body.message || "Không tải được hồ sơ lương.");
       return;
@@ -57,6 +66,7 @@ export function PeopleBoard() {
     setJournal(body.journal || "");
     setCanEdit(Boolean(body.canEdit));
     setCanPost(Boolean(body.canPost));
+    setWatch(body.watch || []);
     setMessage("");
   }
 
@@ -80,6 +90,7 @@ export function PeopleBoard() {
     }
     invalidate("/api/payroll");
     await load(period, true);
+    if (body.message) setMessage(body.message);
     return body as { code?: string };
   }
 
@@ -89,11 +100,19 @@ export function PeopleBoard() {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" className="desk-tabs ledger-tabs">
-        {([["ho-so", "Hồ sơ"], ["luong", "Lương"]] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "is-on" : ""} onClick={() => openTab(id)}>{label}</button>
-        ))}
-      </div>
+      {mode === "all" ? (
+        <div role="tablist" className="desk-tabs ledger-tabs">
+          {([["ho-so", "Hồ sơ"], ["luong", "Lương"]] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "is-on" : ""} onClick={() => openTab(id)}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {watch.length ? (
+        <section className="rounded-2xl bg-[#FFF7ED] p-4 ring-1 ring-[#FDBA74]">
+          <h2 className="text-sm font-semibold text-[#9A3412]">Cần xem</h2>
+          {watch.map((item) => <p key={item.text} className="mt-2 text-sm text-slate-800">{item.text}</p>)}
+        </section>
+      ) : null}
       <p className="text-sm text-slate-600">Lương tháng trả đủ mức, trừ ngày vắng và nửa ngày. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm: ngày thường theo hệ số ngày thường, thứ bảy và chủ nhật theo hệ số cuối tuần. Ngày lễ nhập vào thưởng.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       {tab === "ho-so" ? (
@@ -113,6 +132,10 @@ export function PeopleBoard() {
                 id_no: data.get("id_no"),
                 started_on: data.get("started_on"),
                 dossier_note: data.get("dossier_note"),
+                born_on: data.get("born_on"),
+                address: data.get("address"),
+                emergency_name: data.get("emergency_name"),
+                emergency_phone: data.get("emergency_phone"),
               });
             }}>
               <h2 className="font-semibold text-slate-950">{person.name}</h2>
@@ -125,12 +148,42 @@ export function PeopleBoard() {
                 <input name="base_pay" type="number" min="0" step="1" defaultValue={person.basePay} placeholder="Mức lương" className={field} disabled={!canEdit} />
                 <input name="standard_days" type="number" min="1" max="31" step="1" defaultValue={person.standardDays} placeholder="Ngày công chuẩn" className={field} disabled={!canEdit} />
                 <input name="id_no" defaultValue={person.idNo} placeholder="Số hồ sơ, CCCD" className={field} disabled={!canEdit} />
-                <input name="started_on" type="date" defaultValue={person.startedOn} className={field} disabled={!canEdit} />
+                <label className="text-sm text-slate-500">Ngày vào làm
+                  <input name="started_on" type="date" defaultValue={person.startedOn} className={field} disabled={!canEdit} />
+                </label>
+                <label className="text-sm text-slate-500">Ngày sinh
+                  <input name="born_on" type="date" defaultValue={person.bornOn} className={field} disabled={!canEdit} />
+                </label>
+                <input name="address" defaultValue={person.address} placeholder="Địa chỉ" className={`${field} sm:col-span-2`} disabled={!canEdit} />
+                <input name="emergency_name" defaultValue={person.emergencyName} placeholder="Người liên hệ khi cần" className={field} disabled={!canEdit} />
+                <input name="emergency_phone" defaultValue={person.emergencyPhone} placeholder="Điện thoại người liên hệ" className={field} disabled={!canEdit} />
                 <input name="ot_weekday" type="number" min="0" max="5" step="0.1" defaultValue={person.otWeekday} placeholder="Hệ số ngày thường" className={field} disabled={!canEdit} />
                 <input name="ot_weekend" type="number" min="0" max="5" step="0.1" defaultValue={person.otWeekend} placeholder="Hệ số cuối tuần" className={field} disabled={!canEdit} />
                 <input name="dossier_note" defaultValue={person.dossier} placeholder="Ghi chú hồ sơ" className={`${field} sm:col-span-2`} disabled={!canEdit} />
               </div>
               {canEdit ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu hồ sơ</button> : null}
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h3 className="text-sm font-semibold text-slate-950">Hồ sơ an toàn</h3>
+                {(person.safety || []).map((paper) => (
+                  <p key={paper.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+                    <span>{paper.title}{paper.expiresOn ? ` · hết hạn ${paper.expiresOn}` : ""}</span>
+                    {canEdit ? <button type="button" className="min-h-11 font-semibold text-[#9A3412]" disabled={busy} onClick={() => void send({ kind: "safety_remove", id: paper.id })}>Xóa</button> : null}
+                  </p>
+                ))}
+                {(person.safety || []).length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa có giấy khám, thẻ an toàn hoặc đào tạo.</p> : null}
+                {canEdit ? (
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <input name="safety_title" placeholder="Tên giấy, ví dụ Khám sức khỏe" className={field} />
+                    <input name="safety_expires" type="date" className={field} aria-label="Ngày hết hạn" />
+                    <button type="button" disabled={busy} className="btn btn-secondary sm:col-span-2" onClick={(event) => {
+                      const form = event.currentTarget.form;
+                      if (!form) return;
+                      const data = new FormData(form);
+                      void send({ kind: "safety", worker_id: person.id, title: data.get("safety_title"), expires_on: data.get("safety_expires") });
+                    }}>Thêm giấy</button>
+                  </div>
+                ) : null}
+              </div>
             </form>
           ))}
           {people.length === 0 ? <p className="text-sm text-slate-500">Chưa có nhân sự. Thêm ở Điều hành đội.</p> : null}

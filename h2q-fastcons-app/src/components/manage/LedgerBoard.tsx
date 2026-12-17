@@ -97,13 +97,13 @@ export function LedgerBoard() {
   }, []);
 
   function openTab(next: LedgerTab) {
-    const safe = next === "kiem-soat" && known && !chief ? "ghi" : next;
+    const safe = next === "kiem-soat" && known && !chief ? "bao-cao" : next;
     setTab(safe);
     router.replace(safe === "ghi" ? "/accounting" : `/accounting?tab=${safe}`);
   }
 
   useEffect(() => {
-    if (known && !chief && (asked === "kiem-soat" || tab === "kiem-soat")) openTab("ghi");
+    if (known && !chief && (asked === "kiem-soat" || tab === "kiem-soat")) openTab("bao-cao");
   }, [asked, chief, known]);
 
   function applyTemplate(id: string) {
@@ -334,15 +334,23 @@ export function LedgerBoard() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={downloadCsv}>Tải cân đối</button>
           <Link className="btn btn-secondary text-sm" href="/cash">Sổ quỹ</Link>
-          <Link className="btn btn-secondary text-sm" href="/payments">Thanh toán</Link>
+          <Link className="btn btn-secondary text-sm" href="/cash?tab=thanh-toan">Thanh toán</Link>
           <Link className="btn btn-secondary text-sm" href="/stock">Kho</Link>
         </div>
       </div>
-      <nav className="desk-tabs ledger-tabs" aria-label="Sổ cái">
-        {([["ghi", "Ghi sổ"], ["nhat-ky", "Nhật ký chung"], ["so-cai", "Sổ cái"], ["can-doi", "Cân đối"], ["cong-no", "Công nợ"], ["cong-trinh", "Công trình"], ["bao-cao", "Báo cáo"], ["kiem-soat", "Kiểm soát"]] as const).filter(([id]) => id !== "kiem-soat" || chief).map(([id, label]) => (
-          <button key={id} type="button" className={tab === id ? "is-on" : ""} onClick={() => openTab(id)}>{label}</button>
-        ))}
+      <nav className="desk-tabs ledger-tabs" aria-label="Sổ kế toán">
+        {([["ghi", "Ghi sổ"], ["so-cai", "Xem sổ"], ["bao-cao", "Báo cáo"]] as const).map(([id, label]) => {
+          const on = id === "ghi" ? tab === "ghi" || tab === "nhat-ky" : id === "bao-cao" ? tab === "bao-cao" || tab === "kiem-soat" : tab === "so-cai" || tab === "can-doi" || tab === "cong-no" || tab === "cong-trinh";
+          return <button key={id} type="button" className={on ? "is-on" : ""} onClick={() => openTab(id)}>{label}</button>;
+        })}
       </nav>
+      {tab === "so-cai" || tab === "can-doi" || tab === "cong-no" || tab === "cong-trinh" ? (
+        <div className="flex flex-wrap gap-2">
+          {([["so-cai", "Sổ cái"], ["can-doi", "Cân đối"], ["cong-no", "Công nợ"], ["cong-trinh", "Công trình"]] as const).map(([id, label]) => (
+            <button key={id} type="button" className={`min-h-11 rounded-full px-4 text-sm font-bold ${tab === id ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`} onClick={() => openTab(id)}>{label}</button>
+          ))}
+        </div>
+      ) : null}
       <datalist id="ledger-projects">
         {projects.map((project) => <option key={project.code} value={project.code}>{project.name}</option>)}
       </datalist>
@@ -350,7 +358,7 @@ export function LedgerBoard() {
       {done ? <p className="rounded-2xl bg-[#FFF7ED] px-3 py-2 text-sm text-[#9A3412]">{done}</p> : null}
       {loading ? <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang mở sổ cái…</p> : null}
 
-      {tab === "ghi" ? (
+      {tab === "ghi" || tab === "nhat-ky" ? (
         <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <form className="space-y-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200" onSubmit={(event) => { event.preventDefault(); void post(); }}>
             <div className="rounded-xl bg-[#FFF7ED] p-3">
@@ -443,8 +451,9 @@ export function LedgerBoard() {
         </section>
       ) : null}
 
-      {tab === "nhat-ky" ? (
+      {tab === "ghi" || tab === "nhat-ky" ? (
         <section className="space-y-3">
+          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Nhật ký trong kỳ</h2>
           <input className="field max-w-xl" placeholder="Tìm số chứng từ, hóa đơn, đối tượng, công trình" value={query} onChange={(event) => setQuery(event.target.value)} />
           <div className="list-rows overflow-hidden rounded-2xl ring-1 ring-slate-200">
             {visibleJournals.map((book) => (
@@ -570,7 +579,7 @@ export function LedgerBoard() {
         />
       ) : null}
 
-      {tab === "kiem-soat" ? (
+      {tab === "bao-cao" && chief ? (
         <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="list-rows space-y-2">
             {checks.map((check) => (

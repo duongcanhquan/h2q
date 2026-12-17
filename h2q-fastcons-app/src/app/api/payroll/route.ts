@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 const PERIOD = /^\d{4}-\d{2}$/;
 
 type Worker = { id: string; full_name: string; role_title: string | null; phone: string | null };
-type Terms = { worker_id: string; pay_kind: string; base_pay: number; standard_days: number; ot_weekday: number; ot_weekend: number; id_no: string | null; started_on: string | null; dossier_note: string | null };
+type Terms = { worker_id: string; pay_kind: string; base_pay: number; standard_days: number; ot_weekday: number; ot_weekend: number; id_no: string | null; started_on: string | null; dossier_note: string | null; born_on?: string | null; address?: string | null; emergency_name?: string | null; emergency_phone?: string | null };
+type SafetyRow = { id: string; worker_id: string; title: string; issued_on: string | null; expires_on: string | null; note: string | null };
 type Adjust = { worker_id: string; bonus: number; deduction: number; note: string | null };
 type Stamp = { work_date: string; worker_id: string; status: string; start_time: string | null; end_time: string | null };
 
@@ -27,6 +28,58 @@ function termsOf(row: Terms | undefined): PayTerms {
     otWeekday: Number.isFinite(Number(row?.ot_weekday)) ? Number(row?.ot_weekday) : 1.5,
     otWeekend: Number.isFinite(Number(row?.ot_weekend)) ? Number(row?.ot_weekend) : 2,
   };
+}
+
+function watchList(
+  people: { id: string; name: string; phone: string; idNo: string; bornOn: string; startedOn: string; basePay: number; safety: { expiresOn: string; title: string }[] }[],
+  papers: SafetyRow[],
+  period: string,
+  journal: string,
+  today: string,
+  safetyMissing: boolean,
+) {
+  const notes: { kind: string; text: string }[] = [];
+  if (safetyMissing) notes.push({ kind: "sql", text: "Chưa chạy file SQL hồ sơ nhân sự, nên ngày sinh và giấy an toàn chưa hiện." });
+  if (Number(today.slice(8, 10)) >= 25 && !journal) notes.push({ kind: "pay", text: `Đã tới ngày chốt lương tháng ${period}.` });
+  for (const person of people) {
+    const gaps = [
+      person.idNo ? "" : "CCCD",
+      person.phone ? "" : "điện thoại",
+      person.bornOn || safetyMissing ? "" : "ngày sinh",
+      person.startedOn ? "" : "ngày vào làm",
+      person.basePay ? "" : "mức lương",
+      person.safety.length || safetyMissing ? "" : "giấy an toàn",
+    ].filter(Boolean);
+    if (gaps.length) notes.push({ kind: "file", text: `${person.name} thiếu ${gaps.join(", ")}.` });
+    if (person.bornOn) {
+      const left = daysUntilBirthday(person.bornOn, today);
+      if (left === 0) notes.push({ kind: "birth", text: `${person.name} sinh nhật hôm nay.` });
+      else if (left <= 7) notes.push({ kind: "birth", text: `${person.name} sinh nhật sau ${left} ngày.` });
+    }
+  }
+  for (const paper of papers) {
+    if (!paper.expires_on) continue;
+    const left = daySpan(today, paper.expires_on);
+    const name = people.find((person) => person.id === paper.worker_id)?.name || "Một người";
+    if (left < 0) notes.push({ kind: "safety", text: `${name}: ${paper.title} đã hết hạn ${paper.expires_on}.` });
+    else if (left <= 30) notes.push({ kind: "safety", text: `${name}: ${paper.title} hết hạn sau ${left} ngày.` });
+  }
+  return notes;
+}
+
+function daysUntilBirthday(born: string, today: string) {
+  const [, month, day] = born.slice(0, 10).split("-").map(Number);
+  const [year, todayMonth, todayDay] = today.split("-").map(Number);
+  let next = Date.UTC(year, month - 1, day);
+  const now = Date.UTC(year, todayMonth - 1, todayDay);
+  if (next < now) next = Date.UTC(year + 1, month - 1, day);
+  return Math.round((next - now) / 86400000);
+}
+
+function daySpan(from: string, to: string) {
+  const start = Date.parse(`${from.slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${to.slice(0, 10)}T00:00:00Z`);
+  return Math.round((end - start) / 86400000);
 }
 
 function daysOf(rows: Stamp[]): WorkDay[] {
@@ -50,18 +103,23 @@ export async function GET(request: Request) {
   if (!PERIOD.test(period)) return jsonError("Chọn tháng lương.", 400);
   const from = `${period}-01`;
   const to = payrollDate(period, "9999-12-31");
-  const [workers, terms, stamps, adjustments, posted] = await Promise.all([
+  const [workers, terms, stamps, adjustments, posted, safety] = await Promise.all([
     gate.supabase.from("workers").select("id, full_name, role_title, phone").order("full_name"),
-    gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note"),
+    gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note, born_on, address, emergency_name, emergency_phone"),
     gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time").gte("work_date", from).lte("work_date", to),
     gate.supabase.from("pay_adjustments").select("worker_id, bonus, deduction, note").eq("period", period),
     gate.supabase.from("pay_posts").select("journal_code, amount").eq("period", period).maybeSingle(),
+    gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note").order("expires_on"),
   ]);
+  const termRows = terms.error && /born_on|address|emergency|schema cache|column/i.test(terms.error.message)
+    ? await gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note")
+    : terms;
   if (workers.error) return jsonError(workers.error.message, 400);
-  if (terms.error) return jsonError(missing(terms.error.message) ? "Chưa chạy file SQL lương trên Supabase." : terms.error.message, 400);
+  if (termRows.error) return jsonError(missing(termRows.error.message) ? "Chưa chạy file SQL lương trên Supabase." : termRows.error.message, 400);
   if (stamps.error) return jsonError(stamps.error.message, 400);
   if (adjustments.error) return jsonError(missing(adjustments.error.message) ? "Chưa chạy file SQL lương trên Supabase." : adjustments.error.message, 400);
-  const termOf = new Map(((terms.data || []) as Terms[]).map((row) => [row.worker_id, row]));
+  const papers = safety.error ? [] : (safety.data || []) as SafetyRow[];
+  const termOf = new Map(((termRows.data || []) as Terms[]).map((row) => [row.worker_id, row]));
   const extraOf = new Map(((adjustments.data || []) as Adjust[]).map((row) => [row.worker_id, row]));
   const byWorker = new Map<string, Stamp[]>();
   for (const row of (stamps.data || []) as Stamp[]) {
@@ -83,6 +141,17 @@ export async function GET(request: Request) {
       idNo: file?.id_no || "",
       startedOn: file?.started_on || "",
       dossier: file?.dossier_note || "",
+      bornOn: file?.born_on || "",
+      address: file?.address || "",
+      emergencyName: file?.emergency_name || "",
+      emergencyPhone: file?.emergency_phone || "",
+      safety: papers.filter((paper) => paper.worker_id === worker.id).map((paper) => ({
+        id: paper.id,
+        title: paper.title,
+        issuedOn: paper.issued_on || "",
+        expiresOn: paper.expires_on || "",
+        note: paper.note || "",
+      })),
       ...slip,
       note: extra?.note || "",
     };
@@ -95,6 +164,7 @@ export async function GET(request: Request) {
     people,
     total: people.reduce((sum, row) => sum + row.net, 0),
     journal: book && book.journal_code !== "DANG-GHI" ? book.journal_code : "",
+    watch: watchList(people, papers, period, book && book.journal_code !== "DANG-GHI" ? book.journal_code : "", todayInHoChiMinh(), Boolean(terms.error) || Boolean(safety.error)),
     canEdit: access.role === "admin" || access.duties.includes("nhan_su") || chief,
     canPost: access.role === "admin" || access.duties.includes("ke_toan") || chief,
   });
@@ -120,7 +190,7 @@ export async function POST(request: Request) {
       if (base < 0 || days < 1 || days > 31 || weekday < 0 || weekday > 5 || weekend < 0 || weekend > 5) {
         return jsonError("Lương, ngày công chuẩn hoặc hệ số tăng ca chưa hợp lệ.", 400);
       }
-      const saved = await gate.supabase.from("pay_terms").upsert({
+      const row = {
         worker_id: workerId,
         pay_kind: payKind,
         base_pay: base,
@@ -130,9 +200,39 @@ export async function POST(request: Request) {
         id_no: String(body.id_no || "").trim() || null,
         started_on: String(body.started_on || "").slice(0, 10) || null,
         dossier_note: String(body.dossier_note || "").trim() || null,
-      }).select("worker_id").single();
+        born_on: String(body.born_on || "").slice(0, 10) || null,
+        address: String(body.address || "").trim() || null,
+        emergency_name: String(body.emergency_name || "").trim() || null,
+        emergency_phone: String(body.emergency_phone || "").trim() || null,
+      };
+      let saved = await gate.supabase.from("pay_terms").upsert(row).select("worker_id").single();
+      if (saved.error && /born_on|address|emergency|schema cache|column/i.test(saved.error.message)) {
+        const { born_on: _born, address: _address, emergency_name: _name, emergency_phone: _phone, ...plain } = row;
+        saved = await gate.supabase.from("pay_terms").upsert(plain).select("worker_id").single();
+        if (!saved.error) return NextResponse.json({ ...saved.data, message: "Đã lưu mức lương. Chạy file SQL hồ sơ nhân sự để lưu ngày sinh và người liên hệ." });
+      }
       if (saved.error) return jsonError(missing(saved.error.message) ? "Chưa chạy file SQL lương trên Supabase." : saved.error.message, 400);
       return NextResponse.json(saved.data);
+    }
+    if (body?.kind === "safety" || body?.kind === "safety_remove") {
+      if (!canEdit) return jsonError("Nhân sự hoặc kế toán trưởng mới sửa hồ sơ an toàn.", 403);
+      if (body.kind === "safety_remove") {
+        const removed = await gate.supabase.from("worker_safety").delete().eq("id", String(body.id || ""));
+        if (removed.error) return jsonError(/schema cache|does not exist/i.test(removed.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : removed.error.message, 400);
+        return NextResponse.json({ id: body.id });
+      }
+      const title = String(body.title || "").trim();
+      const workerId = String(body.worker_id || "");
+      if (!workerId || !title) return jsonError("Nhập tên giấy an toàn.", 400);
+      const inserted = await gate.supabase.from("worker_safety").insert({
+        worker_id: workerId,
+        title,
+        issued_on: String(body.issued_on || "").slice(0, 10) || null,
+        expires_on: String(body.expires_on || "").slice(0, 10) || null,
+        note: String(body.note || "").trim() || null,
+      }).select("id").single();
+      if (inserted.error) return jsonError(/schema cache|does not exist/i.test(inserted.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : inserted.error.message, 400);
+      return NextResponse.json(inserted.data);
     }
     if (body?.kind === "adjust") {
       if (!canEdit) return jsonError("Nhân sự hoặc kế toán trưởng mới sửa thưởng.", 403);

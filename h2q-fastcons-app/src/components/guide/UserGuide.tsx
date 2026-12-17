@@ -82,7 +82,7 @@ export function UserGuide() {
           <ol>
             <li><b>Thi công</b>: Báo cáo ngày, Quản lý công trình, Sổ công trình, Chấm công. Kỹ sư chỉ thấy công trình được giao.</li>
             <li><b>Quản lý</b>: Kho dữ liệu và Kho. Khi đang ở Kho, phía trên còn có Nhà cung cấp và Báo giá mua.</li>
-            <li><b>Kế toán</b>: Ghi sổ, Sổ quỹ, Thanh toán, Lương, Báo cáo. Kiểm soát chỉ kế toán trưởng và giám đốc.</li>
+            <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và giám đốc. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
             <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ.</li>
             <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ giám đốc, để xem ai đã sửa số. Không sửa số ở đó.</li>
           </ol>
@@ -199,11 +199,12 @@ export function UserGuide() {
 
         <article id="tien" className="guide-section">
           <h2>11. Tiền</h2>
-          <p>Kế toán viên ghi việc hàng ngày. Kế toán trưởng và giám đốc mới chốt sổ, mở quỹ văn phòng và mở Kiểm soát.</p>
-          <h3>Ghi sổ</h3>
+          <p>Kế toán có hai cửa. <b>Sổ kế toán</b> để ghi bút toán, xem sổ và đọc báo cáo. <b>Tiền</b> để thu chi, thanh toán và ghi lương. Kế toán trưởng và giám đốc mới chốt sổ, mở quỹ văn phòng và thấy Kiểm soát.</p>
+          <h3>Sổ kế toán</h3>
           <ol>
             <li>Chọn kỳ bằng <b>Tháng này</b>, <b>Quý này</b>, <b>Năm nay</b>, hoặc tự chọn ngày rồi bấm <b>Xem kỳ</b>.</li>
-            <li>Ở <b>Ghi sổ</b>, chọn mẫu hoặc tự điền. Mỗi dòng có Nợ hoặc Có, không điền cả hai. Bấm <b>Ghi sổ</b>. Dòng đã ghi không sửa. Muốn đổi thì bấm <b>Đảo bút toán</b>.</li>
+            <li>Ở <b>Ghi sổ</b>, chọn mẫu hoặc tự điền. Nhật ký của kỳ nằm ngay bên dưới. Mỗi dòng có Nợ hoặc Có, không điền cả hai. Bấm <b>Ghi sổ</b>. Dòng đã ghi không sửa. Muốn đổi thì bấm <b>Đảo bút toán</b>.</li>
+            <li><b>Xem sổ</b> mở sổ cái, cân đối, công nợ hoặc lãi từng công trình. <b>Báo cáo</b> gom lãi lỗ, tiền, thuế và công trình. Kiểm soát nằm cuối trang này.</li>
             <li>Ảnh hóa đơn chỉ để xem lại. Kế toán tự đọc số và gõ vào. Phần mềm không đọc hộ.</li>
             <li><b>Kết chuyển theo số dư</b> và <b>Cân số dư vào vốn</b> chỉ kế toán trưởng hoặc giám đốc.</li>
           </ol>
@@ -214,9 +215,10 @@ export function UserGuide() {
             <li>Sổ quỹ và kho không tự ghi sang sổ kế toán. Kế toán ghi riêng khi cần.</li>
             <li>Thanh toán chỉ nhận số nghiệm thu đã chốt và phát sinh đã duyệt. Ghi tạm ứng ở khối riêng. Chọn dòng, bấm <b>Lập hồ sơ</b>, rồi <b>Trình duyệt</b> và <b>Xác nhận</b>. Nháp thì có <b>Hủy nháp</b>. <b>Tải Excel</b> để mang hồ sơ ra file.</li>
           </ol>
-          <h3>Lương</h3>
+          <h3>Lương và hồ sơ</h3>
           <ol>
-            <li>Nhân sự lập hồ sơ, ngày công và thưởng ở <b>Hồ sơ</b>. Kế toán mở <b>Lương</b>.</li>
+            <li>Nhân sự mở <b>Hồ sơ</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
+            <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>.</li>
             <li>Lương tháng trừ ngày vắng. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm.</li>
             <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
           </ol>

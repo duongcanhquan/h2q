@@ -48,7 +48,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
         id: "ke_toan",
         label: "Kế toán viên",
         detail: "Ghi chứng từ hàng ngày. Không chốt sổ.",
-        opens: "Ghi sổ, nhật ký, công nợ, lãi từng công trình, sổ quỹ công trình, thanh toán, và ghi lương vào sổ cái.",
+        opens: "Sổ kế toán để ghi và xem báo cáo. Tiền để mở sổ quỹ, thanh toán và ghi lương vào sổ cái.",
         closed: "Không kết chuyển, không ghi vốn, không vào quỹ văn phòng, không sửa mức lương.",
       },
       {
