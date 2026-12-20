@@ -144,7 +144,6 @@ export function GateBoard() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-6 text-slate-700">Giấy tờ ghi để theo dõi. Thiếu giấy không chặn bắt đầu chạy, chấm công hay báo cáo ngày.</p>
       <form className="grid gap-3 sm:grid-cols-[1fr_12rem_auto]" onSubmit={(event: FormEvent) => {
         event.preventDefault();
         void load(code, date, true);
@@ -216,7 +215,7 @@ export function GateBoard() {
             <button type="button" disabled={busy} className="btn btn-primary" onClick={() => void send({ kind: "fill_gate" }, "Đã lấy người và máy đang gắn.")}>Lấy người và máy đang gắn</button>
           ) : <p className="text-sm text-slate-700">Bạn xem được danh sách. Admin hiện trường mới sửa danh sách và giấy máy.</p>}
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Người vào cổng</h2>
+            <h2 className="section-title">Người vào cổng</h2>
             {people.map((person) => (
               <div key={person.id} className="mt-4 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -264,7 +263,7 @@ export function GateBoard() {
             ) : null}
           </section>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Máy và xe vào cổng</h2>
+            <h2 className="section-title">Máy và xe vào cổng</h2>
             {machines.map((machine) => (
               <div key={machine.id} className="mt-4 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -312,7 +311,7 @@ export function GateBoard() {
             ) : null}
           </section>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Giấy công trình</h2>
+            <h2 className="section-title">Giấy công trình</h2>
             {papersOf(projectId).map((paper) => (
               <PaperRow
                 key={paper.id}
@@ -345,12 +344,12 @@ export function GateBoard() {
           ) : null}
           <p className="text-sm text-slate-700">Hạng mục lấy từ nhật ký trong ngày. Người có mặt lấy từ chấm công. Nút trên chỉ điền xe đang nằm trong danh sách vào cổng.</p>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Hạng mục trong ngày</h2>
+            <h2 className="section-title">Hạng mục trong ngày</h2>
             {dayTasks.map((task) => <p key={task.id} className="mt-2 text-sm text-slate-800">{task.code} · {task.subject}</p>)}
             {dayTasks.length === 0 ? <p className="mt-2 text-sm text-slate-700">Ngày này chưa có hạng mục.</p> : null}
           </section>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Người có mặt</h2>
+            <h2 className="section-title">Người có mặt</h2>
             {dayPeople.map((person) => (
               <div key={person.id} className="mt-3 border-t border-slate-100 pt-3">
                 <p className="font-medium text-slate-950">{person.name}</p>
@@ -365,7 +364,7 @@ export function GateBoard() {
             {dayPeople.length === 0 ? <p className="mt-2 text-sm text-slate-700">Chưa có người chấm công trong ngày.</p> : null}
           </section>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Xe vào cổng trong ngày</h2>
+            <h2 className="section-title">Xe vào cổng trong ngày</h2>
             {dayVehicles.map((vehicle) => (
               <div key={vehicle.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{vehicle.code} · {vehicle.name}</span>
@@ -464,7 +463,7 @@ function PaperForm({
         <input name="expires_on" type="date" className={`${field} mt-1`} />
       </label>
       <div className="sm:col-span-2">
-        <p className="text-sm font-medium text-slate-800">Ảnh hoặc file scan</p>
+        <p className="field-label">Ảnh hoặc file scan</p>
         <PaperCapture folder={folder} fileUrl={fileUrl} disabled={busy} onUploaded={onFile} />
       </div>
       <button disabled={busy} className="btn btn-secondary sm:col-span-2">{submitLabel}</button>

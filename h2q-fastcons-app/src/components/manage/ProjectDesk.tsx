@@ -271,7 +271,7 @@ export function ProjectDesk({ code }: { code: string }) {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-900">Hạng mục</h3>
+          <h3 className="section-title">Hạng mục</h3>
           <div className="flex flex-wrap gap-2">
             {admin ? (
               <>

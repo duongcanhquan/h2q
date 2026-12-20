@@ -3,7 +3,7 @@ import { PackageBoard } from "@/components/manage/PackageBoard";
 
 export default function PackagesPage() {
   return (
-    <AppShell title="Gói việc" subtitle="Ngân sách theo gói." wide>
+    <AppShell title="Gói việc" wide>
       <PackageBoard />
     </AppShell>
   );

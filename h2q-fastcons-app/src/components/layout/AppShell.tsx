@@ -203,13 +203,11 @@ function groupHasActive(pathname: string, items: NavItem[]) {
 
 export function AppShell({
   title,
-  subtitle,
   backHref,
   children,
   wide: _wide = false,
 }: {
   title: string;
-  subtitle?: string;
   backHref?: string;
   children: ReactNode;
   wide?: boolean;
@@ -556,21 +554,17 @@ export function AppShell({
             </div>
           ) : null}
 
-          {(title || subtitle || backHref) && (
+          {backHref ? (
             <header className="page-head">
-              {backHref ? (
-                <Link
-                  href={backHref}
-                  className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#9A3412] hover:text-[#7C2D12]"
-                >
-                  <ArrowLeft className="size-3.5" />
-                  Quay lại
-                </Link>
-              ) : null}
-              {title ? <h1 className="page-head__title hidden lg:block">{title}</h1> : null}
-              {subtitle ? <p className="page-head__desc">{subtitle}</p> : null}
+              <Link
+                href={backHref}
+                className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#9A3412] hover:text-[#7C2D12]"
+              >
+                <ArrowLeft className="size-3.5" />
+                Quay lại
+              </Link>
             </header>
-          )}
+          ) : null}
 
           {accessReady && !canOpenPath(role, duties, pathname) ? (
             <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800">Bạn không có quyền vào phần này. Menu chỉ hiện việc được giao.</p>

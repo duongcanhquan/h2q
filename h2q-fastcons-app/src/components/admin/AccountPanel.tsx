@@ -117,7 +117,7 @@ export function AccountPanel() {
       {message ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">{message}</p> : null}
 
       <form onSubmit={saveProfile} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold text-slate-950">Thông tin hiển thị</h2>
+        <h2 className="section-title">Thông tin hiển thị</h2>
         <div className="mt-3 flex items-center gap-3">
           {profile?.avatar_url ? (
             <img src={profile.avatar_url} alt="" className="size-16 rounded-full object-cover ring-1 ring-slate-200" />
@@ -148,7 +148,7 @@ export function AccountPanel() {
       </form>
 
       <form onSubmit={savePassword} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold text-slate-950">Đổi mật khẩu</h2>
+        <h2 className="section-title">Đổi mật khẩu</h2>
         <div className="mt-3 grid gap-2">
           <label className="grid gap-1 text-sm text-slate-700">
             Mật khẩu hiện tại

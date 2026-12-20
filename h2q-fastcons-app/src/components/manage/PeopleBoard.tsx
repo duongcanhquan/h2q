@@ -119,7 +119,6 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
           {watch.map((item) => <p key={item.text} className="mt-2 text-sm text-slate-800">{item.text}</p>)}
         </section>
       ) : null}
-      <p className="text-sm text-slate-600">Lương tháng trả đủ mức, trừ ngày vắng và nửa ngày. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm: ngày thường theo hệ số ngày thường, thứ bảy và chủ nhật theo hệ số cuối tuần. Ngày lễ nhập vào thưởng.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       {tab === "ho-so" ? (
         <div className="list-rows grid gap-3 lg:grid-cols-2">
@@ -185,7 +184,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                   file_url: paperFiles[person.id] || "",
                 }).then((ok) => { if (ok) setPaperFiles((current) => ({ ...current, [person.id]: "" })); });
               }}>
-                <h3 className="text-sm font-semibold text-slate-950">Hồ sơ an toàn</h3>
+                <h3 className="section-title">Hồ sơ an toàn</h3>
                 {(person.safety || []).map((paper) => (
                   <div key={paper.id} className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
                     <p className="flex flex-wrap items-center justify-between gap-2">
@@ -213,7 +212,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                       <input name="safety_expires" type="date" className={`${field} mt-1`} />
                     </label>
                     <div className="sm:col-span-2">
-                      <p className="text-sm font-medium text-slate-800">Ảnh hoặc file scan</p>
+                      <p className="field-label">Ảnh hoặc file scan</p>
                       <PaperCapture fileUrl={paperFiles[person.id] || ""} disabled={busy} onUploaded={(url) => setPaperFiles((current) => ({ ...current, [person.id]: url }))} />
                     </div>
                     <button disabled={busy} className="btn btn-secondary sm:col-span-2">Thêm giấy</button>

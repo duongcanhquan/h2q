@@ -114,7 +114,6 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p className="text-sm text-slate-600">Hợp đồng mới ở Nháp và chưa đưa vào thanh toán. Có khối lượng, tỷ lệ giữ lại từ 0 đến 100, thì bấm Kích hoạt. Hồ sơ thanh toán thầu phụ chỉ thấy hợp đồng đang thực hiện và lấy đúng tỷ lệ này. Xong việc thì bấm Kết thúc. Hợp đồng đã kết thúc không lập hồ sơ mới.</p>
       {projectCode ? (
         <p className="text-sm text-slate-700">
           Đang xem công trình <b>{projectCode}</b>. <Link className="font-semibold text-blue-700" href="/contracts">Xem mọi công trình</Link>
@@ -123,14 +122,14 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
       {admin ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <form onSubmit={onParty} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h3 className="font-semibold">Thầu phụ</h3>
+            <h3 className="section-title">Thầu phụ</h3>
             <input className={field} placeholder="Tên" required value={party.name} onChange={(e) => setParty({ ...party, name: e.target.value })} />
             <input className={field} placeholder="Mã số thuế" value={party.tax_code} onChange={(e) => setParty({ ...party, tax_code: e.target.value })} />
             <input className={field} placeholder="Điện thoại" value={party.phone} onChange={(e) => setParty({ ...party, phone: e.target.value })} />
             <button className="min-h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white">Thêm thầu phụ</button>
           </form>
           <form onSubmit={onOrder} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-2">
-            <h3 className="font-semibold md:col-span-2">Hợp đồng giao thầu</h3>
+            <h3 className="section-title md:col-span-2">Hợp đồng giao thầu</h3>
             <select className={field} required value={order.project_code} onChange={(e) => setOrder({ ...order, project_code: e.target.value })}>
               <option value="">Công trình</option>
               {(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}

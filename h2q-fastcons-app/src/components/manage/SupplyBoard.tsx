@@ -101,14 +101,13 @@ export function SupplyBoard() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-700">Sổ này chỉ có nhà cung cấp và giá chào. Giá không cộng tồn. Số lượng và tiền hàng thật nằm ở Kho.</p>
       {error ? <ErrorBanner message={error} /> : null}
       <DeskTabs tabs={["Nhập", "Bảng số"]}>
       {[
       admin ? (
         <div key="forms" className="grid gap-3 xl:grid-cols-3">
           <form onSubmit={onSupplier} className="grid gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-            <h2>Nhà cung cấp</h2>
+            <h2 className="section-title">Nhà cung cấp</h2>
             <input className={field} required placeholder="Tên" value={supplier.name} onChange={(e) => setSupplier({ ...supplier, name: e.target.value })} />
             <input className={field} placeholder="Ngành hàng" value={supplier.trade} onChange={(e) => setSupplier({ ...supplier, trade: e.target.value })} />
             <input className={field} placeholder="Mã số thuế" value={supplier.tax_code} onChange={(e) => setSupplier({ ...supplier, tax_code: e.target.value })} />
@@ -116,7 +115,7 @@ export function SupplyBoard() {
             <button className="min-h-11 rounded-xl bg-stone-900 font-medium text-white shadow-none">Thêm nhà cung cấp</button>
           </form>
           <form onSubmit={onPrice} className="grid gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-            <h2>Giá nguyên liệu</h2>
+            <h2 className="section-title">Giá nguyên liệu</h2>
             <select className={field} value={price.supplier_id} onChange={(e) => setPrice({ ...price, supplier_id: e.target.value })}>
               <option value="">Nhà cung cấp</option>
               {suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -128,7 +127,7 @@ export function SupplyBoard() {
             <button className="min-h-11 rounded-xl bg-amber-500 font-medium text-stone-900 shadow-none">Nhập giá</button>
           </form>
           <form onSubmit={onUse} className="grid gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-            <h2>Định mức cho phép</h2>
+            <h2 className="section-title">Định mức cho phép</h2>
             <select className={field} required value={use.project_code} onChange={(e) => setUse({ ...use, project_code: e.target.value, task_id: "" })}>
               <option value="">Công trình</option>
               {projects.map((row) => <option key={row.code} value={row.code}>{row.code} · {row.name}</option>)}
@@ -178,7 +177,7 @@ export function SupplyBoard() {
 function Table({ title, headers, children }: { title: string; headers: string[]; children: ReactNode }) {
   return (
     <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-      <h2 className="px-3 pt-3">{title}</h2>
+      <h2 className="section-title px-3 pt-3">{title}</h2>
       <table className="min-w-full">
         <thead>
           <tr>{headers.map((header) => <th key={header} className="px-3 py-3 text-left font-medium text-stone-600">{header}</th>)}</tr>

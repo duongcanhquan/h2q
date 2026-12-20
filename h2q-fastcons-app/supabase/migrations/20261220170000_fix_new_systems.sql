@@ -1,6 +1,22 @@
 -- Sửa hệ thống mới: loại giấy cũ, quyền nhân sự trên màn vào cổng,
 -- người báo giá chỉ đọc file kỹ thuật, triển khai không kéo lùi công trình đang chạy.
 -- Chạy sau file hồ sơ vào cổng, trên project uaxdbaeyhqcyllksrfiu.
+-- Tự thêm cột và bảng còn thiếu nếu file trước chưa chạy xong.
+
+alter table public.worker_safety add column if not exists kind text;
+alter table public.worker_safety add column if not exists paper_no text;
+alter table public.worker_safety add column if not exists file_url text;
+
+create table if not exists public.project_staff (
+  project_id uuid not null references public.projects (id) on delete cascade,
+  worker_id uuid not null references public.workers (id) on delete cascade,
+  role text not null default 'nhan_cong',
+  primary key (project_id, worker_id),
+  constraint project_staff_role check (role in ('nhan_cong', 'ky_su'))
+);
+
+grant select, insert, update, delete on public.project_staff to authenticated;
+alter table public.project_staff enable row level security;
 
 update public.worker_safety
 set kind = case
@@ -178,3 +194,5 @@ end;
 $$;
 
 grant execute on function public.deploy_survey(jsonb) to authenticated;
+
+notify pgrst, 'reload schema';

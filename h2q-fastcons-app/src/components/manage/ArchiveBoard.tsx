@@ -135,8 +135,7 @@ export function ArchiveBoard() {
         setRows(next.rows || []);
         setMessage(body.store === "r2" ? "Đã lưu lên R2." : "Đã lưu. Chưa có biến R2 nên tệp nằm trong Supabase, cùng thư mục logic.");
       }}>
-        <h2 className="font-semibold">Ảnh và tệp theo hạng mục</h2>
-        <p className="mt-1 text-sm text-slate-600">Chọn đúng ngày và hạng mục. Tệp được xếp thư mục theo loại và ngày: vật liệu, công nhân, công trình, tiến độ, hóa đơn.</p>
+        <h2 className="section-title">Ảnh và tệp theo hạng mục</h2>
         <div className="mt-3 grid gap-2 lg:grid-cols-3">
           <select name="project_code" required value={project} onChange={(event) => { setProject(event.target.value); setTaskId(""); }} className="rounded-xl border border-slate-200 px-3 py-2">
             <option value="">Công trình</option>

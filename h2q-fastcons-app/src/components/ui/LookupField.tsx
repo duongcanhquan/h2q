@@ -39,6 +39,7 @@ export function LookupField({
 
   return (
     <div className="relative">
+      {label ? <span className="field-label mb-1 block">{label}</span> : null}
       <input
         className="field text-sm"
         aria-label={label}

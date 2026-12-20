@@ -3,7 +3,7 @@ import { SupplyBoard } from "@/components/manage/SupplyBoard";
 
 export default function SupplyPage() {
   return (
-    <AppShell title="Nhà cung cấp" subtitle="Danh bạ và giá." wide>
+    <AppShell title="Nhà cung cấp" wide>
       <SupplyBoard />
     </AppShell>
   );

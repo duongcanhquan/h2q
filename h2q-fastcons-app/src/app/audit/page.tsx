@@ -3,7 +3,7 @@ import { AuditBoard } from "@/components/manage/AuditBoard";
 
 export default function AuditPage() {
   return (
-    <AppShell title="Kiểm toán" subtitle="Nhật ký thay đổi." wide>
+    <AppShell title="Kiểm toán" wide>
       <AuditBoard />
     </AppShell>
   );

@@ -140,7 +140,7 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
   return (
     <form onSubmit={onSubmit} className="glass-card space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-950">Mở công trình mới</h2>
+        <h2 className="section-title">Mở công trình mới</h2>
         <button type="button" onClick={onClose} className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]">Đóng</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -169,11 +169,6 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
         {files.length ? <p className="sm:col-span-2 text-sm text-slate-600">{files.length} file sẽ lưu vào công trình này.</p> : null}
       </div>
       {mode === "thuc_dia" ? (
-        <p className="text-sm text-slate-600">Giao thực địa thì công trình ở trạng thái chuẩn bị. Kỹ sư chỉ làm gói khảo sát. Nếu đã đủ hạng mục và ngày, quản lý vẫn bấm Bắt đầu chạy được.</p>
-      ) : (
-        <p className="text-sm text-slate-600">Tạo chi tiết dự án khi đã rõ việc. Thêm hạng mục, người và ngày, rồi bấm Bắt đầu chạy.</p>
-      )}
-      {mode === "thuc_dia" ? (
         <LookupField
           label="Kỹ sư đi thực địa"
           placeholder="Gõ tên kỹ sư"
@@ -183,7 +178,6 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
         />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
-          <p className="sm:col-span-2 text-sm text-slate-600">Gán nhân công và kỹ sư quản lý. Kỹ sư quản lý chấm công và sửa được công trình này. Mỗi hạng mục thêm xong thì chụp hoặc tải ảnh.</p>
           <LookupField
             label="Người theo dõi"
             placeholder="Gõ tên người theo dõi"

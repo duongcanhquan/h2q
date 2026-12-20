@@ -23,7 +23,7 @@ export function ProjectBook({ code }: { code: string }) {
         <ProjectDocuments code={code} stacked />
         {price ? (
           <section id="du-toan" className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Dự toán hoặc báo giá</h2>
+            <h2 className="section-title">Dự toán hoặc báo giá</h2>
             <QuoteView code={code} />
           </section>
         ) : null}

@@ -437,7 +437,7 @@ export function LedgerBoard() {
             </div>
           </form>
           <aside className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <h2 className="text-sm font-semibold text-slate-950">Hóa đơn</h2>
+            <h2 className="section-title">Hóa đơn</h2>
             <p className="text-sm text-slate-600">Chụp ảnh làm chứng từ gốc. Kế toán đọc số tiền và số hóa đơn rồi gõ vào bút toán.</p>
             <label className="btn btn-secondary cursor-pointer text-sm">
               {image ? "Đổi ảnh" : "Chụp hóa đơn"}
@@ -450,7 +450,7 @@ export function LedgerBoard() {
 
       {tab === "ghi" || tab === "nhat-ky" ? (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Nhật ký trong kỳ</h2>
+          <h2 className="section-title">Nhật ký trong kỳ</h2>
           <input className="field max-w-xl" placeholder="Tìm số chứng từ, hóa đơn, đối tượng, công trình" value={query} onChange={(event) => setQuery(event.target.value)} />
           <div className="list-rows overflow-hidden rounded-2xl ring-1 ring-slate-200">
             {visibleJournals.map((book) => (
@@ -585,14 +585,14 @@ export function LedgerBoard() {
           </div>
           <aside className="space-y-3">
             <div className="rounded-2xl bg-white p-3 text-sm ring-1 ring-slate-200">
-              <h2 className="font-semibold text-slate-950">Kết quả trước thuế</h2>
+              <h2 className="section-title">Kết quả trước thuế</h2>
               {income.map((row) => (
                 <p key={row.label} className={`mt-1 flex justify-between gap-3 ${row.label === "Lãi trước thuế" || row.label === "Lãi gộp" ? "font-semibold" : ""}`}><span>{row.label}</span><b>{money(row.amount)}</b></p>
               ))}
               <p className="mt-2 text-slate-600">Số này lấy phát sinh trong kỳ, không gồm bút toán kết chuyển vào TK 911.</p>
             </div>
             <div className="rounded-2xl bg-white p-3 text-sm ring-1 ring-slate-200">
-            <h2 className="font-semibold text-slate-950">Đối chiếu tiền mặt</h2>
+            <h2 className="section-title">Đối chiếu tiền mặt</h2>
             <p className="mt-2">Số dư TK 111 cuối kỳ: <b>{money(cashBalance)}</b></p>
             {fund !== null ? <p className="mt-1">Quỹ văn phòng hiện tại: <b>{money(fund)}</b></p> : null}
             {fund !== null ? <p className="mt-1">Chênh lệch: <b>{money(cashBalance - fund)}</b></p> : null}
@@ -647,7 +647,7 @@ function FinanceReport({
       </section>
       <section className="list-rows grid gap-3 lg:grid-cols-2">
         <article className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-950">Kết quả kinh doanh</h2>
+          <h2 className="section-title">Kết quả kinh doanh</h2>
           {income.map((row) => (
             <p key={row.label} className={`mt-1 flex justify-between gap-3 text-sm ${row.label === "Lãi trước thuế" || row.label === "Lãi gộp" ? "font-semibold" : ""}`}>
               <span>{row.label}</span><b>{money(row.amount)}</b>
@@ -657,7 +657,7 @@ function FinanceReport({
         </article>
         <article className="space-y-3">
           <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <h2 className="text-sm font-semibold text-slate-950">Tiền</h2>
+            <h2 className="section-title">Tiền</h2>
             {cash.map((row) => (
               <div key={row.code} className="mt-3 border-t border-slate-100 pt-2 text-sm text-slate-700">
                 <p className="font-semibold text-slate-950">{row.code} · {row.name}</p>
@@ -672,7 +672,7 @@ function FinanceReport({
             {cash.length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa phát sinh tiền mặt hoặc tiền gửi.</p> : null}
           </div>
           <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <h2 className="text-sm font-semibold text-slate-950">Thuế GTGT trong kỳ</h2>
+            <h2 className="section-title">Thuế GTGT trong kỳ</h2>
             <p className="mt-2 flex justify-between text-sm"><span>Đầu vào được khấu trừ</span><b>{money(vat.deductible)}</b></p>
             <p className="mt-1 flex justify-between text-sm"><span>Đầu ra phải nộp</span><b>{money(vat.collected)}</b></p>
             <p className="mt-1 flex justify-between text-sm font-semibold"><span>{vat.payable >= 0 ? "Còn phải nộp" : "Còn được khấu trừ"}</span><b>{money(Math.abs(vat.payable))}</b></p>

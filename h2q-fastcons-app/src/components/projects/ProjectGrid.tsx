@@ -343,7 +343,7 @@ function TreeColumn({ title, size, phone = "show", compact = false, children }: 
   const width = size === "status" ? "lg:w-0 lg:min-w-[32rem] lg:flex-1" : size === "jobs" ? "lg:w-[24rem] lg:shrink-0" : "lg:w-[18rem] lg:shrink-0";
   return (
     <section className={`glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] ${phone === "hide" ? "max-lg:hidden" : ""} ${width}`}>
-      <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <h2 className="section-title border-b border-white/70 px-3 py-2">{title}</h2>
       <div className={`scroll-rows min-h-0 flex-1 overflow-y-auto ${compact ? "max-lg:max-h-64" : "lg:overflow-y-auto"}`}>{children}</div>
     </section>
   );

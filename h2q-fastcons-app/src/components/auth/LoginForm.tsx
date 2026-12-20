@@ -58,7 +58,7 @@ export function LoginForm() {
         {error ? <ErrorBanner message={error} /> : null}
 
         <label className="block space-y-2">
-          <span className="text-sm font-medium text-slate-700">Email</span>
+          <span className="field-label">Email</span>
           <input
             className="field"
             autoComplete="username"
@@ -71,7 +71,7 @@ export function LoginForm() {
         </label>
 
         <label className="block space-y-2">
-          <span className="text-sm font-medium text-slate-700">Mật khẩu</span>
+          <span className="field-label">Mật khẩu</span>
           <input
             type="password"
             className="field"

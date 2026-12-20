@@ -59,11 +59,6 @@ export function SurveyBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p className="text-sm leading-6 text-slate-600">
-        {viewer.canQuote
-          ? "Thực địa chỉ ghi chú và ảnh. Báo giá là cửa riêng, chỉ người được tích ô Báo giá cho khách mới thấy đơn giá."
-          : "Ở đây chỉ ghi chú và chụp ảnh hiện trường. Không có đơn giá. Gửi xong thì quản lý nhận thông báo trên danh sách này."}
-      </p>
       {viewer.manager && surveys.some((row) => row.status === "da_gui") ? (
         <div className="space-y-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-800 ring-1 ring-amber-200">
           <p className="font-semibold">Có gói thực địa đã gửi, chờ xem và chuyển báo giá.</p>

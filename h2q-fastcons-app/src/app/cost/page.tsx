@@ -8,7 +8,6 @@ export default async function CostPage({ searchParams }: Props) {
   return (
     <AppShell
       title="Báo cáo"
-      subtitle="Số kế hoạch và số đã duyệt."
       wide
     >
       <CostBoard initialProject={project || ""} />

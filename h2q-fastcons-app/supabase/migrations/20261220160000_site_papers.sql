@@ -1,6 +1,35 @@
 -- Hồ sơ vào cổng: ô quyền admin hiện trường và an toàn, giấy người/máy/công trình,
 -- danh sách vào cổng và xe theo ngày. Chỉ ghi nhận, không chặn chạy việc.
 -- Chạy sau file dùng lại công trình thực địa, trên project uaxdbaeyhqcyllksrfiu.
+-- Tạo project_staff nếu cơ sở đang chạy chưa có bảng này.
+
+create table if not exists public.project_staff (
+  project_id uuid not null references public.projects (id) on delete cascade,
+  worker_id uuid not null references public.workers (id) on delete cascade,
+  role text not null default 'nhan_cong',
+  primary key (project_id, worker_id),
+  constraint project_staff_role check (role in ('nhan_cong', 'ky_su'))
+);
+
+grant select, insert, update, delete on public.project_staff to authenticated;
+alter table public.project_staff enable row level security;
+
+drop policy if exists project_staff_read on public.project_staff;
+create policy project_staff_read on public.project_staff
+  for select to authenticated
+  using (
+    public.is_admin()
+    or public.has_duty('quan_ly')
+    or public.has_duty('thi_cong')
+    or public.has_duty('kiem_soat')
+    or public.is_project_member(project_id)
+  );
+
+drop policy if exists project_staff_write on public.project_staff;
+create policy project_staff_write on public.project_staff
+  for all to authenticated
+  using (public.is_admin() or public.has_duty('quan_ly'))
+  with check (public.is_admin() or public.has_duty('quan_ly'));
 
 alter table public.profiles drop constraint if exists profiles_duties_known;
 alter table public.profiles add constraint profiles_duties_known
@@ -153,3 +182,5 @@ create policy attendance_read_safety on public.attendance for select to authenti
 drop policy if exists project_staff_read_safety on public.project_staff;
 create policy project_staff_read_safety on public.project_staff for select to authenticated
   using (public.has_duty('an_toan'));
+
+notify pgrst, 'reload schema';

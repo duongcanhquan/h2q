@@ -149,7 +149,6 @@ export function StockBoard() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">Kho không sửa số tồn bằng tay. Nhập hàng mới cộng tiền và số lượng. Xuất phải đủ tồn, ghi công trình và người nhận. Giá chào ở màn Vật tư không làm tăng kho.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <p className="rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">Tổng tiền đã nhập hàng: <b>{money(receiptMoney)} đ</b></p>
       <DeskTabs tabs={["Địa điểm và hàng", "Nhập xuất", "Tồn", "Sổ phiếu", "Thiết bị"]}>
@@ -161,7 +160,7 @@ export function StockBoard() {
           const form = event.currentTarget;
           void send({ kind: "location", code: data.get("code"), name: data.get("name"), place_kind: data.get("place_kind"), note: data.get("note") }).then((ok) => { if (ok) form.reset(); });
         }}>
-          <h2 className="font-semibold">Địa điểm hoạt động</h2>
+          <h2 className="section-title">Địa điểm hoạt động</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã, ví dụ KHO-1" className={field} />
             <input name="name" required placeholder="Tên kho hoặc công trường" className={field} />
@@ -178,7 +177,7 @@ export function StockBoard() {
           const form = event.currentTarget;
           void send({ kind: "item", code: data.get("code"), name: data.get("name"), unit: data.get("unit"), item_kind: data.get("item_kind") }).then((ok) => { if (ok) form.reset(); });
         }}>
-          <h2 className="font-semibold">Vật liệu và công cụ</h2>
+          <h2 className="section-title">Vật liệu và công cụ</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã hàng" className={field} />
             <input name="name" required placeholder="Tên hàng" className={field} />
@@ -191,8 +190,7 @@ export function StockBoard() {
       </div>,
 
       <form key="slip" className="rounded-xl bg-white p-4 ring-1 ring-slate-200" onSubmit={onMove}>
-        <h2 className="font-semibold">{moveKind === "nhap" ? "Nhập kho" : "Phiếu kho"}</h2>
-        <p className="mt-1 text-sm text-slate-600">{moveKind === "nhap" ? "Nhập hàng ghi sổ ngay và cộng tồn." : "Xuất, chuyển và nhập trả lưu nháp. Bấm Ghi sổ ở tab Sổ phiếu khi đã kiểm số lượng."}</p>
+        <h2 className="section-title">{moveKind === "nhap" ? "Nhập kho" : "Phiếu kho"}</h2>
         <div className="mt-3 grid gap-2 lg:grid-cols-3">
           <select className={field} value={moveKind} onChange={(event) => setMoveKind(event.target.value as typeof moveKind)}>
             {KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -236,7 +234,7 @@ export function StockBoard() {
 
       <section key="stock" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Tồn theo địa điểm</h2>
+          <h2 className="section-title">Tồn theo địa điểm</h2>
           <input className={field} placeholder="Tìm hàng hoặc kho" value={findStock} onChange={(event) => setFindStock(event.target.value)} />
         </div>
         <div className="phone-table mt-3 overflow-x-auto">
@@ -259,7 +257,7 @@ export function StockBoard() {
       </section>,
 
       <section key="journal" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold">Phiếu gần đây</h2>
+        <h2 className="section-title">Phiếu gần đây</h2>
         <div className="phone-table mt-3 overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Số</th><th>Ngày</th><th>Việc</th><th>Hàng</th><th className="text-right">SL</th><th className="text-right">Tiền</th><th>Từ</th><th>Đến</th><th>Ai nhận</th></tr></thead>
@@ -301,7 +299,7 @@ export function StockBoard() {
           const form = event.currentTarget;
           void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_id: data.get("project_id"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
         }}>
-          <h2 className="font-semibold">Thêm thiết bị</h2>
+          <h2 className="section-title">Thêm thiết bị</h2>
           <div className="mt-3 grid gap-2">
             <input name="code" required placeholder="Mã máy" className={field} />
             <input name="name" required placeholder="Tên máy" className={field} />
@@ -315,7 +313,7 @@ export function StockBoard() {
           <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm thiết bị</button>
         </form>
         <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="font-semibold">Máy đang quản lý</h2>
+          <h2 className="section-title">Máy đang quản lý</h2>
           <div className="list-rows mt-3 space-y-2">
             {machines.map((item) => (
               <form key={item.id} className="grid gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_auto]" onSubmit={(event) => {

@@ -243,7 +243,7 @@ function Tile({ href, label, value }: { href: string; label: string; value: numb
 function Chart({ title, children }: { title: string; children: ReactNode }) {
   return (
     <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       <div className="mt-3">{children}</div>
     </article>
   );

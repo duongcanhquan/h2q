@@ -78,7 +78,6 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p className="text-sm text-slate-600">Phát sinh bắt đầu ở Nháp và phải có lý do. Trình xong mới duyệt hoặc từ chối. Từ chối phải ghi lý do. Chỉ phát sinh đã duyệt mới vào hồ sơ thanh toán. Số tiền chưa tự cộng vào dự toán.</p>
       {projectCode ? (
         <p className="text-sm text-slate-700">
           Đang xem công trình <b>{projectCode}</b>. <Link className="font-semibold text-blue-700" href="/changes">Xem mọi công trình</Link>

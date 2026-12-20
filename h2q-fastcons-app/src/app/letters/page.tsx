@@ -3,7 +3,7 @@ import { LetterBoard } from "@/components/manage/LetterBoard";
 
 export default function LettersPage() {
   return (
-    <AppShell title="Công văn" subtitle="Văn bản đến và đi." wide>
+    <AppShell title="Công văn" wide>
       <LetterBoard />
     </AppShell>
   );

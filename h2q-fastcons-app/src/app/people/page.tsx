@@ -4,7 +4,7 @@ import { PeopleBoard } from "@/components/manage/PeopleBoard";
 
 export default function PeoplePage() {
   return (
-    <AppShell title="Nhân sự" subtitle="Hồ sơ, an toàn, nhắc việc và lương." wide>
+    <AppShell title="Nhân sự" wide>
       <Suspense fallback={null}>
         <PeopleBoard />
       </Suspense>

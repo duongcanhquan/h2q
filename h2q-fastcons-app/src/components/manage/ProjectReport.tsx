@@ -114,7 +114,7 @@ export function ProjectReport({ code }: { code: string }) {
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(24rem,32rem)] lg:items-stretch">
       <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         <header className="flex items-center justify-between bg-[#0F172A] px-4 py-3 text-white">
-          <h2 className="text-sm font-semibold">Các ngày đã báo cáo</h2>
+          <h2 className="section-title">Các ngày đã báo cáo</h2>
           <span className="text-xs text-slate-300">{days.length} ngày</span>
         </header>
         <div className="lg:max-h-[calc(100dvh-14rem)] lg:overflow-y-auto">
@@ -145,7 +145,7 @@ export function ProjectReport({ code }: { code: string }) {
           <p className="rounded-2xl bg-white px-2 py-2 text-center ring-1 ring-slate-200"><b className="block text-lg text-slate-950">{openIssues.length}</b><span className="text-[11px] text-slate-500">vấn đề</span></p>
         </section>
         <section className="flex min-h-40 flex-1 flex-col overflow-hidden rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Đang làm</h2>
+          <h2 className="section-title">Đang làm</h2>
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-wrap gap-2">
               {shownActive.map((task) => <span key={task.name} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">{task.subject}</span>)}
@@ -155,7 +155,7 @@ export function ProjectReport({ code }: { code: string }) {
           </div>
         </section>
         <section className="flex min-h-40 flex-1 flex-col overflow-hidden rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Tồn đọng</h2>
+          <h2 className="section-title">Tồn đọng</h2>
           <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
             {shownIssues.map((item) => <p key={`${item.date}-${item.text}`} className="mt-2 text-sm text-slate-800"><span className="font-semibold text-[#9A3412]">{item.date}</span> {item.text}</p>)}
             {openIssues.length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa ghi vấn đề.</p> : null}
@@ -165,7 +165,7 @@ export function ProjectReport({ code }: { code: string }) {
         </section>
         {manager ? (
           <section className="shrink-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Xuất báo cáo</h2>
+            <h2 className="section-title">Xuất báo cáo</h2>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <label className="text-sm text-slate-500">Từ
                 <input className="field" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />

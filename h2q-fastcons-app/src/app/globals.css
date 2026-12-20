@@ -90,18 +90,40 @@ h3 {
   margin-bottom: 1rem;
 }
 
-.page-head__title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--ink);
+.field-label,
+.section-title,
+label:not(.btn):has(> .field),
+label:not(.btn):has(> .field-input),
+label:not(.btn):has(> select),
+label:not(.btn):has(> textarea),
+label:not(.btn):has(> input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"])),
+label:not(.btn):has(> input[type="file"]) {
+  font-weight: 700 !important;
+  color: #c2410c !important;
 }
 
-.page-head__desc {
-  margin: 0.25rem 0 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-  max-width: 42rem;
+.section-title {
+  font-size: 0.95rem;
+  font-weight: 700 !important;
+  color: #c2410c !important;
+}
+
+label:has(> .field) .field,
+label:has(> .field-input) .field-input,
+label:has(> select) select,
+label:has(> textarea) textarea,
+label:has(> input) input,
+label .field,
+label input,
+label select,
+label textarea {
+  font-weight: 400;
+  color: #0f172a;
+}
+
+table th {
+  font-weight: 700 !important;
+  color: #c2410c !important;
 }
 
 /* —— Buttons —— */

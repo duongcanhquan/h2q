@@ -39,7 +39,6 @@ export function DayPicker() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">Chọn công trình được giao, rồi bấm Báo cáo ngày để khai báo ngày đang làm.</p>
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <div className="list-rows grid gap-3 lg:grid-cols-2">
         {rows.map((project, index) => (

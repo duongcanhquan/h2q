@@ -207,23 +207,23 @@ export function UserAdmin() {
   const identityFields = (
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-600">Họ tên</span>
+        <span className="field-label">Họ tên</span>
         <input className={fieldClass} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-600">Vị trí</span>
+        <span className="field-label">Vị trí</span>
         <input className={fieldClass} value={form.role_title} onChange={(e) => setForm({ ...form, role_title: e.target.value })} />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-600">Điện thoại</span>
+        <span className="field-label">Điện thoại</span>
         <input className={fieldClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-600">CCCD</span>
+        <span className="field-label">CCCD</span>
         <input className={fieldClass} value={form.id_no} onChange={(e) => setForm({ ...form, id_no: e.target.value })} />
       </label>
       <label className="block space-y-1 sm:col-span-2">
-        <span className="text-xs font-medium text-slate-600">Địa chỉ</span>
+        <span className="field-label">Địa chỉ</span>
         <input className={fieldClass} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
       </label>
     </div>
@@ -262,7 +262,7 @@ export function UserAdmin() {
         <section role="tabpanel" className="space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[12rem] flex-1 space-y-1">
-              <span className="text-xs font-medium text-slate-600">Tìm người</span>
+              <span className="field-label">Tìm người</span>
               <input className={fieldClass} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên, email, điện thoại, CCCD, vị trí" />
             </label>
             <p className="pb-2 text-sm text-slate-600">{shown.length} người</p>
@@ -313,11 +313,11 @@ export function UserAdmin() {
                   <>
                     {identityFields}
                     <label className="block space-y-1">
-                      <span className="text-xs font-medium text-slate-600">Email đăng nhập</span>
+                      <span className="field-label">Email đăng nhập</span>
                       <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Để trống nếu chưa cần vào app" />
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-xs font-medium text-slate-600">{person.has_login ? "Mật khẩu mới" : "Mật khẩu nếu tạo đăng nhập"}</span>
+                      <span className="field-label">{person.has_login ? "Mật khẩu mới" : "Mật khẩu nếu tạo đăng nhập"}</span>
                       <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={person.has_login ? "Để trống nếu giữ mật khẩu cũ" : "Ít nhất 6 ký tự"} />
                     </label>
                     <button type="submit" disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 text-sm font-semibold text-slate-900 disabled:opacity-60">
@@ -345,16 +345,15 @@ export function UserAdmin() {
           }}
           className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
         >
-          <h3 className="font-semibold text-slate-900">Thêm người</h3>
-          <p className="text-sm text-slate-600">Họ tên bắt buộc. Email và mật khẩu chỉ điền khi người đó cần vào app.</p>
+          <h3 className="section-title">Thêm người</h3>
           {identityFields}
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-600">Email đăng nhập</span>
+              <span className="field-label">Email đăng nhập</span>
               <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-600">Mật khẩu</span>
+              <span className="field-label">Mật khẩu</span>
               <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Ít nhất 6 ký tự nếu có email" />
             </label>
           </div>
@@ -397,15 +396,15 @@ export function UserAdmin() {
               }}
               className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
             >
-              <h3 className="font-semibold text-slate-900">Quyền của {person.full_name}</h3>
+              <h3 className="section-title">Quyền của {person.full_name}</h3>
               {identityFields}
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-600">Email</span>
+                  <span className="field-label">Email</span>
                   <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-600">Mật khẩu mới</span>
+                  <span className="field-label">Mật khẩu mới</span>
                   <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Để trống nếu giữ mật khẩu cũ" />
                 </label>
               </div>

@@ -84,7 +84,6 @@ export function QuoteBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p className="text-sm text-slate-600">Báo giá mới ở Nháp. Bấm Gửi so sánh trước khi chọn hoặc loại. Chọn phải chấm điểm từ 1 đến 5. Loại phải ghi lý do. Chọn báo giá không tự nhập hàng vào kho.</p>
       {admin ? (
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl p-4 md:grid-cols-5">
           <select className={field} required value={form.project_code} onChange={(e) => setForm({ ...form, project_code: e.target.value })}>
@@ -141,7 +140,7 @@ export function QuoteBoard() {
           </table>
         </div>
         <aside className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="mb-3">Điểm nhà cung cấp</h2>
+          <h2 className="section-title mb-3">Điểm nhà cung cấp</h2>
           {ratings.length === 0 ? <p className="text-stone-600">Chưa có đánh giá.</p> : null}
           {ratings.map((row) => (
             <p key={row.supplier_id} className="flex justify-between gap-3 py-2">

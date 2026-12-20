@@ -171,7 +171,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
       ) : null}
       {admin ? (
         <form onSubmit={(event) => void onEntry(event)} className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2">
-          <h2 className="text-sm font-bold text-slate-950 sm:col-span-2">Ghi phiếu</h2>
+          <h2 className="section-title sm:col-span-2">Ghi phiếu</h2>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Loại phiếu</span>
             <select className="field" value={kind} onChange={(event) => setKind(event.target.value as "thu" | "chi" | "tam_ung" | "hoan_ung")}>

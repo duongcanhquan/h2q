@@ -237,7 +237,7 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
       </label>
       <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch">
         <section className="glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] lg:w-[16rem] lg:shrink-0">
-          <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Khách hàng</h2>
+          <h2 className="section-title border-b border-white/70 px-3 py-2">Khách hàng</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <button type="button" data-quiet aria-pressed={customer === ""} onClick={() => setCustomer("")} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-center rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === "" ? "bg-[#EA580C] font-semibold text-[#111111]" : "bg-white text-slate-900"}`}>Tất cả</button>
             {customers.map(([name, list], index) => (
@@ -250,7 +250,7 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
           </div>
         </section>
         <section className="glass-card flex w-full min-w-0 flex-1 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)]">
-          <h2 className="border-b border-white/70 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Công trình</h2>
+          <h2 className="section-title border-b border-white/70 px-3 py-2">Công trình</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {sites.map((project, index) => (
               <Link key={project.name} href={`/manage/${encodeURIComponent(project.name)}`} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left text-slate-900 ring-1 ring-slate-200 ${rowWash(index)}`}>

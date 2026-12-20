@@ -3,7 +3,7 @@ import { DayPicker } from "@/components/report/DayPicker";
 
 export default function DayPage() {
   return (
-    <AppShell title="Báo cáo ngày" subtitle="Chọn công trình mình được giao.">
+    <AppShell title="Báo cáo ngày">
       <DayPicker />
     </AppShell>
   );

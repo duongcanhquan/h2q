@@ -6,7 +6,7 @@ type Props = { params: Promise<{ id: string }> };
 export default async function PackageQuotePage({ params }: Props) {
   const { id } = await params;
   return (
-    <AppShell title="Báo giá gói" subtitle="Ảnh thực địa và đơn giá." wide>
+    <AppShell title="Báo giá gói" wide>
       <PackageQuoteBoard id={id} />
     </AppShell>
   );

@@ -34,7 +34,7 @@ export function DayHistory({ code }: { code: string }) {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Các ngày trước" onClick={() => setOpen(false)}>
           <div className="flex max-h-[80dvh] w-full max-w-3xl flex-col rounded-2xl bg-white" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <h2 className="font-semibold text-slate-950">Các ngày trước</h2>
+              <h2 className="section-title">Các ngày trước</h2>
               <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setOpen(false)}>Đóng</button>
             </div>
             {error ? <p className="px-4 text-sm text-red-700">{error}</p> : null}

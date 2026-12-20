@@ -145,7 +145,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
   return (
     <div className="space-y-4">
       <label className="block space-y-2">
-        <span className="text-sm font-medium text-slate-700">Công trình</span>
+        <span className="field-label">Công trình</span>
         <select
           className="field"
           value={project}
@@ -312,7 +312,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
             </div>
             {admin && certificate.status === "submitted" ? (
               <label className="mt-3 block space-y-2">
-                <span className="text-sm font-medium text-slate-700">Lý do trả hồ sơ</span>
+                <span className="field-label">Lý do trả hồ sơ</span>
                 <input className="field" value={returnReason} onChange={(event) => setReturnReason(event.target.value)} placeholder="Ghi lý do trước khi trả" />
                 <button type="button" className="btn btn-secondary" onClick={() => void act(certificate.id, "return", returnReason)}>
                   Trả lại

@@ -97,12 +97,10 @@ export function ControlBoard() {
   return (
     <div className="space-y-4">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <p className="text-sm text-slate-700">Ba sổ riêng: hình thức nhận thầu, đội với việc được giao, máy và người. Quyền mở màn hình tích ở Người dùng. Giờ vào, giờ ra và tăng ca nằm ở Chấm công.</p>
       <DeskTabs tabs={["Hình thức nhận thầu", "Đội và việc", "Máy và người"]}>
       {[
       <section key="role" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold text-slate-900">Công trình nhận thầu theo hình thức nào</h2>
-        <p className="mt-1 text-sm text-slate-600">Chỉ là nhãn của hợp đồng. Không mở thêm màn hình và không đổi quyền đăng nhập.</p>
+        <h2 className="section-title">Công trình nhận thầu theo hình thức nào</h2>
         <div className="mt-3 grid gap-2 lg:grid-cols-2">
           {projects.map((project) => (
             <label key={project.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
@@ -137,7 +135,7 @@ export function ControlBoard() {
           const form = event.currentTarget;
           void send({ kind: "crew", name: data.get("name"), leader: data.get("leader"), phone: data.get("phone") }).then((ok) => { if (ok) form.reset(); });
         }}>
-          <h2 className="font-semibold">Đội thi công</h2>
+          <h2 className="section-title">Đội thi công</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <input name="name" required placeholder="Tên đội" className="field" />
             <input name="leader" placeholder="Đội trưởng" className="field" />
@@ -155,8 +153,7 @@ export function ControlBoard() {
           const form = event.currentTarget;
           void send({ kind: "job", project_code: data.get("project_code"), crew_id: data.get("crew_id"), task_id: data.get("task_id"), work_package_id: data.get("work_package_id"), title: data.get("title"), cost: data.get("cost") }).then((ok) => { if (ok) { form.reset(); setJobProject(""); } });
         }}>
-          <h2 className="font-semibold">Giao gói nhỏ cho đội</h2>
-          <p className="mt-1 text-sm text-slate-600">Việc phải thuộc một hạng mục của công trình. Chi phí của đội đứng riêng, để so với ngân sách gói việc.</p>
+          <h2 className="section-title">Giao gói nhỏ cho đội</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <select name="project_code" required className="field" onChange={(event) => setJobProject(event.target.value)}>
               <option value="">Công trình</option>
@@ -182,7 +179,7 @@ export function ControlBoard() {
       </div>
 
       <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold">Chi phí đã giao</h2>
+        <h2 className="section-title">Chi phí đã giao</h2>
         <div className="phone-table mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Công trình</th><th>Hạng mục</th><th>Gói</th><th>Đội</th><th>Việc</th><th className="text-right">Chi phí đội</th><th className="text-right">Ngân sách gói</th><th>Tình trạng</th></tr></thead>
@@ -225,8 +222,7 @@ export function ControlBoard() {
           const form = event.currentTarget;
           void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_code: data.get("project_code"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
         }}>
-          <h2 className="font-semibold">Thiết bị</h2>
-          <p className="mt-1 text-sm text-slate-600">Đổi tình trạng và đưa máy ra công trình ở mục Kho, tab Thiết bị.</p>
+          <h2 className="section-title">Thiết bị</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã" className="field" />
             <input name="name" required placeholder="Tên máy" className="field" />
@@ -266,8 +262,7 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
         if (ok) { setPhoto(""); setAccountId(""); setAccountName(""); form.reset(); }
       });
     }}>
-      <h2 className="font-semibold">Nhân sự hiện trường</h2>
-      <p className="mt-1 text-sm text-slate-600">Mức lương, tăng ca và thưởng ghi ở Hồ sơ.</p>
+      <h2 className="section-title">Nhân sự hiện trường</h2>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <input name="full_name" required placeholder="Họ tên" className="field" />
         <select name="worker_kind" className="field" defaultValue="nhan_cong">

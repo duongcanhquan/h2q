@@ -3,7 +3,7 @@ import { DirectoryBoard } from "@/components/admin/DirectoryBoard";
 
 export default function DirectoryPage() {
   return (
-    <AppShell title="Kho dữ liệu" subtitle="Khách, thầu, nhà cung cấp, người.">
+    <AppShell title="Kho dữ liệu">
       <DirectoryBoard />
     </AppShell>
   );

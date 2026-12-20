@@ -13,7 +13,7 @@ export default async function ManageProjectPage({ params, searchParams }: Props)
   const files = new Set(["tai-lieu", "so", "thong-tin", "gia", "anh", "hoan-thanh"]);
   const current = tab === "bao-cao" ? "bao-cao" : tab && files.has(tab) ? "tai-lieu" : "ngay";
   return (
-    <AppShell title="Quản lý công trình" subtitle={projectCode} backHref={`/dashboard?project=${encodeURIComponent(projectCode)}`} wide>
+    <AppShell title="Quản lý công trình" backHref={`/dashboard?project=${encodeURIComponent(projectCode)}`} wide>
       <ProjectLinks code={projectCode} tab={current} />
       {current === "ngay" ? <SiteDay projectId={projectCode} /> : null}
       {current === "bao-cao" ? <ProjectReport code={projectCode} /> : null}

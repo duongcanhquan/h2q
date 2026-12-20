@@ -26,7 +26,7 @@ export function SplitMeter({
   const donePct = total ? Math.round((done / total) * 100) : 0;
   return (
     <article className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       <p className="mt-2 text-3xl font-semibold tracking-tight" style={{ color: INK }}>{total ? `${donePct}%` : "—"}</p>
       <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${doneLabel} ${done}, ${openLabel} ${open}`}>
         <span className="h-full bg-[#0F766E]" style={{ width: `${donePct}%` }} />
@@ -51,7 +51,7 @@ export function DayColumns({
   const showLabour = rows.some((row) => row.labour > 0);
   return (
     <article className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       {rows.length === 0 ? <p className="mt-3 text-sm text-slate-500">Chưa có ngày báo cáo.</p> : (
         <>
           <ul className="mt-3 space-y-3 lg:hidden">
@@ -115,7 +115,7 @@ export function RankBars({
 }) {
   return (
     <article className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       {rows.length === 0 ? <p className="mt-3 text-sm text-slate-500">{empty}</p> : (
         <ul className="mt-3 space-y-3">
           {rows.map((row) => {

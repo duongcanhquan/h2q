@@ -3,7 +3,7 @@ import { ArchiveBoard } from "@/components/manage/ArchiveBoard";
 
 export default function ArchivePage() {
   return (
-    <AppShell title="Hồ sơ" subtitle="Ảnh và tệp." wide>
+    <AppShell title="Hồ sơ" wide>
       <ArchiveBoard />
     </AppShell>
   );

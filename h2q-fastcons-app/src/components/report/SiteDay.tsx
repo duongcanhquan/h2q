@@ -533,7 +533,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
           </section>
 
           <section id="cham-cong" className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-            <h3 className="text-sm font-semibold text-slate-950">Có mặt</h3>
+            <h3 className="section-title">Có mặt</h3>
             <div className="mt-3 flex flex-wrap gap-2">
               {workers.map((worker) => (
                 <button

@@ -56,7 +56,7 @@ export function SearchBoard() {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="font-semibold">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       <div className="mt-3 space-y-2 text-sm">{children}</div>
     </section>
   );

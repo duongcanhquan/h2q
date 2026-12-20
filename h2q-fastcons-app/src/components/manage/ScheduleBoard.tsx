@@ -121,7 +121,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   return (
     <div className="space-y-4">
       <label className="block space-y-2">
-        <span className="text-sm font-medium text-slate-700">Công trình</span>
+        <span className="field-label">Công trình</span>
         <select className="field" value={project} onChange={(event) => setProject(event.target.value)}>
           {projects.map((row) => (
             <option key={row.name} value={row.name}>

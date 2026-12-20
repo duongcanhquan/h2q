@@ -4,7 +4,7 @@ import { LedgerBoard } from "@/components/manage/LedgerBoard";
 
 export default function AccountingPage() {
   return (
-    <AppShell title="Sổ kế toán" subtitle="Ghi chứng từ, xem sổ và báo cáo. Kế toán trưởng mới thấy kiểm soát." wide>
+    <AppShell title="Sổ kế toán" wide>
       <Suspense fallback={null}>
         <LedgerBoard />
       </Suspense>

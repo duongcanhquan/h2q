@@ -30,7 +30,6 @@ export function AuditBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
-      <p>Mỗi lần thêm, sửa hoặc xóa công trình, dự toán, giao thầu, phát sinh, giá, vật tư và báo giá đều ghi một dòng ở đây. Chỉ admin xem được.</p>
       <div className="phone-table glass-card overflow-x-auto">
         <table className="min-w-full">
           <thead>

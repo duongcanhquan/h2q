@@ -82,8 +82,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       {pack.viewer.canQuote ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-          <h3 className="text-sm font-semibold text-slate-800">1. Ảnh, ghi chú và file kỹ thuật</h3>
-          <p className="text-sm text-slate-600">Bấm một vấn đề hoặc một dòng giá để mở ảnh và ghi chú của vấn đề đó. File kỹ thuật của công trình nằm ngay dưới.</p>
+          <h3 className="section-title">1. Ảnh, ghi chú và file kỹ thuật</h3>
           {(pack.documents || []).length ? (
             <ul className="space-y-1">
               {(pack.documents || []).map((file) => (
@@ -112,7 +111,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       {pack.viewer.canQuote && quoting ? (
         <form className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!window.confirm("Lưu khung giá này?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "quote", finish: false, note, lines }).then(() => undefined)); }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-800">2. Hạng mục và đơn giá</h3>
+            <h3 className="section-title">2. Hạng mục và đơn giá</h3>
             <button type="button" className="text-sm font-semibold text-amber-700" disabled={busy} onClick={() => { if (!window.confirm("Lấy vấn đề thực địa thành dòng?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "seed" }).then(() => undefined)); }}>Lấy vấn đề thực địa thành dòng</button>
           </div>
           {lines.length === 0 ? <p className="text-sm text-slate-600">Chưa có dòng giá. Bấm Đưa vấn đề kiểm tra vào khung giá, hoặc Thêm hạng mục.</p> : null}
@@ -151,7 +150,6 @@ export function PackageQuoteBoard({ id }: { id: string }) {
             );
           })}
           <button type="button" className="text-sm font-semibold text-amber-700" onClick={() => setLines([...lines, blankLine()])}>Thêm hạng mục</button>
-          <p className="text-sm text-slate-600">Một vấn đề thực địa có thể tách thành nhiều hạng mục. Bấm Tách dòng để nhân đôi, rồi sửa mô tả và đơn giá của dòng mới.</p>
           <textarea className="field min-h-20" placeholder="Ghi chú báo giá" value={note} onChange={(e) => setNote(e.target.value)} />
           <p className="text-sm font-semibold text-slate-900">Tổng đang nhập {money.format(lines.reduce((sum, line) => {
             const qty = parseQuantity(line.qty);
@@ -170,7 +168,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       ) : null}
       {pack.viewer.canQuote && (status === "da_bao_gia" || status === "trien_khai") && pack.quote ? (
         <section className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h3 className="text-sm font-semibold text-slate-800">Khung giá đã chốt, không sửa nữa</h3>
+          <h3 className="section-title">Khung giá đã chốt, không sửa nữa</h3>
           <ul className="list-rows space-y-2 text-sm text-slate-800">
             {pack.quote.lines.map((line, index) => (
               <li key={`${line.findingId}-${index}`}>
