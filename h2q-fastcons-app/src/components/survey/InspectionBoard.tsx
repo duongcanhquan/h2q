@@ -196,7 +196,7 @@ export function InspectionBoard({ id }: { id: string }) {
       {viewer.manager && pack.survey.status === "da_bao_gia" ? (
         <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <p className="text-sm font-semibold text-slate-800">Triển khai công trình từ gói này</p>
-          <DeployForm id={id} staff={staff} busy={busy} onRun={run} />
+          <DeployForm id={id} staff={staff} busy={busy} onRun={run} projectCode={pack.survey.projectCode} />
           <RejectQuote id={id} busy={busy} onRun={run} />
         </div>
       ) : null}

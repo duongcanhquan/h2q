@@ -88,8 +88,10 @@ export function PackageBar({
         {viewer.canQuote ? (
           <Link href={quote} className={tabClass(current === "quote")} aria-current={current === "quote" ? "page" : undefined}>Báo giá của gói</Link>
         ) : null}
-        {survey.projectCode ? (
+        {survey.projectCode && viewer.manager ? (
           <Link href={`/manage/${encodeURIComponent(survey.projectCode)}`} className={tabClass(false)}>Công trình {survey.projectCode}</Link>
+        ) : survey.projectCode ? (
+          <span className={tabClass(false)}>Công trình {survey.projectCode}</span>
         ) : null}
       </nav>
     </div>
@@ -126,6 +128,7 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
   const [expectedStart, setExpectedStart] = useState("");
   const [expectedEnd, setExpectedEnd] = useState("");
   const [engineers, setEngineers] = useState<string[]>([]);
+  const [gap, setGap] = useState("");
   function toggle(personId: string) {
     setEngineers((list) => (list.includes(personId) ? list.filter((item) => item !== personId) : [...list, personId]));
   }
@@ -134,7 +137,15 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
       className="space-y-2"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        if ((!projectCode.trim() && !existingCode) || engineers.length < 1) return;
+        if (!projectCode.trim() && !existingCode) {
+          setGap("Nhập mã công trình khi triển khai.");
+          return;
+        }
+        if (engineers.length < 1) {
+          setGap("Chọn ít nhất một người theo dõi công trình.");
+          return;
+        }
+        setGap("");
         if (!window.confirm("Xác nhận làm? Báo giá được chấp nhận và không sửa nữa.")) return;
         void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode: projectCode || existingCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
       }}
@@ -150,6 +161,7 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
       <label className="block space-y-1 text-sm text-slate-700">Ngày kết thúc<input className="field" type="date" value={expectedEnd} onChange={(e) => setExpectedEnd(e.target.value)} /></label>
       <p className="text-sm text-slate-600">Chọn ít nhất một người theo dõi. Hạng mục và địa chỉ sang sổ công trình. Đơn giá không sang.</p>
       <PeoplePicker staff={staff} selected={engineers} onToggle={toggle} label="Kỹ sư theo dõi công trình" />
+      {gap ? <p className="text-sm text-red-700">{gap}</p> : null}
       <button className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy}>Xác nhận làm</button>
     </form>
   );

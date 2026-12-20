@@ -122,7 +122,7 @@ export function SystemBoard() {
           <p className="text-xs font-semibold tracking-wide text-slate-300 uppercase">Tiến độ đang mở</p>
           <p className="mt-2 text-4xl font-semibold">{rollup.open ? `${rollup.average}%` : "—"}</p>
           <ul className="mt-3 space-y-1 text-sm text-slate-300">
-            <li>{rollup.open} công trình đang mở</li>
+            <li>{rollup.open} công trình đang thi công hoặc tạm dừng</li>
             <li>{rollup.done} công trình đã xong</li>
             <li>{board.cards.lateTasks} hạng mục trễ</li>
           </ul>

@@ -10,8 +10,11 @@ import {
   isMachinePaperKind,
   isPersonPaperKind,
   isProjectPaperKind,
+  inferPaperKind,
+  keepPaperFile,
   paperKindLabel,
   paperStatus,
+  pickPaperForKind,
   presentWorkerIds,
   TRACKED_MACHINE_KINDS,
   TRACKED_PERSON_KINDS,
@@ -50,7 +53,7 @@ function paperOut(row: {
   return {
     id: row.id,
     ownerId,
-    kind: row.kind || "",
+    kind: inferPaperKind(row.kind, row.title),
     title: row.title,
     paperNo: row.paper_no || "",
     issuedOn: row.issued_on || "",
@@ -128,16 +131,18 @@ export async function GET(request: Request) {
     const machinePaperRows = machinePapers.error ? [] : ((machinePapers.data || []) as {
       id: string; equipment_id: string; kind: string; title: string; paper_no: string | null; issued_on: string | null; expires_on: string | null; file_url: string | null; note: string | null;
     }[]);
+    const present = presentWorkerIds(((attendance.data || []) as { worker_id: string; status: string }[]).map((row) => ({ workerId: row.worker_id, status: row.status })));
+    const visibleOwners = new Set([...gatePersonIds, ...gateMachineIds, project.id, ...present]);
     const papers = [
       ...personPaperRows.map((row) => paperOut(row, row.worker_id)),
       ...machinePaperRows.map((row) => paperOut(row, row.equipment_id)),
       ...((projectPapers.data || []) as { id: string; project_id: string; kind: string; title: string; paper_no: string | null; issued_on: string | null; expires_on: string | null; file_url: string | null; note: string | null }[]).map((row) => paperOut(row, row.project_id)),
-    ];
+    ].filter((paper) => visibleOwners.has(paper.ownerId));
     const people = gatePersonIds.map((id) => {
       const worker = workerOf.get(id);
       const owned = personPaperRows.filter((row) => row.worker_id === id);
       const tracks = TRACKED_PERSON_KINDS.map((kind) => {
-        const paper = owned.find((row) => row.kind === kind) || null;
+        const paper = pickPaperForKind(owned, kind);
         return { kind, status: paperStatus(paper ? { number: paper.paper_no, fileUrl: paper.file_url, expiresOn: paper.expires_on } : null, today) };
       });
       return { id, name: worker?.full_name || "Người", role: worker?.role_title || "", tracks };
@@ -146,12 +151,11 @@ export async function GET(request: Request) {
       const item = equipmentOf.get(id);
       const owned = machinePaperRows.filter((row) => row.equipment_id === id);
       const tracks = TRACKED_MACHINE_KINDS.map((kind) => {
-        const paper = owned.find((row) => row.kind === kind) || null;
+        const paper = pickPaperForKind(owned, kind);
         return { kind, status: paperStatus(paper ? { number: paper.paper_no, fileUrl: paper.file_url, expiresOn: paper.expires_on } : null, today) };
       });
       return { id, code: item?.code || "", name: item?.name || "Máy", tracks };
     });
-    const present = presentWorkerIds(((attendance.data || []) as { worker_id: string; status: string }[]).map((row) => ({ workerId: row.worker_id, status: row.status })));
     const diaryIds = [...new Set(((diaries.data || []) as { task_id: string | null }[]).map((row) => row.task_id).filter(Boolean))] as string[];
     const openIds = ((tasks.data || []) as { id: string; status: string; actual_end: string | null; is_group: boolean }[])
       .filter((row) => !row.is_group && !row.actual_end && row.status !== "Completed" && row.status !== "Closed")
@@ -211,18 +215,9 @@ export async function POST(request: Request) {
       const workerId = String(body?.worker_id || "");
       const paperKind = String(body?.paper_kind || "");
       if (!workerId || !isPersonPaperKind(paperKind)) return jsonError("Chọn người và loại giấy.", 400);
-      const inserted = await gate.supabase.from("worker_safety").insert({
-        worker_id: workerId,
-        title: paperKindLabel(paperKind),
-        kind: paperKind,
-        paper_no: String(body?.paper_no || "").trim() || null,
-        issued_on: String(body?.issued_on || "").slice(0, 10) || null,
-        expires_on: String(body?.expires_on || "").slice(0, 10) || null,
-        file_url: String(body?.file_url || "").trim() || null,
-        note: String(body?.note || "").trim() || null,
-      }).select("id").single();
-      if (inserted.error) return jsonError(missingSql(inserted.error.message) || /kind|paper_no|file_url/i.test(inserted.error.message) ? "Chưa chạy file SQL hồ sơ vào cổng." : inserted.error.message, 400);
-      return NextResponse.json(inserted.data);
+      const saved = await saveOwnedPaper(gate.supabase, "worker_safety", workerId, paperKind, body);
+      if (saved.error) return jsonError(missingSql(saved.error) || /kind|paper_no|file_url/i.test(saved.error) ? "Chưa chạy file SQL hồ sơ vào cổng." : saved.error, 400);
+      return NextResponse.json({ id: saved.id });
     }
     if (!editGate) return jsonError("Admin hiện trường và an toàn mới sửa danh sách vào cổng.", 403);
     const project = code ? await findProject(gate.supabase, code, gate.user.id, gate.access.role, gate.access.duties) : null;
@@ -286,18 +281,9 @@ export async function POST(request: Request) {
       const equipmentId = String(body?.equipment_id || "");
       const paperKind = String(body?.paper_kind || "");
       if (!equipmentId || !isMachinePaperKind(paperKind)) return jsonError("Chọn máy và loại giấy.", 400);
-      const inserted = await gate.supabase.from("machine_papers").insert({
-        equipment_id: equipmentId,
-        kind: paperKind,
-        title: paperKindLabel(paperKind),
-        paper_no: String(body?.paper_no || "").trim() || null,
-        issued_on: String(body?.issued_on || "").slice(0, 10) || null,
-        expires_on: String(body?.expires_on || "").slice(0, 10) || null,
-        file_url: String(body?.file_url || "").trim() || null,
-        note: String(body?.note || "").trim() || null,
-      }).select("id").single();
-      if (inserted.error) return jsonError(missingSql(inserted.error.message) ? "Chưa chạy file SQL hồ sơ vào cổng." : inserted.error.message, 400);
-      return NextResponse.json(inserted.data);
+      const saved = await saveOwnedPaper(gate.supabase, "machine_papers", equipmentId, paperKind, body);
+      if (saved.error) return jsonError(missingSql(saved.error) ? "Chưa chạy file SQL hồ sơ vào cổng." : saved.error, 400);
+      return NextResponse.json({ id: saved.id });
     }
     if (kind === "project_paper" || kind === "project_paper_remove" || kind === "project_paper_file") {
       if (kind === "project_paper_remove") {
@@ -314,18 +300,9 @@ export async function POST(request: Request) {
       }
       const paperKind = String(body?.paper_kind || "");
       if (!isProjectPaperKind(paperKind)) return jsonError("Chọn loại giấy công trình.", 400);
-      const inserted = await gate.supabase.from("project_papers").insert({
-        project_id: project.id,
-        kind: paperKind,
-        title: paperKindLabel(paperKind),
-        paper_no: String(body?.paper_no || "").trim() || null,
-        issued_on: String(body?.issued_on || "").slice(0, 10) || null,
-        expires_on: String(body?.expires_on || "").slice(0, 10) || null,
-        file_url: String(body?.file_url || "").trim() || null,
-        note: String(body?.note || "").trim() || null,
-      }).select("id").single();
-      if (inserted.error) return jsonError(missingSql(inserted.error.message) ? "Chưa chạy file SQL hồ sơ vào cổng." : inserted.error.message, 400);
-      return NextResponse.json(inserted.data);
+      const saved = await saveOwnedPaper(gate.supabase, "project_papers", project.id, paperKind, body);
+      if (saved.error) return jsonError(missingSql(saved.error) ? "Chưa chạy file SQL hồ sơ vào cổng." : saved.error, 400);
+      return NextResponse.json({ id: saved.id });
     }
     if (kind === "fill_day") {
       const date = String(body?.date || "").slice(0, 10);
@@ -358,4 +335,46 @@ export async function POST(request: Request) {
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không lưu được hồ sơ vào cổng.", 400);
   }
+}
+
+async function saveOwnedPaper(
+  supabase: Db,
+  table: "worker_safety" | "machine_papers" | "project_papers",
+  ownerId: string,
+  paperKind: string,
+  body: Record<string, unknown> | null,
+) {
+  const fields = {
+    kind: paperKind,
+    title: paperKindLabel(paperKind),
+    paper_no: String(body?.paper_no || "").trim() || null,
+    issued_on: String(body?.issued_on || "").slice(0, 10) || null,
+    expires_on: String(body?.expires_on || "").slice(0, 10) || null,
+    file_url: String(body?.file_url || "").trim() || null,
+    note: String(body?.note || "").trim() || null,
+  };
+  const listed = table === "worker_safety"
+    ? await supabase.from("worker_safety").select("id, kind, title, issued_on, expires_on, file_url").eq("worker_id", ownerId)
+    : table === "machine_papers"
+      ? await supabase.from("machine_papers").select("id, kind, title, issued_on, expires_on, file_url").eq("equipment_id", ownerId)
+      : await supabase.from("project_papers").select("id, kind, title, issued_on, expires_on, file_url").eq("project_id", ownerId);
+  if (listed.error) return { error: listed.error.message, id: "" };
+  const current = pickPaperForKind((listed.data || []) as { id: string; kind?: string | null; title?: string | null; issued_on?: string | null; expires_on?: string | null; file_url?: string | null }[], paperKind);
+  if (current) {
+    const kept = { ...fields, file_url: keepPaperFile(fields.file_url, current.file_url) };
+    const updated = table === "worker_safety"
+      ? await supabase.from("worker_safety").update(kept).eq("id", current.id).select("id").single()
+      : table === "machine_papers"
+        ? await supabase.from("machine_papers").update(kept).eq("id", current.id).select("id").single()
+        : await supabase.from("project_papers").update(kept).eq("id", current.id).select("id").single();
+    if (updated.error) return { error: updated.error.message, id: "" };
+    return { error: "", id: (updated.data as { id: string }).id };
+  }
+  const inserted = table === "worker_safety"
+    ? await supabase.from("worker_safety").insert({ worker_id: ownerId, ...fields }).select("id").single()
+    : table === "machine_papers"
+      ? await supabase.from("machine_papers").insert({ equipment_id: ownerId, ...fields }).select("id").single()
+      : await supabase.from("project_papers").insert({ project_id: ownerId, ...fields }).select("id").single();
+  if (inserted.error) return { error: inserted.error.message, id: "" };
+  return { error: "", id: (inserted.data as { id: string }).id };
 }

@@ -3,7 +3,7 @@ import { jsonError } from "@/lib/data/field";
 import { requireAnyDuty } from "@/lib/data/people";
 import { assertJournal } from "@/lib/construction/ledger";
 import { payrollDate, payrollFor, payrollJournal, type PayTerms, type WorkDay } from "@/lib/construction/payroll";
-import { canEditPersonPapers, canSeePayrollSafety, isPersonPaperKind, paperKindLabel } from "@/lib/construction/papers";
+import { canEditPersonPapers, canSeePayrollSafety, inferPaperKind, isPersonPaperKind, keepPaperFile, paperKindLabel, pickPaperForKind } from "@/lib/construction/papers";
 import { todayInHoChiMinh, workShift } from "@/lib/construction/rules";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -38,6 +38,7 @@ function watchList(
   journal: string,
   today: string,
   safetyMissing: boolean,
+  seeSafety: boolean,
 ) {
   const notes: { kind: string; text: string }[] = [];
   if (safetyMissing) notes.push({ kind: "sql", text: "Chưa chạy file SQL hồ sơ nhân sự, nên ngày sinh và giấy an toàn chưa hiện." });
@@ -49,7 +50,7 @@ function watchList(
       person.bornOn || safetyMissing ? "" : "ngày sinh",
       person.startedOn ? "" : "ngày vào làm",
       person.basePay ? "" : "mức lương",
-      person.safety.length || safetyMissing ? "" : "giấy an toàn",
+      person.safety.length || safetyMissing || !seeSafety ? "" : "giấy an toàn",
     ].filter(Boolean);
     if (gaps.length) notes.push({ kind: "file", text: `${person.name} thiếu ${gaps.join(", ")}.` });
     if (person.bornOn) {
@@ -152,7 +153,7 @@ export async function GET(request: Request) {
       safety: papers.filter((paper) => paper.worker_id === worker.id).map((paper) => ({
         id: paper.id,
         title: paper.title,
-        kind: paper.kind || "",
+        kind: inferPaperKind(paper.kind, paper.title),
         paperNo: paper.paper_no || "",
         fileUrl: paper.file_url || "",
         issuedOn: paper.issued_on || "",
@@ -173,7 +174,7 @@ export async function GET(request: Request) {
     people: shown,
     total: shown.reduce((sum, row) => sum + row.net, 0),
     journal: book && book.journal_code !== "DANG-GHI" ? book.journal_code : "",
-    watch: watchList(shown, seeSafety ? papers : [], period, book && book.journal_code !== "DANG-GHI" ? book.journal_code : "", todayInHoChiMinh(), Boolean(terms.error) || Boolean(safetyRows.error)),
+    watch: watchList(seeSafety ? people : shown, seeSafety ? papers : [], period, book && book.journal_code !== "DANG-GHI" ? book.journal_code : "", todayInHoChiMinh(), Boolean(terms.error) || Boolean(safetyRows.error), seeSafety),
     canEdit: access.role === "admin" || access.duties.includes("nhan_su") || chief,
     canEditSafety: canEditPersonPapers(access.role, access.duties),
     canSeeSafety: seeSafety,
@@ -253,15 +254,29 @@ export async function POST(request: Request) {
         expires_on: String(body.expires_on || "").slice(0, 10) || null,
         note: String(body.note || "").trim() || null,
       };
-      let inserted = await gate.supabase.from("worker_safety").insert(row).select("id").single();
+      const listed = await gate.supabase.from("worker_safety").select("id, kind, title, issued_on, expires_on, file_url").eq("worker_id", workerId);
+      const owned = (listed.data || []) as { id: string; kind?: string | null; title?: string | null; issued_on?: string | null; expires_on?: string | null; file_url?: string | null }[];
+      const matchKind = inferPaperKind(row.kind, title);
+      const current = listed.error ? null : matchKind ? pickPaperForKind(owned, matchKind) : owned.find((paper) => paper.title === title) || null;
+      const kept = current ? { ...row, file_url: keepPaperFile(row.file_url, current.file_url) } : row;
+      let inserted = current
+        ? await gate.supabase.from("worker_safety").update(kept).eq("id", current.id).select("id").single()
+        : await gate.supabase.from("worker_safety").insert(row).select("id").single();
       if (inserted.error && /kind|paper_no|file_url|schema cache|column/i.test(inserted.error.message)) {
-        inserted = await gate.supabase.from("worker_safety").insert({
-          worker_id: workerId,
-          title,
-          issued_on: row.issued_on,
-          expires_on: row.expires_on,
-          note: row.note,
-        }).select("id").single();
+        inserted = current
+          ? await gate.supabase.from("worker_safety").update({
+            title,
+            issued_on: row.issued_on,
+            expires_on: row.expires_on,
+            note: row.note,
+          }).eq("id", current.id).select("id").single()
+          : await gate.supabase.from("worker_safety").insert({
+            worker_id: workerId,
+            title,
+            issued_on: row.issued_on,
+            expires_on: row.expires_on,
+            note: row.note,
+          }).select("id").single();
         if (!inserted.error) return NextResponse.json({ ...inserted.data, message: "Đã lưu giấy. Chạy file SQL hồ sơ vào cổng để lưu loại giấy và ảnh." });
       }
       if (inserted.error) return jsonError(/schema cache|does not exist/i.test(inserted.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : inserted.error.message, 400);

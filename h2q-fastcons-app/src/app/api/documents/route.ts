@@ -36,11 +36,14 @@ export async function GET(request: Request) {
     }
     if (!found) return NextResponse.json({ rows: [] });
     query = query.eq("project_id", found.id);
+    if (quoteRead) query = query.eq("kind", "tep");
   }
   const { data, error } = await query;
   if (error) return jsonError(error.message, 400);
   const scope = quoteRead ? null : await assignedIds(gate.supabase, gate.user.id);
-  const rows = ((data || []) as { project_id?: string | null }[]).filter((row) => seesProject(scope, row.project_id));
+  const rows = ((data || []) as { project_id?: string | null; kind?: string | null }[])
+    .filter((row) => seesProject(scope, row.project_id))
+    .filter((row) => !quoteRead || row.kind === "tep");
   return NextResponse.json({ rows });
 }
 

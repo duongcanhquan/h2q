@@ -125,7 +125,8 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       {tab === "ho-so" ? (
         <div className="list-rows grid gap-3 lg:grid-cols-2">
           {people.map((person) => (
-            <form key={person.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
+            <article key={person.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+            <form onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
               void send({
@@ -169,8 +170,22 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                 <input name="dossier_note" defaultValue={person.dossier} placeholder="Ghi chú hồ sơ" className={`${field} sm:col-span-2`} disabled={!canEdit} />
               </div>
               {canEdit ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu hồ sơ</button> : null}
+            </form>
               {canSeeSafety ? (
-              <div className="mt-4 border-t border-slate-100 pt-3">
+              <form className="mt-4 border-t border-slate-100 pt-3" onSubmit={(event) => {
+                event.preventDefault();
+                if (!canEditSafety) return;
+                const data = new FormData(event.currentTarget);
+                void send({
+                  kind: "safety",
+                  worker_id: person.id,
+                  paper_kind: data.get("safety_kind"),
+                  paper_no: data.get("safety_no"),
+                  issued_on: data.get("safety_issued"),
+                  expires_on: data.get("safety_expires"),
+                  file_url: paperFiles[person.id] || "",
+                }).then((ok) => { if (ok) setPaperFiles((current) => ({ ...current, [person.id]: "" })); });
+              }}>
                 <h3 className="text-sm font-semibold text-slate-950">Hồ sơ an toàn</h3>
                 {(person.safety || []).map((paper) => (
                   <div key={paper.id} className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
@@ -202,25 +217,12 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                       <p className="text-sm font-medium text-slate-800">Ảnh hoặc file scan</p>
                       <PaperCapture fileUrl={paperFiles[person.id] || ""} disabled={busy} onUploaded={(url) => setPaperFiles((current) => ({ ...current, [person.id]: url }))} />
                     </div>
-                    <button type="button" disabled={busy} className="btn btn-secondary sm:col-span-2" onClick={(event) => {
-                      const form = event.currentTarget.form;
-                      if (!form) return;
-                      const data = new FormData(form);
-                      void send({
-                        kind: "safety",
-                        worker_id: person.id,
-                        paper_kind: data.get("safety_kind"),
-                        paper_no: data.get("safety_no"),
-                        issued_on: data.get("safety_issued"),
-                        expires_on: data.get("safety_expires"),
-                        file_url: paperFiles[person.id] || "",
-                      }).then((ok) => { if (ok) setPaperFiles((current) => ({ ...current, [person.id]: "" })); });
-                    }}>Thêm giấy</button>
+                    <button disabled={busy} className="btn btn-secondary sm:col-span-2">Thêm giấy</button>
                   </div>
                 ) : null}
-              </div>
+              </form>
               ) : null}
-            </form>
+            </article>
           ))}
           {people.length === 0 ? <p className="text-sm text-slate-500">Chưa có nhân sự. Thêm ở Điều hành đội.</p> : null}
         </div>

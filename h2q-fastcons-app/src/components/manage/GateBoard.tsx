@@ -341,8 +341,9 @@ export function GateBoard() {
       {tab === "theo-ngay" && !loading ? (
         <div className="space-y-4">
           {canEditGate ? (
-            <button type="button" disabled={busy} className="btn btn-primary" onClick={() => void send({ kind: "fill_day" }, "Đã lấy việc, người và xe trong ngày.")}>Lấy việc và người trong ngày</button>
+            <button type="button" disabled={busy} className="btn btn-primary" onClick={() => void send({ kind: "fill_day" }, "Đã lấy xe đang vào cổng.")}>Lấy xe vào cổng trong ngày</button>
           ) : null}
+          <p className="text-sm text-slate-700">Hạng mục lấy từ nhật ký trong ngày. Người có mặt lấy từ chấm công. Nút trên chỉ điền xe đang nằm trong danh sách vào cổng.</p>
           <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <h2 className="font-semibold text-slate-950">Hạng mục trong ngày</h2>
             {dayTasks.map((task) => <p key={task.id} className="mt-2 text-sm text-slate-800">{task.code} · {task.subject}</p>)}

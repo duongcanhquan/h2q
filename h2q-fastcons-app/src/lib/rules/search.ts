@@ -23,11 +23,27 @@ function hit(id: string, tab: RuleTabId, title: string, detail: string): SearchH
   return { id, tab, title, detail };
 }
 
+export function searchJumpId(hit: SearchHit): string {
+  if (hit.id.startsWith("file-")) return "tai-file";
+  if (hit.id.startsWith("tab-")) return `tab-${hit.tab}`;
+  return hit.id;
+}
+
 export function searchRules(query: string): SearchHit[] {
   const q = fold(query);
   if (!q) return [];
   const hits: SearchHit[] = [];
-  const numeric = /^\d+$/.test(q) ? Number(q) : null;
+  const numbered = q.match(/^(?:loi|nhom|tham hoa)\s*(\d+)$/);
+  const numeric = /^\d+$/.test(q) ? Number(q) : numbered ? Number(numbered[1]) : null;
+  const numberedKind = numbered
+    ? numbered[0].startsWith("loi")
+      ? "loi"
+      : numbered[0].startsWith("nhom")
+        ? "nhom"
+        : "tham"
+    : numeric != null
+      ? "bare"
+      : null;
 
   for (const tab of RULE_TABS) {
     if (fold(`${tab.label} ${tab.hint} ${tab.doc}`).includes(q)) {
@@ -48,20 +64,23 @@ export function searchRules(query: string): SearchHit[] {
   }
 
   for (const group of GROUPS) {
-    if (fold(`nhom ${group.id} ${group.name} ${group.ref}`).includes(q)) {
+    const named = numberedKind === "nhom" || numberedKind === "bare";
+    if ((named && group.id === numeric) || (!named && fold(`nhom ${group.id} ${group.name} ${group.ref}`).includes(q))) {
       hits.push(hit(`nhom-${group.id}`, "loi", `Nhóm ${group.id}: ${group.name}`, group.ref));
     }
   }
 
   for (const row of VIOLATIONS) {
     const blob = fold(`${row.stt} ${row.title} ${row.capa} ${row.points}`);
-    if ((numeric != null && (row.stt === numeric || String(row.stt).includes(q))) || blob.includes(q)) {
+    const named = numberedKind === "loi" || numberedKind === "bare";
+    if ((named && row.stt === numeric) || (!named && blob.includes(q))) {
       hits.push(hit(`loi-${row.stt}`, "loi", `Lỗi ${row.stt} · ${row.points} điểm`, row.title));
     }
   }
 
   for (const row of DISASTERS) {
-    if (fold(`${row.id} ${row.title} tham hoa the ${row.card}`).includes(q) || (numeric != null && row.id === numeric)) {
+    const named = numberedKind === "tham" || numberedKind === "bare";
+    if ((named && row.id === numeric) || (!named && fold(`${row.id} ${row.title} tham hoa the ${row.card}`).includes(q))) {
       hits.push(hit(`tham-hoa-${row.id}`, "the", `Thảm họa ${row.id}`, row.title));
     }
   }

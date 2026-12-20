@@ -9,6 +9,8 @@ import {
   requireUser,
 } from "@/lib/data/field";
 import { evaluateGeofence } from "@/lib/geo/geofence";
+import { dayLabour } from "@/lib/construction/chart-series";
+import { presentWorkerIds } from "@/lib/construction/papers";
 import type { DiaryRecord, ProjectRecord } from "@/lib/supabase/database.types";
 import type { SiteDiaryPayload } from "@/lib/domain/types";
 
@@ -90,6 +92,22 @@ export async function GET(request: Request) {
     if (row.remedy_note) day.remedies.push(row.remedy_note);
     if (!all) day.photos.push(...(row.image_urls || []));
     days.set(key, day);
+  }
+  const dates = [...days.keys()];
+  if (dates.length) {
+    const stamps = await gate.supabase.from("attendance").select("work_date, worker_id, status").eq("project_id", project.id).in("work_date", dates);
+    if (!stamps.error) {
+      const presentByDate = new Map<string, { workerId: string; status: string }[]>();
+      for (const row of (stamps.data || []) as { work_date: string; worker_id: string; status: string }[]) {
+        const key = String(row.work_date).slice(0, 10);
+        const list = presentByDate.get(key) || [];
+        list.push({ workerId: row.worker_id, status: row.status });
+        presentByDate.set(key, list);
+      }
+      for (const day of days.values()) {
+        day.labour = dayLabour(day.labour, presentWorkerIds(presentByDate.get(day.date) || []).length);
+      }
+    }
   }
   const report = [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
   const daysOut = all

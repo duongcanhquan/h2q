@@ -21,7 +21,7 @@ import {
 import { CATALOG_NOTES, DISASTERS, GLOSSARY, GROUPS, REPEAT_RULES, VIOLATIONS } from "@/lib/rules/catalog";
 import { filesForTab } from "@/lib/rules/files";
 import { MEIKO_SECTIONS, MISSING_DOCS, RULE_TABS, type RuleTabId } from "@/lib/rules/meiko";
-import { searchRules } from "@/lib/rules/search";
+import { searchJumpId, searchRules } from "@/lib/rules/search";
 import { tocForTab } from "@/lib/rules/toc";
 import { RuleArt } from "@/components/rules/RuleArt";
 import { RuleCards, ScoreMeters } from "@/components/rules/RuleCards";
@@ -109,6 +109,20 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
   const files = filesForTab(tab);
   const TabIcon = TAB_ICON[tab];
 
+  function scrollToId(id: string) {
+    let tries = 0;
+    const tick = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      tries += 1;
+      if (tries < 16) window.setTimeout(tick, 50);
+    };
+    tick();
+  }
+
   function go(next: RuleTabId, anchor?: string) {
     setTab(next);
     setQuery("");
@@ -120,20 +134,13 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
       if (row) setOpenGroup(row.groupId);
     }
     if (anchor?.startsWith("nhom-")) setOpenGroup(Number(anchor.slice(5)));
-    if (anchor?.startsWith("file-")) {
-      window.setTimeout(() => document.getElementById("tai-file")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-      return;
-    }
-    if (anchor) {
-      window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    if (anchor) scrollToId(anchor);
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function jump(id: string) {
     setTocOpen(false);
-    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+    scrollToId(id);
   }
 
   return (
@@ -162,20 +169,24 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
             <input
               className="field min-h-12 !pl-11 text-base"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setTocOpen(false);
+                setFileOpen(false);
+              }}
               placeholder="Tìm: dây an toàn, lỗi 60, Z2701, giấy phép lửa…"
             />
           </span>
         </label>
         {query.trim() ? (
-          <div className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
+          <div className="absolute z-[60] mt-1 max-h-80 w-full overflow-auto rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
             <p className="px-2 py-1 text-sm font-semibold text-slate-800">{hits.length ? `${hits.length} kết quả` : "Không thấy nội dung khớp"}</p>
             {hits.map((hit) => (
               <button
                 key={hit.id}
                 type="button"
                 className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-[#FFF7ED]"
-                onClick={() => go(hit.tab, hit.id)}
+                onClick={() => go(hit.tab, searchJumpId(hit))}
               >
                 <Search className="mt-0.5 size-4 shrink-0 text-[#9A3412]" />
                 <span>
@@ -226,7 +237,7 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-4">
-          <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <section id={`tab-${tab}`} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <div className="flex items-start gap-3">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFF7ED] text-[#9A3412]">
                 <TabIcon className="size-6" />

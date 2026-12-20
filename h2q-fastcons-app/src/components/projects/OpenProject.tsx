@@ -107,6 +107,7 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
       if (!response.ok || !data.code) throw new ApiError(data.message || "Không mở được công trình.", response.status);
       invalidate("/api/projects");
       invalidate("/api/surveys");
+      let uploadFailed = false;
       for (const file of files) {
         const slim = await prepareDocumentFile(file);
         const body = new FormData();
@@ -118,7 +119,12 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
         if (!uploaded.ok) {
           const failed = (await uploaded.json().catch(() => ({}))) as { message?: string };
           setError(failed.message || "Công trình đã mở nhưng chưa lưu được file kỹ thuật.");
+          uploadFailed = true;
         }
+      }
+      if (uploadFailed) {
+        setBusy(false);
+        return;
       }
       if (data.survey?.id) {
         router.push(`/surveys/${data.survey.id}`);

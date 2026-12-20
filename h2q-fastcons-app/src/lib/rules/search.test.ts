@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { DISASTERS, GROUPS, VIOLATIONS } from "./catalog.ts";
 import { MEIKO_SECTIONS } from "./meiko.ts";
 import { isPublicPath } from "./public-path.ts";
-import { searchRules } from "./search.ts";
+import { searchJumpId, searchRules } from "./search.ts";
 import { canOpenPath } from "../construction/duties.ts";
 
 test("danh mục đủ 264 lỗi, 16 nhóm, 15 thảm họa", () => {
@@ -20,6 +20,13 @@ test("tìm dây an toàn, số lỗi 60 và mã Z2701", () => {
   assert.ok(harness.some((hit) => hit.tab === "loi" && hit.id === "loi-60" && hit.detail.includes("dây an toàn")));
   const sixty = searchRules("60");
   assert.ok(sixty.some((hit) => hit.tab === "loi" && hit.id === "loi-60"));
+  const named = searchRules("lỗi 60");
+  assert.ok(named.some((hit) => hit.tab === "loi" && hit.id === "loi-60"));
+  assert.equal(named.find((hit) => hit.id === "loi-60")?.title.includes("Lỗi 60"), true);
+  assert.equal(searchRules("loi").some((hit) => hit.id === "loi-1"), false);
+  assert.deepEqual(sixty.filter((hit) => hit.id.startsWith("loi-")).map((hit) => hit.id), ["loi-60"]);
+  assert.equal(searchRules("1").some((hit) => hit.id === "loi-10"), false);
+  assert.deepEqual(searchRules("nhóm 1").filter((hit) => hit.id.startsWith("nhom-")).map((hit) => hit.id), ["nhom-1"]);
   const fire = searchRules("Z2701");
   assert.ok(fire.some((hit) => hit.tab === "lua"));
 });
@@ -32,6 +39,19 @@ test("Z2703 đủ 22 bước trên tab vào nhà máy", () => {
   assert.equal(section?.items[21]?.title.startsWith("22."), true);
   const last = searchRules("làm thủ tục thanh toán");
   assert.ok(last.some((hit) => hit.tab === "vao" && hit.id === "meiko-z2703-buoc-b22"));
+});
+
+test("bấm kết quả tìm tab thì nhảy về đầu mục, file thì nhảy về chỗ tải", () => {
+  const tabHit = searchRules("Vào nhà máy").find((hit) => hit.id === "tab-vao");
+  assert.ok(tabHit);
+  assert.equal(searchJumpId(tabHit!), "tab-vao");
+  const fileHit = searchRules("Z0810").find((hit) => hit.id.startsWith("file-"));
+  assert.ok(fileHit);
+  assert.equal(searchJumpId(fileHit!), "tai-file");
+  const loi = searchRules("dây an toàn").find((hit) => hit.id === "loi-60");
+  assert.ok(loi);
+  assert.equal(searchJumpId(loi!), "loi-60");
+  assert.equal(loi!.detail.includes("dây an toàn"), true);
 });
 
 test("trang quy định mở khi chưa đăng nhập và mọi ô quyền", () => {

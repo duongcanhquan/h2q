@@ -44,7 +44,7 @@ export async function GET(_request: Request, { params }: Params) {
         ? supabase.from("projects").select("code").eq("id", survey.project_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
       survey.project_id && viewer.canQuote && !fieldOnly
-        ? supabase.from("documents").select("id, title, file_url, kind, taken_on").eq("project_id", survey.project_id).in("kind", ["tep", "hoa_don"]).order("taken_on", { ascending: false }).limit(40)
+        ? supabase.from("documents").select("id, title, file_url, kind, taken_on").eq("project_id", survey.project_id).eq("kind", "tep").order("taken_on", { ascending: false }).limit(40)
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (photos.error) return jsonError(photos.error.message, 400);

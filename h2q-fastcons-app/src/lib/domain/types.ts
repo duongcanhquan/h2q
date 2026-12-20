@@ -49,6 +49,7 @@ export type TaskRow = {
   subject: string;
   parent_task?: string | null;
   status?: string;
+  actual_end?: string | null;
   progress?: number;
   is_group?: number;
   boq_items?: BoqItemRow[];

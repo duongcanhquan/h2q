@@ -37,7 +37,7 @@ export async function GET(_request: Request, { params }: Params) {
   const [taskRes, boqRes, slipRes] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, code, subject, parent_id, is_group, status")
+      .select("id, code, subject, parent_id, is_group, status, actual_end")
       .eq("project_id", row.id)
       .order("code"),
     supabase
@@ -66,6 +66,7 @@ export async function GET(_request: Request, { params }: Params) {
     subject: task.subject,
     parent_task: task.parent_id,
     status: task.status,
+    actual_end: task.actual_end,
     is_group: task.is_group ? 1 : 0,
     boq_items: boqRows.filter((item) => item.task === task.id),
   }));

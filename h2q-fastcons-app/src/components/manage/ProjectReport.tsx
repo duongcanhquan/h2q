@@ -10,7 +10,7 @@ import { DayColumns, SplitMeter } from "@/components/ui/charts";
 
 type Line = { task: string; note: string };
 type Day = { date: string; lines: Line[]; issues: string[]; labour?: number };
-type Task = { name: string; subject: string; status?: string; is_group?: number };
+type Task = { name: string; subject: string; status?: string; actual_end?: string | null; is_group?: number };
 type Boq = { planned_qty?: number; rate?: number; executed_qty?: number; actual_qty?: number };
 
 export function ProjectReport({ code }: { code: string }) {
@@ -96,8 +96,9 @@ export function ProjectReport({ code }: { code: string }) {
 
   const openIssues = days.flatMap((day) => day.issues.map((text) => ({ date: day.date, text })));
   const split = taskSplit(tasks);
-  const active = tasks.filter((task) => !task.is_group && task.status !== "Completed" && task.status !== "Closed");
+  const active = tasks.filter((task) => !task.is_group && !task.actual_end && task.status !== "Completed" && task.status !== "Closed");
   const planned = valueProgress(boq);
+  const hasRates = boq.some((item) => Number(item.rate) > 0);
   const bars = dayBars(days);
   const shownActive = active.slice(0, 16);
   const shownIssues = openIssues.slice(0, 12);
@@ -108,7 +109,7 @@ export function ProjectReport({ code }: { code: string }) {
         <article className="rounded-2xl bg-[#0F172A] p-4 text-white">
           <p className="text-xs font-semibold tracking-wide text-slate-300 uppercase">Khối lượng đã làm</p>
           <p className="mt-2 text-4xl font-semibold">{planned === null ? "—" : `${planned}%`}</p>
-          <p className="mt-2 text-sm leading-6 text-slate-300">{planned === null ? "Chưa có đơn giá dự toán để tính." : "Theo giá trị dự toán, phần đã thực hiện."}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-300">{planned === null ? "Chưa có khối lượng dự toán để tính." : hasRates ? "Theo giá trị dự toán, phần đã thực hiện." : "Theo khối lượng dự toán, phần đã thực hiện."}</p>
         </article>
         <SplitMeter title="Hạng mục" done={split.done} open={split.open} />
       </section>
