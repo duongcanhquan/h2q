@@ -5,7 +5,7 @@ export default function UsersPage() {
   return (
     <AppShell
       title="Người dùng"
-      subtitle="Danh sách, thêm người và phân quyền."
+      subtitle="Nhân sự công ty, tài khoản và phân quyền."
       wide
     >
       <UserAdmin />

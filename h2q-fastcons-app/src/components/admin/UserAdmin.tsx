@@ -11,57 +11,57 @@ import {
   roleFromProjectChecks,
   toggleDuty,
   type MemberRole,
+  type StaffRow,
 } from "@/lib/construction/user-admin";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
-type Person = {
-  id: string;
-  email: string;
-  full_name: string;
-  app_role: MemberRole;
-  can_quote: boolean;
-  duties: Duty[];
-  assignments: { project_id: string; member_role: MemberRole }[];
-};
-
 type Project = { id: string; code: string; name: string };
-
 type Tab = 0 | 1 | 2;
 
 const TABS = ["Người dùng", "Thêm người", "Phân quyền"] as const;
-
-const fieldClass =
-  "min-h-12 w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 text-base outline-none ring-amber-500 focus:border-amber-500 focus:ring-2";
-
 const ALL_DUTIES = [...DUTY_IDS];
+const fieldClass =
+  "min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm outline-none ring-amber-500 focus:border-amber-500 focus:ring-2";
 
 function blankForm() {
   return {
     email: "",
     password: "",
     full_name: "",
+    phone: "",
+    address: "",
+    id_no: "",
+    role_title: "",
     app_role: "engineer" as MemberRole,
     duties: ["thi_cong"] as Duty[],
     assigned: {} as Record<string, MemberRole | "">,
   };
 }
 
-function formFromPerson(person: Person) {
+function formFromPerson(person: StaffRow) {
   const assigned: Record<string, MemberRole | ""> = {};
   for (const row of person.assignments) assigned[row.project_id] = row.member_role;
   return {
     email: person.email,
     password: "",
     full_name: person.full_name,
+    phone: person.phone,
+    address: person.address,
+    id_no: person.id_no,
+    role_title: person.role_title,
     app_role: person.app_role,
     duties: person.app_role === "admin" ? ALL_DUTIES : person.duties || [],
     assigned,
   };
 }
 
+function dash(value: string) {
+  return value || "—";
+}
+
 export function UserAdmin() {
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<StaffRow[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [me, setMe] = useState("");
   const [actor, setActor] = useState("");
@@ -74,25 +74,26 @@ export function UserAdmin() {
   const [form, setForm] = useState(blankForm());
 
   const shown = useMemo(() => filterPeople(people, query), [people, query]);
+  const loginPeople = useMemo(() => shown.filter((row) => row.has_login), [shown]);
   const person = people.find((row) => row.id === picked) || null;
-  const lockedAdmin = Boolean(person && actor !== "admin" && person.app_role === "admin");
-  const lockedSelf = Boolean(person && actor !== "admin" && person.id === me);
+  const lockedAdmin = Boolean(person && actor !== "admin" && person.app_role === "admin" && person.has_login);
+  const lockedSelf = Boolean(person && actor !== "admin" && person.profile_id === me);
 
   async function reload() {
     const response = await fetch("/api/admin/users", { credentials: "include" });
     const data = (await response.json().catch(() => ({}))) as {
       message?: string;
-      users?: Person[];
+      staff?: StaffRow[];
       projects?: Project[];
       me?: string;
       actor?: string;
     };
     if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
-    setPeople(data.users || []);
+    setPeople(data.staff || []);
     setProjects(data.projects || []);
     setMe(data.me || "");
     setActor(data.actor || "");
-    return data.users || [];
+    return data.staff || [];
   }
 
   useEffect(() => {
@@ -104,17 +105,11 @@ export function UserAdmin() {
     return () => window.clearTimeout(t);
   }, []);
 
-  function openRights(next: Person) {
+  function pickPerson(next: StaffRow, nextTab?: Tab) {
     setPicked(next.id);
     setForm(formFromPerson(next));
     setError("");
-    setTab(2);
-  }
-
-  function pickPerson(next: Person) {
-    setPicked(next.id);
-    setForm(formFromPerson(next));
-    setError("");
+    if (nextTab != null) setTab(nextTab);
   }
 
   function setProjectCheck(projectId: string, key: "enter" | "field" | "books", on: boolean) {
@@ -131,13 +126,17 @@ export function UserAdmin() {
   }
 
   async function savePerson(kind: "new" | "edit") {
-    if (kind === "edit" && !window.confirm("Lưu thay đổi tài khoản này?")) return;
+    if (kind === "edit" && !window.confirm("Lưu thay đổi người này?")) return;
     setSaving(true);
     setError("");
     const payload = {
       email: form.email.trim(),
       password: form.password,
       full_name: form.full_name.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      id_no: form.id_no.trim(),
+      role_title: form.role_title.trim(),
       app_role: form.app_role === "admin" ? "admin" : "engineer",
       duties: form.app_role === "admin" ? ALL_DUTIES : form.duties,
       assignments: kind === "new" ? [] : assignmentsFromAssigned(form.assigned),
@@ -152,15 +151,16 @@ export function UserAdmin() {
       });
       const data = (await response.json().catch(() => ({}))) as { message?: string; id?: string };
       if (!response.ok) throw new ApiError(data.message || "Không lưu được.", response.status);
-      const users = await reload();
+      const staff = await reload();
+      const saved = staff.find((row) => row.id === data.id) || staff.find((row) => row.full_name === payload.full_name);
       if (kind === "new") {
-        const created = users.find((row) => row.id === data.id) || users.find((row) => row.email === payload.email.toLowerCase());
         setForm(blankForm());
-        if (created) openRights(created);
+        if (saved?.has_login) pickPerson(saved, 2);
+        else if (saved) pickPerson(saved, 0);
         else setTab(0);
-      } else if (picked) {
-        const saved = users.find((row) => row.id === picked);
-        if (saved) setForm(formFromPerson(saved));
+      } else if (saved) {
+        setForm(formFromPerson(saved));
+        setPicked(saved.id);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không lưu được.");
@@ -169,20 +169,9 @@ export function UserAdmin() {
     }
   }
 
-  async function onCreate(event: FormEvent) {
-    event.preventDefault();
-    await savePerson("new");
-  }
-
-  async function onSaveRights(event: FormEvent) {
-    event.preventDefault();
-    if (!picked) return;
-    await savePerson("edit");
-  }
-
   async function onDelete() {
-    if (!picked) return;
-    if (!window.confirm(`Xóa tài khoản ${person?.email || ""}?`)) return;
+    if (!picked || !person?.has_login) return;
+    if (!window.confirm(`Xóa tài khoản ${person.email || person.full_name}? Hồ sơ nhân sự vẫn giữ.`)) return;
     setSaving(true);
     setError("");
     try {
@@ -207,8 +196,33 @@ export function UserAdmin() {
     );
   }
 
+  const identityFields = (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-slate-600">Họ tên</span>
+        <input className={fieldClass} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-slate-600">Vị trí</span>
+        <input className={fieldClass} value={form.role_title} onChange={(e) => setForm({ ...form, role_title: e.target.value })} />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-slate-600">Điện thoại</span>
+        <input className={fieldClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-slate-600">CCCD</span>
+        <input className={fieldClass} value={form.id_no} onChange={(e) => setForm({ ...form, id_no: e.target.value })} />
+      </label>
+      <label className="block space-y-1 sm:col-span-2">
+        <span className="text-xs font-medium text-slate-600">Địa chỉ</span>
+        <input className={fieldClass} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+      </label>
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error ? <ErrorBanner message={error} /> : null}
       <div role="tablist" className="desk-tabs">
         {TABS.map((label, at) => (
@@ -221,8 +235,11 @@ export function UserAdmin() {
             onClick={() => {
               setTab(at as Tab);
               setError("");
-              if (at === 1) setForm(blankForm());
-              if (at === 2 && picked) {
+              if (at === 1) {
+                setForm(blankForm());
+                setPicked(null);
+              }
+              if (at !== 1 && picked) {
                 const current = people.find((row) => row.id === picked);
                 if (current) setForm(formFromPerson(current));
               }
@@ -235,207 +252,227 @@ export function UserAdmin() {
 
       {tab === 0 ? (
         <section role="tabpanel" className="space-y-3">
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Tìm người</span>
-            <input
-              className={fieldClass}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tên hoặc email"
-            />
-          </label>
-          <p className="text-sm text-slate-600">{shown.length} người</p>
-          {shown.length === 0 ? <p className="text-sm text-slate-500">Không thấy người khớp.</p> : null}
-          <ul className="list-rows space-y-2">
-            {shown.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  onClick={() => openRights(row)}
-                  className="flex min-h-14 w-full flex-col gap-1 rounded-2xl px-4 py-3 text-left ring-1 ring-slate-200"
-                >
-                  <span className="font-semibold text-slate-900">
-                    {row.full_name}
-                    {row.id === me ? " · bạn" : ""}
-                  </span>
-                  <span className="text-sm text-slate-500">{row.email}</span>
-                  <span className="text-sm text-slate-700">{dutySummary(row.app_role, row.duties || [])}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[12rem] flex-1 space-y-1">
+              <span className="text-xs font-medium text-slate-600">Tìm người</span>
+              <input className={fieldClass} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên, điện thoại, CCCD, vị trí" />
+            </label>
+            <p className="pb-2 text-sm text-slate-600">{shown.length} người</p>
+          </div>
+          <div className={`grid items-start gap-3 ${person ? "xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]" : ""}`}>
+            <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Tên</th>
+                    <th className="px-3 py-2 font-semibold">Điện thoại</th>
+                    <th className="px-3 py-2 font-semibold">Địa chỉ</th>
+                    <th className="px-3 py-2 font-semibold">CCCD</th>
+                    <th className="px-3 py-2 font-semibold">Vị trí</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => (
+                    <tr key={row.id} className={`cursor-pointer border-t border-slate-100 ${picked === row.id ? "bg-amber-50" : ""}`} onClick={() => pickPerson(row)}>
+                      <td className="px-3 py-2 font-medium text-slate-900" data-label="Tên">
+                        {row.full_name}
+                        {row.profile_id === me ? " · bạn" : ""}
+                        {row.has_login ? "" : " · chưa đăng nhập"}
+                      </td>
+                      <td className="px-3 py-2" data-label="Điện thoại">{dash(row.phone)}</td>
+                      <td className="px-3 py-2" data-label="Địa chỉ">{dash(row.address)}</td>
+                      <td className="px-3 py-2" data-label="CCCD">{dash(row.id_no)}</td>
+                      <td className="px-3 py-2" data-label="Vị trí">{dash(row.role_title)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {person ? (
+              <form
+                onSubmit={(event: FormEvent) => {
+                  event.preventDefault();
+                  void savePerson("edit");
+                }}
+                className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
+              >
+                <h3 className="font-semibold text-slate-900">{person.full_name}</h3>
+                {lockedAdmin || lockedSelf ? (
+                  <p className="text-sm text-slate-600">{lockedAdmin ? "Nhân sự không sửa tài khoản giám đốc." : "Nhân sự không tự sửa hồ sơ của chính mình."}</p>
+                ) : (
+                  <>
+                    {identityFields}
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-slate-600">Email đăng nhập</span>
+                      <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Để trống nếu chưa cần vào app" />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-slate-600">{person.has_login ? "Mật khẩu mới" : "Mật khẩu nếu tạo đăng nhập"}</span>
+                      <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={person.has_login ? "Để trống nếu giữ mật khẩu cũ" : "Ít nhất 6 ký tự"} />
+                    </label>
+                    <button type="submit" disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 text-sm font-semibold text-slate-900 disabled:opacity-60">
+                      {saving ? "Đang lưu…" : "Lưu"}
+                    </button>
+                    {person.has_login ? (
+                      <button type="button" onClick={() => pickPerson(person, 2)} className="flex min-h-11 w-full items-center justify-center rounded-xl text-sm font-semibold text-slate-700 ring-1 ring-slate-200">
+                        Phân quyền
+                      </button>
+                    ) : null}
+                  </>
+                )}
+              </form>
+            ) : null}
+          </div>
         </section>
       ) : null}
 
       {tab === 1 ? (
-        <form role="tabpanel" onSubmit={onCreate} className="space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <h3 className="text-lg font-semibold text-slate-900">Tài khoản mới</h3>
-          <p className="text-sm text-slate-600">Điền họ tên, email và mật khẩu. Lưu xong sẽ sang Phân quyền để tích việc và công trình.</p>
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Họ tên</span>
-            <input className={fieldClass} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Email</span>
-            <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          </label>
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Mật khẩu</span>
-            <input
-              className={fieldClass}
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              required
-              placeholder="Ít nhất 6 ký tự"
-            />
-          </label>
-          <button type="submit" disabled={saving} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-amber-500 font-semibold text-slate-900 disabled:opacity-60">
-            {saving ? "Đang lưu…" : "Tạo tài khoản"}
+        <form
+          role="tabpanel"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void savePerson("new");
+          }}
+          className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
+        >
+          <h3 className="font-semibold text-slate-900">Thêm người</h3>
+          <p className="text-sm text-slate-600">Họ tên bắt buộc. Email và mật khẩu chỉ điền khi người đó cần vào app.</p>
+          {identityFields}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-600">Email đăng nhập</span>
+              <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-600">Mật khẩu</span>
+              <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Ít nhất 6 ký tự nếu có email" />
+            </label>
+          </div>
+          <button type="submit" disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 text-sm font-semibold text-slate-900 disabled:opacity-60">
+            {saving ? "Đang lưu…" : "Lưu người"}
           </button>
         </form>
       ) : null}
 
       {tab === 2 ? (
-        <section role="tabpanel" className="space-y-4">
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">Chọn người để sửa</span>
-            <input
-              className={fieldClass}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tên hoặc email"
-            />
-          </label>
-          <ul className="list-rows max-h-64 space-y-2 overflow-y-auto">
-            {shown.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  onClick={() => pickPerson(row)}
-                  className={`flex min-h-12 w-full flex-col gap-1 rounded-2xl px-4 py-3 text-left ring-1 ${picked === row.id ? "bg-amber-50 ring-amber-400" : "ring-slate-200"}`}
-                >
-                  <span className="font-semibold text-slate-900">{row.full_name}</span>
-                  <span className="text-sm text-slate-500">{row.email}</span>
-                  <span className="text-sm text-slate-700">{dutySummary(row.app_role, row.duties || [])}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {!person ? <p className="text-sm text-slate-500">Chọn một người trong danh sách để đổi quyền hoặc sửa tài khoản.</p> : null}
-
-          {person && (lockedAdmin || lockedSelf) ? (
-            <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <section role="tabpanel" className="grid items-start gap-3 xl:grid-cols-[minmax(14rem,0.7fr)_minmax(0,1.3fr)]">
+          <div className="space-y-2">
+            <input className={fieldClass} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm người có tài khoản" />
+            <ul className="max-h-[28rem] space-y-1 overflow-y-auto">
+              {loginPeople.map((row) => (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    onClick={() => pickPerson(row)}
+                    className={`flex min-h-11 w-full flex-col rounded-xl px-3 py-2 text-left text-sm ring-1 ${picked === row.id ? "bg-amber-50 ring-amber-400" : "ring-slate-200"}`}
+                  >
+                    <span className="font-semibold text-slate-900">{row.full_name}</span>
+                    <span className="text-xs text-slate-500">{row.email || dutySummary(row.app_role, row.duties || [])}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {!person || !person.has_login ? (
+            <p className="text-sm text-slate-500">Chọn người đã có tài khoản để đổi quyền.</p>
+          ) : lockedAdmin || lockedSelf ? (
+            <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">
               {lockedAdmin ? "Nhân sự không sửa tài khoản giám đốc." : "Nhân sự không tự sửa quyền của chính mình."}
             </p>
-          ) : null}
-
-          {person && !lockedAdmin && !lockedSelf ? (
-            <form onSubmit={onSaveRights} className="space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <h3 className="text-lg font-semibold text-slate-900">Sửa {person.full_name}</h3>
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-slate-700">Họ tên</span>
-                <input className={fieldClass} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-slate-700">Email</span>
-                <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-slate-700">Mật khẩu mới</span>
-                <input
-                  className={fieldClass}
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Để trống nếu giữ mật khẩu cũ"
-                />
-              </label>
+          ) : (
+            <form
+              onSubmit={(event: FormEvent) => {
+                event.preventDefault();
+                void savePerson("edit");
+              }}
+              className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
+            >
+              <h3 className="font-semibold text-slate-900">Quyền của {person.full_name}</h3>
+              {identityFields}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-slate-600">Email</span>
+                  <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-slate-600">Mật khẩu mới</span>
+                  <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Để trống nếu giữ mật khẩu cũ" />
+                </label>
+              </div>
               {actor === "admin" ? (
-                <label className="flex min-h-12 items-start gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
+                <label className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm text-white">
                   <input
                     type="checkbox"
-                    className="mt-1 size-5"
+                    className="size-4"
                     checked={form.app_role === "admin"}
                     onChange={(e) => {
                       const admin = e.target.checked;
-                      setForm({
-                        ...form,
-                        app_role: admin ? "admin" : "engineer",
-                        duties: admin ? ALL_DUTIES : form.duties,
-                      });
+                      setForm({ ...form, app_role: admin ? "admin" : "engineer", duties: admin ? ALL_DUTIES : form.duties });
                     }}
                   />
-                  <span>Giám đốc. Thấy và kiểm soát mọi phần. Bỏ ô này thì chỉ còn các chức năng được tích bên dưới.</span>
+                  Giám đốc
                 </label>
               ) : null}
-              <fieldset className="space-y-3">
-                <legend className="text-sm font-medium text-slate-700">Chức năng được làm</legend>
-                {DUTY_GROUPS.map((group) => (
-                  <div key={group.group} className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3">
-                    <p className="text-sm font-semibold text-slate-900">{group.group}</p>
-                    {group.items.map((item) => (
-                      <label key={item.id} className="flex min-h-12 items-start gap-3 text-sm text-slate-700">
-                        <input
-                          type="checkbox"
-                          className="mt-1 size-5"
-                          checked={form.app_role === "admin" || form.duties.includes(item.id)}
-                          onChange={(e) => {
-                            if (form.app_role === "admin") {
-                              setError("Giám đốc đang mở mọi chức năng. Bỏ ô Giám đốc nếu muốn chọn từng chức năng.");
-                              return;
-                            }
-                            setForm({ ...form, duties: toggleDuty(form.duties, item.id, e.target.checked) });
-                          }}
-                        />
-                        <span>
-                          <span className="font-medium text-slate-900">{item.label}</span>
-                          <span className="mt-0.5 block text-slate-600">{item.detail}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {DUTY_GROUPS.flatMap((group) => group.items).map((item) => (
+                  <label key={item.id} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm text-slate-800">
+                    <input
+                      type="checkbox"
+                      className="size-4"
+                      checked={form.app_role === "admin" || form.duties.includes(item.id)}
+                      onChange={(e) => {
+                        if (form.app_role === "admin") {
+                          setError("Bỏ ô Giám đốc nếu muốn chọn từng chức năng.");
+                          return;
+                        }
+                        setForm({ ...form, duties: toggleDuty(form.duties, item.id, e.target.checked) });
+                      }}
+                    />
+                    {item.label}
+                  </label>
                 ))}
-              </fieldset>
-              <fieldset className="space-y-3">
-                <legend className="text-sm font-medium text-slate-700">Công trình được vào</legend>
-                {projects.length === 0 ? <p className="text-sm text-slate-500">Chưa có công trình.</p> : null}
-                {projects.map((project) => {
-                  const checks = projectChecks(form.assigned[project.id] || "");
-                  return (
-                    <div key={project.id} className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3">
-                      <p className="text-sm font-semibold text-slate-900">
-                        {project.code} · {project.name}
-                      </p>
-                      <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
-                        <input type="checkbox" className="size-5" checked={checks.enter} onChange={(e) => setProjectCheck(project.id, "enter", e.target.checked)} />
-                        Được vào
-                      </label>
-                      <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
-                        <input type="checkbox" className="size-5" checked={checks.field} onChange={(e) => setProjectCheck(project.id, "field", e.target.checked)} />
-                        Phụ trách hiện trường
-                      </label>
-                      <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
-                        <input type="checkbox" className="size-5" checked={checks.books} onChange={(e) => setProjectCheck(project.id, "books", e.target.checked)} />
-                        Phụ trách sổ
-                      </label>
-                    </div>
-                  );
-                })}
-              </fieldset>
-              <button type="submit" disabled={saving} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-amber-500 font-semibold text-slate-900 disabled:opacity-60">
+              </div>
+              <div className="phone-table overflow-x-auto rounded-xl ring-1 ring-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">Công trình</th>
+                      <th className="px-3 py-2">Được vào</th>
+                      <th className="px-3 py-2">Hiện trường</th>
+                      <th className="px-3 py-2">Sổ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((project) => {
+                      const checks = projectChecks(form.assigned[project.id] || "");
+                      return (
+                        <tr key={project.id} className="border-t border-slate-100">
+                          <td className="px-3 py-2" data-label="Công trình">{project.code} · {project.name}</td>
+                          <td className="px-3 py-2" data-label="Được vào">
+                            <input type="checkbox" className="size-4" checked={checks.enter} onChange={(e) => setProjectCheck(project.id, "enter", e.target.checked)} />
+                          </td>
+                          <td className="px-3 py-2" data-label="Hiện trường">
+                            <input type="checkbox" className="size-4" checked={checks.field} onChange={(e) => setProjectCheck(project.id, "field", e.target.checked)} />
+                          </td>
+                          <td className="px-3 py-2" data-label="Sổ">
+                            <input type="checkbox" className="size-4" checked={checks.books} onChange={(e) => setProjectCheck(project.id, "books", e.target.checked)} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <button type="submit" disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 text-sm font-semibold text-slate-900 disabled:opacity-60">
                 {saving ? "Đang lưu…" : "Lưu"}
               </button>
-              {actor === "admin" && picked !== me ? (
-                <button type="button" onClick={onDelete} disabled={saving} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-red-50 font-semibold text-red-700 ring-1 ring-red-200 disabled:opacity-60">
+              {actor === "admin" && person.profile_id !== me ? (
+                <button type="button" onClick={onDelete} disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-red-50 text-sm font-semibold text-red-700 ring-1 ring-red-200 disabled:opacity-60">
                   Xóa tài khoản
                 </button>
               ) : null}
             </form>
-          ) : null}
+          )}
         </section>
       ) : null}
     </div>

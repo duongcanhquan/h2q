@@ -1,6 +1,7 @@
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
 import { accessDuties, cleanDuties, dutyLabel, dutiesFromRole, type Duty } from "@/lib/construction/duties";
-import type { MembershipRow, ProfileRow, ProjectRecord } from "@/lib/supabase/database.types";
+import { mergeStaffRows, type MemberRole } from "@/lib/construction/user-admin";
+import type { MembershipRow, PayTermsRow, ProfileRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
 export const APP_ROLES = ["engineer", "approver", "admin"] as const;
 export type AppRole = (typeof APP_ROLES)[number];
@@ -196,6 +197,100 @@ export async function loadDirectory(supabase: Db) {
       name: row.name,
     })),
   };
+}
+
+async function ensureWorkerForProfile(supabase: Db, profile: { id: string; full_name: string; email: string }) {
+  const found = await supabase.from("workers").select("id").eq("profile_id", profile.id).limit(1);
+  if (!found.error && ((found.data || []) as { id: string }[])[0]) return;
+  const payload = {
+    full_name: profile.full_name || profile.email || "Người dùng",
+    role_title: null as string | null,
+    profile_id: profile.id,
+    kind: "ky_su",
+  };
+  const inserted = await supabase.from("workers").insert(payload);
+  if (inserted.error && /kind|schema cache|column/i.test(inserted.error.message)) {
+    const { kind: _kind, ...rest } = payload;
+    await supabase.from("workers").insert(rest);
+  }
+}
+
+export async function loadStaffDirectory(supabase: Db) {
+  const directory = await loadDirectory(supabase);
+  for (const user of directory.users) {
+    await ensureWorkerForProfile(supabase, user);
+  }
+  const workers = await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name");
+  if (workers.error) throw new Error(workers.error.message);
+  const terms = await supabase.from("pay_terms").select("worker_id, id_no, address");
+  const termRows = terms.error && /address|schema cache|column/i.test(terms.error.message)
+    ? await supabase.from("pay_terms").select("worker_id, id_no")
+    : terms;
+  if (termRows.error && !/pay_terms|schema cache|does not exist/i.test(termRows.error.message)) {
+    throw new Error(termRows.error.message);
+  }
+  const staff = mergeStaffRows(
+    ((workers.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "profile_id">[]).map((row) => ({
+      id: row.id,
+      full_name: row.full_name,
+      phone: row.phone,
+      role_title: row.role_title,
+      profile_id: row.profile_id,
+    })),
+    directory.users.map((row) => ({
+      ...row,
+      app_role: row.app_role as MemberRole,
+    })),
+    ((termRows.data || []) as Pick<PayTermsRow, "worker_id" | "id_no" | "address">[]).map((row) => ({
+      worker_id: row.worker_id,
+      id_no: row.id_no,
+      address: row.address || null,
+    })),
+  );
+  return { ...directory, staff };
+}
+
+export async function saveStaffIdentity(
+  supabase: Db,
+  workerId: string,
+  input: { full_name: string; phone: string; role_title: string; id_no: string; address: string },
+) {
+  const worker = await supabase
+    .from("workers")
+    .update({
+      full_name: input.full_name,
+      phone: input.phone || null,
+      role_title: input.role_title || null,
+    })
+    .eq("id", workerId);
+  if (worker.error) throw new Error(worker.error.message);
+  const existing = await supabase.from("pay_terms").select("worker_id").eq("worker_id", workerId).maybeSingle();
+  if (existing.error && !/pay_terms|schema cache|does not exist/i.test(existing.error.message)) {
+    throw new Error(existing.error.message);
+  }
+  if (existing.data) {
+    const saved = await supabase.from("pay_terms").update({ id_no: input.id_no || null, address: input.address || null }).eq("worker_id", workerId);
+    if (saved.error && /address|schema cache|column/i.test(saved.error.message)) {
+      const plain = await supabase.from("pay_terms").update({ id_no: input.id_no || null }).eq("worker_id", workerId);
+      if (plain.error) throw new Error(plain.error.message);
+      return;
+    }
+    if (saved.error) throw new Error(saved.error.message);
+    return;
+  }
+  const inserted = await supabase.from("pay_terms").insert({
+    worker_id: workerId,
+    id_no: input.id_no || null,
+    address: input.address || null,
+  });
+  if (inserted.error && /address|schema cache|column/i.test(inserted.error.message)) {
+    const plain = await supabase.from("pay_terms").insert({ worker_id: workerId, id_no: input.id_no || null });
+    if (plain.error && !/pay_terms|schema cache|does not exist/i.test(plain.error.message)) throw new Error(plain.error.message);
+    return;
+  }
+  if (inserted.error && !/pay_terms|schema cache|does not exist/i.test(inserted.error.message)) {
+    throw new Error(inserted.error.message);
+  }
 }
 
 export function parseAssignments(value: unknown, projectIds: Set<string>): AssignmentInput[] | string {

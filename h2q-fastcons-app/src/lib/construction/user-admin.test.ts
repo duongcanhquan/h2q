@@ -4,21 +4,57 @@ import {
   assignmentsFromAssigned,
   dutySummary,
   filterPeople,
+  mergeStaffRows,
+  parseStaffInput,
   projectChecks,
   roleFromProjectChecks,
   toggleDuty,
 } from "./user-admin.ts";
 
 const people = [
-  { id: "1", full_name: "Nguyễn Văn A", email: "a@h2q.vn" },
-  { id: "2", full_name: "Trần Thị B", email: "b@h2q.vn" },
+  { id: "1", full_name: "Nguyễn Văn A", email: "a@h2q.vn", phone: "0901", id_no: "001", role_title: "Kỹ sư", address: "Hà Nội" },
+  { id: "2", full_name: "Trần Thị B", email: "", phone: "0902", id_no: "002", role_title: "Thợ", address: "Bắc Ninh" },
 ];
 
-test("tìm người theo tên hoặc email, bỏ dấu cách thừa", () => {
+test("tìm người theo tên, điện thoại, CCCD hoặc vị trí", () => {
   assert.deepEqual(filterPeople(people, "  nguyễn  ").map((row) => row.id), ["1"]);
-  assert.deepEqual(filterPeople(people, "B@H2Q").map((row) => row.id), ["2"]);
+  assert.deepEqual(filterPeople(people, "B@H2Q").map((row) => row.id), []);
+  assert.deepEqual(filterPeople(people, "0902").map((row) => row.id), ["2"]);
+  assert.deepEqual(filterPeople(people, "001").map((row) => row.id), ["1"]);
+  assert.deepEqual(filterPeople(people, "thợ").map((row) => row.id), ["2"]);
   assert.deepEqual(filterPeople(people, "").map((row) => row.id), ["1", "2"]);
   assert.deepEqual(filterPeople(people, "không có"), []);
+});
+
+test("thêm người chỉ bắt buộc họ tên, đăng nhập thì cần email và mật khẩu", () => {
+  assert.equal(parseStaffInput({ full_name: "" }).error, "Nhập họ tên.");
+  assert.deepEqual(parseStaffInput({ full_name: "Lan", phone: " 091 ", address: "HN", id_no: "123", role_title: "Kỹ sư" }), {
+    full_name: "Lan",
+    phone: "091",
+    address: "HN",
+    id_no: "123",
+    role_title: "Kỹ sư",
+    email: "",
+    password: "",
+    wantsLogin: false,
+  });
+  assert.equal(parseStaffInput({ full_name: "Lan", email: "lan@h2q.vn" }).error, "Có email thì nhập mật khẩu ít nhất 6 ký tự.");
+  assert.equal(parseStaffInput({ full_name: "Lan", password: "123456" }).error, "Có mật khẩu thì nhập email hợp lệ.");
+  assert.equal(parseStaffInput({ full_name: "Lan", email: "lan@h2q.vn", password: "123456" }).wantsLogin, true);
+  assert.equal(parseStaffInput({ full_name: "Lan", email: "lan@h2q.vn" }, { passwordOptional: true }).wantsLogin, true);
+});
+
+test("danh sách gồm nhân sự chưa đăng nhập và tài khoản chưa gắn hồ sơ", () => {
+  const rows = mergeStaffRows(
+    [{ id: "w1", full_name: "Thợ A", phone: "090", role_title: "Thợ", profile_id: null }],
+    [{ id: "p1", email: "gd@h2q.vn", full_name: "Giám đốc", app_role: "admin", can_quote: true, duties: [] }],
+    [{ worker_id: "w1", id_no: "001", address: "HN" }],
+    [],
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((row) => row.worker_id === "w1")?.has_login, false);
+  assert.equal(rows.find((row) => row.profile_id === "p1")?.full_name, "Giám đốc");
+  assert.equal(rows.find((row) => row.worker_id === "w1")?.id_no, "001");
 });
 
 test("tóm tắt quyền: giám đốc, chưa giao, hoặc các ô đã tích", () => {

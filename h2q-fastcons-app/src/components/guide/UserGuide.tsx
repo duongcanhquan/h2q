@@ -234,12 +234,12 @@ export function UserGuide() {
 
         <article id="nguoi" className="guide-section">
           <h2>12. Người dùng</h2>
-          <p>Người dùng là chỗ cấp tài khoản. Tài khoản là chỗ người đang đăng nhập đổi ảnh, tên và mật khẩu của mình. Không tự đổi quyền ở Tài khoản.</p>
+          <p>Người dùng là danh sách nhân sự công ty, dùng cho lương và tăng ca. Tài khoản đăng nhập chỉ cấp khi người đó cần vào app. Không tự đổi quyền ở Tài khoản.</p>
           <ol>
-            <li>Tab <b>Người dùng</b> là danh sách người có sẵn. Tìm theo tên hoặc email. Bấm một dòng để sang <b>Phân quyền</b>.</li>
-            <li>Tab <b>Thêm người</b>: điền tên, email và mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp. Tạo xong sẽ sang phân quyền.</li>
-            <li>Tab <b>Phân quyền</b>: chọn người, sửa tên, email hoặc mật khẩu. Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
-            <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Phụ trách hiện trường</b> hoặc <b>Phụ trách sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình.</li>
+            <li>Tab <b>Người dùng</b> hiện tên, điện thoại, địa chỉ, CCCD và vị trí. Bấm một dòng để sửa. Người đã có tài khoản thì bấm <b>Phân quyền</b>.</li>
+            <li>Tab <b>Thêm người</b>: điền họ tên, điện thoại, địa chỉ, CCCD, vị trí. Email và mật khẩu để trống nếu chưa cần đăng nhập. Có email thì mật khẩu ít nhất 6 ký tự.</li>
+            <li>Tab <b>Phân quyền</b>: chỉ người đã có tài khoản. Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
+            <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Hiện trường</b> hoặc <b>Sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình. Xóa tài khoản vẫn giữ hồ sơ nhân sự.</li>
           </ol>
         </article>
 
