@@ -78,8 +78,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    void load();
   }, []);
 
   async function send(payload: Record<string, unknown>) {

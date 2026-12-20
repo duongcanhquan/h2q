@@ -55,12 +55,9 @@ export function LetterBoard() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      load()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ công văn."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    load()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ công văn."))
+      .finally(() => setLoading(false));
   }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

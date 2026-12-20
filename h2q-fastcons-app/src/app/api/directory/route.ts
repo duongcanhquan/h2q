@@ -24,25 +24,25 @@ export async function GET() {
   const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const { supabase } = gate;
-  const withKind = await supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id, note").order("full_name");
+  const [withKind, contractorsNoted, suppliersNoted, customers, profiles] = await Promise.all([
+    supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id, note").order("full_name"),
+    supabase.from("subcontractors").select("id, name, phone, tax_code, note").order("name"),
+    supabase.from("suppliers").select("id, name, phone, tax_code, trade, note").order("name"),
+    supabase.from("customers").select("id, name, phone, tax_code, address, note").order("name"),
+    supabase.from("profiles").select("id, full_name, email, app_role, duties").order("full_name"),
+  ]);
   const workers = withKind.error && /kind|note|schema cache|column/i.test(withKind.error.message)
     ? await supabase.from("workers").select("id, full_name, phone, role_title, kind, profile_id").order("full_name")
     : withKind;
   const workersPlain = workers.error && /kind|schema cache/i.test(workers.error.message)
     ? await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name")
     : workers;
-  const contractorsNoted = await supabase.from("subcontractors").select("id, name, phone, tax_code, note").order("name");
   const contractors = contractorsNoted.error && /note|column|schema cache/i.test(contractorsNoted.error.message)
     ? await supabase.from("subcontractors").select("id, name, phone, tax_code").order("name")
     : contractorsNoted;
-  const suppliersNoted = await supabase.from("suppliers").select("id, name, phone, tax_code, trade, note").order("name");
   const suppliers = suppliersNoted.error && /note|column|schema cache/i.test(suppliersNoted.error.message)
     ? await supabase.from("suppliers").select("id, name, phone, tax_code, trade").order("name")
     : suppliersNoted;
-  const [customers, profiles] = await Promise.all([
-    supabase.from("customers").select("id, name, phone, tax_code, address, note").order("name"),
-    supabase.from("profiles").select("id, full_name, email, app_role, duties").order("full_name"),
-  ]);
   if (customers.error && missingTable(customers.error.message)) {
     return jsonError("Chưa chạy file SQL kho dữ liệu trên Supabase.", 400);
   }

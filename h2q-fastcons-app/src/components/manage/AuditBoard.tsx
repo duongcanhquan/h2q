@@ -15,17 +15,14 @@ export function AuditBoard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void getJson("/api/registers/audit")
-        .then((entry) => {
-          const data = (entry.body || {}) as { message?: string; rows?: Row[] };
-          if (!entry.ok) throw new Error(data.message || "Không tải được sổ kiểm toán.");
-          setRows(data.rows || []);
-        })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được sổ kiểm toán."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    void getJson("/api/registers/audit")
+      .then((entry) => {
+        const data = (entry.body || {}) as { message?: string; rows?: Row[] };
+        if (!entry.ok) throw new Error(data.message || "Không tải được sổ kiểm toán.");
+        setRows(data.rows || []);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được sổ kiểm toán."))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <p className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> Đang tải sổ kiểm toán…</p>;

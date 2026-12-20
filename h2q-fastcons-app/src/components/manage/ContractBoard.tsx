@@ -51,10 +51,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được giao thầu.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được giao thầu.")).finally(() => setLoading(false));
   }, []);
 
   async function post(body: unknown) {

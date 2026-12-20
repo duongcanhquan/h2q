@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { getJson } from "@/lib/api/cache";
 import { asQuoteLines, lineMoney, type QuoteLine } from "@/lib/construction/client-quote";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -17,33 +18,27 @@ export function QuoteView({ code }: { code: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/client-quotes?project=${encodeURIComponent(code)}`, { credentials: "include" })
-        .then(async (response) => {
-          const body = (await response.json().catch(() => ({}))) as { message?: string; rows?: Listed[] };
-          if (!response.ok) throw new Error(body.message || "Không xem được báo giá.");
-          const rows = body.rows || [];
-          setList(rows);
-          setId(rows[0]?.id || "");
-        })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không xem được báo giá."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(`/api/client-quotes?project=${encodeURIComponent(code)}`)
+      .then((response) => {
+        const body = (response.body || {}) as { message?: string; rows?: Listed[] };
+        if (!response.ok) throw new Error(body.message || "Không xem được báo giá.");
+        const rows = body.rows || [];
+        setList(rows);
+        setId(rows[0]?.id || "");
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không xem được báo giá."))
+      .finally(() => setLoading(false));
   }, [code]);
 
   useEffect(() => {
     if (!id) return;
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/client-quotes/${id}`, { credentials: "include" })
-        .then(async (response) => {
-          const body = (await response.json().catch(() => ({}))) as { message?: string; lines?: unknown };
-          if (!response.ok) throw new Error(body.message || "Không mở được báo giá.");
-          setLines(asQuoteLines(body.lines));
-        })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không mở được báo giá."));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(`/api/client-quotes/${id}`)
+      .then((response) => {
+        const body = (response.body || {}) as { message?: string; lines?: unknown };
+        if (!response.ok) throw new Error(body.message || "Không mở được báo giá.");
+        setLines(asQuoteLines(body.lines));
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không mở được báo giá."));
   }, [id]);
 
   if (loading) return <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang mở báo giá…</p>;

@@ -7,6 +7,7 @@ import {
   canSeePapers,
   dayTaskIds,
   fillMissingIds,
+  papersProjectCode,
   isMachinePaperKind,
   isPersonPaperKind,
   isProjectPaperKind,
@@ -82,7 +83,7 @@ export async function GET(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   if (!canSeePapers(gate.access.role, gate.access.duties)) return jsonError("Bạn không xem được hồ sơ vào cổng.", 403);
   const url = new URL(request.url);
-  const code = url.searchParams.get("project") || "";
+  const asked = url.searchParams.get("project") || "";
   const date = (url.searchParams.get("date") || todayInHoChiMinh()).slice(0, 10);
   try {
     const projects = await projectList(gate.supabase, gate.user.id, gate.access.role, gate.access.duties);
@@ -90,6 +91,7 @@ export async function GET(request: Request) {
       canEditPerson: canEditPersonPapers(gate.access.role, gate.access.duties),
       canEditGate: canEditGate(gate.access.role, gate.access.duties),
     };
+    const code = papersProjectCode(asked, projects);
     if (!code) return NextResponse.json({ projects, date, ...access });
     const project = projects.find((row) => row.code === code);
     if (!project) return jsonError("Không tìm thấy công trình.", 404);

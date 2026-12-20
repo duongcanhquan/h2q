@@ -45,10 +45,7 @@ export function PendingApprovalsList() {
   }, []);
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void load();
-    }, 0);
-    return () => window.clearTimeout(t);
+    void load();
   }, [load]);
 
   async function onApprove(name: string) {

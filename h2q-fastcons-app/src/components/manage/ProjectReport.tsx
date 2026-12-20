@@ -27,29 +27,26 @@ export function ProjectReport({ code }: { code: string }) {
   const [done, setDone] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const today = todayInHoChiMinh();
-      const start = todayInHoChiMinh(new Date(Date.now() - 6 * 86400000));
-      setFrom(start);
-      setTo(today);
-      Promise.all([
-        getJson(`/api/diaries?project=${encodeURIComponent(code)}&all=1`),
-        getJson(`/api/projects/${encodeURIComponent(code)}/wbs`),
-        getJson(`/api/projects/${encodeURIComponent(code)}`),
-        getJson("/api/auth/session"),
-      ]).then(([diary, wbs, project, session]) => {
-        const diaryBody = (diary.body || {}) as { days?: Day[] };
-        const wbsBody = (wbs.body || {}) as { tasks?: Task[]; boq_items?: Boq[] };
-        const projectBody = (project.body || {}) as { summary_note?: string };
-        setDays(diaryBody.days || []);
-        setTasks(wbsBody.tasks || []);
-        setBoq(wbsBody.boq_items || []);
-        setNote(projectBody.summary_note || "");
-        const who = (session.body || {}) as { app_role?: string; duties?: string[] };
-        setManager(who.app_role === "admin" || (who.duties || []).includes("quan_ly"));
-      }).catch(() => setError("Không tải được báo cáo tổng.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    const today = todayInHoChiMinh();
+    const start = todayInHoChiMinh(new Date(Date.now() - 6 * 86400000));
+    setFrom(start);
+    setTo(today);
+    Promise.all([
+      getJson(`/api/diaries?project=${encodeURIComponent(code)}&all=1`),
+      getJson(`/api/projects/${encodeURIComponent(code)}/wbs`),
+      getJson(`/api/projects/${encodeURIComponent(code)}`),
+      getJson("/api/auth/session"),
+    ]).then(([diary, wbs, project, session]) => {
+      const diaryBody = (diary.body || {}) as { days?: Day[] };
+      const wbsBody = (wbs.body || {}) as { tasks?: Task[]; boq_items?: Boq[] };
+      const projectBody = (project.body || {}) as { summary_note?: string };
+      setDays(diaryBody.days || []);
+      setTasks(wbsBody.tasks || []);
+      setBoq(wbsBody.boq_items || []);
+      setNote(projectBody.summary_note || "");
+      const who = (session.body || {}) as { app_role?: string; duties?: string[] };
+      setManager(who.app_role === "admin" || (who.duties || []).includes("quan_ly"));
+    }).catch(() => setError("Không tải được báo cáo tổng.")).finally(() => setLoading(false));
   }, [code]);
 
   async function download() {

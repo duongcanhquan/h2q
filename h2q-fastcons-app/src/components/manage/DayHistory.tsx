@@ -14,18 +14,15 @@ export function DayHistory({ code }: { code: string }) {
 
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => {
-      void getJson(`/api/diaries?project=${encodeURIComponent(code)}&all=1`)
-        .then((entry) => {
-          const body = (entry.body || {}) as { message?: string; days?: Day[] };
-          if (!entry.ok) throw new Error(body.message || "Không tải được các ngày trước.");
-          const list = body.days || [];
-          setDays(list);
-          setPicked(list[0]?.date || "");
-        })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được các ngày trước."));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(`/api/diaries?project=${encodeURIComponent(code)}&all=1`)
+      .then((entry) => {
+        const body = (entry.body || {}) as { message?: string; days?: Day[] };
+        if (!entry.ok) throw new Error(body.message || "Không tải được các ngày trước.");
+        const list = body.days || [];
+        setDays(list);
+        setPicked(list[0]?.date || "");
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được các ngày trước."));
   }, [open, code]);
 
   const day = days.find((item) => item.date === picked);

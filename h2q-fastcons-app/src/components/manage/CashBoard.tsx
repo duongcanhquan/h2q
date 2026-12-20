@@ -71,12 +71,9 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      load()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ quỹ."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    load()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ quỹ."))
+      .finally(() => setLoading(false));
   }, []);
 
   async function send(payload: Record<string, unknown>) {

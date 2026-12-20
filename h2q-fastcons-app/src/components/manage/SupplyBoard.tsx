@@ -62,10 +62,7 @@ export function SupplyBoard() {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được vật tư."));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được vật tư."));
   }, []);
 
   async function post(body: unknown) {

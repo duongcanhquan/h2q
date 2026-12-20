@@ -84,11 +84,12 @@ export function GateBoard() {
       return;
     }
     setProjects(body.projects || []);
-    if (!nextCode && body.projects?.[0]) {
+    if (!nextCode && body.projects?.[0] && !body.people) {
       setCode(body.projects[0].code);
       await load(body.projects[0].code, nextDate, force);
       return;
     }
+    if (!nextCode && body.projects?.[0]) setCode(body.projects[0].code);
     setPeople(body.people || []);
     setMachines(body.machines || []);
     setAllPeople(body.allPeople || []);
@@ -104,8 +105,7 @@ export function GateBoard() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    void load();
   }, []);
 
   async function send(payload: Record<string, unknown>, ok = "Đã lưu.") {

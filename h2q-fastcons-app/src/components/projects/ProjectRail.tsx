@@ -90,13 +90,10 @@ export function ProjectRail({ code }: { code: string }) {
   const [openCustomer, setOpenCustomer] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson(PROJECTS_URL).then((entry) => {
-        const body = (entry.body || {}) as { projects?: ProjectRow[] };
-        if (entry.ok) setProjects(body.projects || []);
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(PROJECTS_URL).then((entry) => {
+      const body = (entry.body || {}) as { projects?: ProjectRow[] };
+      if (entry.ok) setProjects(body.projects || []);
+    });
   }, []);
 
   const visible = useMemo(() => {

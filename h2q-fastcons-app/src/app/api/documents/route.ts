@@ -24,12 +24,12 @@ export async function GET(request: Request) {
       const access = await loadAccess(gate.supabase, gate.user.id);
       const canQuote = access.role === "admin" || access.duties.includes("bao_gia") || access.duties.includes("quan_ly");
       if (canQuote) {
-        const byCode = await gate.supabase.from("projects").select("id, code, name").eq("code", project).maybeSingle();
+        const byCode = await gate.supabase.from("projects").select("id, code, name, status, gate").eq("code", project).maybeSingle();
         const linked = byCode.data
           ? await gate.supabase.from("surveys").select("id, status").eq("project_id", (byCode.data as { id: string }).id).in("status", ["dang_bao_gia", "da_bao_gia", "trien_khai"]).limit(1)
           : { data: [], error: null };
         if (!byCode.error && byCode.data && !linked.error && (linked.data || []).length) {
-          found = byCode.data as { id: string; code: string; name: string };
+          found = byCode.data as { id: string; code: string; name: string; status: string; gate?: string | null };
           quoteRead = true;
         }
       }

@@ -43,12 +43,9 @@ export function CostBoard({ initialProject = "" }: { initialProject?: string }) 
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      load()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không đối chiếu được."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    load()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không đối chiếu được."))
+      .finally(() => setLoading(false));
   }, []);
 
   const cards = report

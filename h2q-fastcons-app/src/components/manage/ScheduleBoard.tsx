@@ -79,20 +79,14 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      loadProjects()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được công trình."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    loadProjects()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được công trình."))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
     if (!project) return;
-    const timer = window.setTimeout(() => {
-      loadTasks(project).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được tiến độ."));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    loadTasks(project).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được tiến độ."));
   }, [project]);
 
   function edit(id: string, patch: Partial<Task>) {

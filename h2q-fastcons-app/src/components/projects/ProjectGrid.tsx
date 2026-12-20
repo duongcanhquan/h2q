@@ -134,16 +134,13 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void load();
-      getJson("/api/auth/session")
-        .then((entry) => entry.body as { app_role?: string; duties?: Duty[] })
-        .then((data) => {
-          setAccess({ role: data.app_role || "", duties: Array.isArray(data.duties) ? data.duties : [] });
-        })
-        .catch(() => setAccess({ role: "", duties: ["thi_cong"] }));
-    }, 0);
-    return () => window.clearTimeout(t);
+    void load();
+    getJson("/api/auth/session")
+      .then((entry) => entry.body as { app_role?: string; duties?: Duty[] })
+      .then((data) => {
+        setAccess({ role: data.app_role || "", duties: Array.isArray(data.duties) ? data.duties : [] });
+      })
+      .catch(() => setAccess({ role: "", duties: ["thi_cong"] }));
   }, []);
 
   useEffect(() => {
@@ -532,13 +529,10 @@ function AdminProject({
 
   useEffect(() => {
     if (!editing) return;
-    const timer = window.setTimeout(() => {
-      void getJson("/api/directory").then((entry) => {
-        const body = (entry.body || {}) as { customers?: { id: string; name: string }[] };
-        if (entry.ok) setCustomers(body.customers || []);
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/directory").then((entry) => {
+      const body = (entry.body || {}) as { customers?: { id: string; name: string }[] };
+      if (entry.ok) setCustomers(body.customers || []);
+    });
   }, [editing]);
 
   async function send(path: string, method: string, body?: unknown) {

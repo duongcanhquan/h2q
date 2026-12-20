@@ -63,29 +63,26 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson("/api/projects?all=1&lite=1").then((entry) => {
-        const body = (entry.body || {}) as { projects?: { name: string; project_name?: string; customer?: string | null; phase_code?: string; phase_label?: string; status?: string; expected_end_date?: string | null }[] };
-        const list = (body.projects || []).map((item) => ({
-          code: item.name,
-          name: item.project_name || item.name,
-          customer: item.customer?.trim() || "Chưa gắn khách hàng",
-          phase: item.phase_code || "",
-          phaseLabel: item.phase_label || item.status || "",
-          end: item.expected_end_date || null,
-        }));
-        setProjects(list);
-        if (projectCode) {
-          const found = list.find((item) => item.code === projectCode);
-          if (found) setCustomer(found.customer);
-        }
-      }).catch(() => undefined);
+    void getJson("/api/projects?all=1&lite=1").then((entry) => {
+      const body = (entry.body || {}) as { projects?: { name: string; project_name?: string; customer?: string | null; phase_code?: string; phase_label?: string; status?: string; expected_end_date?: string | null }[] };
+      const list = (body.projects || []).map((item) => ({
+        code: item.name,
+        name: item.project_name || item.name,
+        customer: item.customer?.trim() || "Chưa gắn khách hàng",
+        phase: item.phase_code || "",
+        phaseLabel: item.phase_label || item.status || "",
+        end: item.expected_end_date || null,
+      }));
+      setProjects(list);
       if (projectCode) {
-        setProject(projectCode);
-        void load(projectCode, today.slice(0, 7));
+        const found = list.find((item) => item.code === projectCode);
+        if (found) setCustomer(found.customer);
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    }).catch(() => undefined);
+    if (projectCode) {
+      setProject(projectCode);
+      void load(projectCode, today.slice(0, 7));
+    }
   }, [projectCode, today]);
 
   const visible = useMemo(() => {

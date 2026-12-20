@@ -18,10 +18,10 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const found = await projectByCode(gate.supabase, code, gate.user.id);
     if (!found) return jsonError("Không tìm thấy công trình.", 404);
-    const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.id);
+    const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.id, found);
     if (hidden) return hidden;
     const supabase = gate.supabase;
-    const [project, tasks, boq, diary, heads, staff, attendance, settings] = await Promise.all([
+    const [project, tasks, boq, diary, heads, staff, attendance, settings, workers] = await Promise.all([
       supabase.from("projects").select("name, status, gate, expected_start_date, geofence").eq("id", found.id).maybeSingle(),
       supabase.from("tasks").select("id, code, subject, parent_id, is_group, planned_start, planned_end, actual_start, actual_end, delay_reason, recovery_note").eq("project_id", found.id).order("code"),
       supabase.from("boq_items").select("id, code, description, task_id").eq("project_id", found.id),
@@ -30,6 +30,7 @@ export async function GET(request: Request, { params }: Params) {
       supabase.from("project_staff").select("worker_id").eq("project_id", found.id),
       supabase.from("attendance").select("worker_id, work_date, status").eq("project_id", found.id).eq("work_date", date),
       loadSettings(supabase).catch(() => null),
+      supabase.from("workers").select("id, full_name, role_title").order("full_name"),
     ]);
     if (project.error) return jsonError(project.error.message, 400);
     if (tasks.error) return jsonError(tasks.error.message, 400);
@@ -47,10 +48,8 @@ export async function GET(request: Request, { params }: Params) {
     const staffMissing = Boolean(staff.error && /project_staff|schema cache|does not exist/i.test(staff.error.message));
     if (staff.error && !staffMissing) return jsonError(staff.error.message, 400);
     if (attendance.error && !/schema cache|does not exist/i.test(attendance.error.message)) return jsonError(attendance.error.message, 400);
-    const staffIds = staffMissing ? [] : ((staff.data || []) as { worker_id: string }[]).map((row) => row.worker_id);
-    const workers = staffIds.length
-      ? await supabase.from("workers").select("id, full_name, role_title").in("id", staffIds)
-      : { data: [], error: null };
+    const staffIds = new Set(staffMissing ? [] : ((staff.data || []) as { worker_id: string }[]).map((row) => row.worker_id));
+    const staffWorkers = ((workers.data || []) as { id: string; full_name: string; role_title: string | null }[]).filter((row) => staffIds.has(row.id));
     const phase = projectPhase({
       status: full.status,
       gate: full.gate,
@@ -79,7 +78,7 @@ export async function GET(request: Request, { params }: Params) {
         lines: lines.get(task.id) || [],
       })),
       rows: diary.data || [],
-      workers: workers.error ? [] : workers.data || [],
+      workers: workers.error ? [] : staffWorkers,
       attendance: attendance.error ? [] : attendance.data || [],
     });
   } catch (err) {

@@ -78,12 +78,9 @@ export function ProjectDesk({ code }: { code: string }) {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ công trình."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ công trình."))
+      .finally(() => setLoading(false));
   }, [code]);
 
   const totals = useMemo(() => {

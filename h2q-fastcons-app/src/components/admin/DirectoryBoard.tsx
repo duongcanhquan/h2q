@@ -49,10 +49,7 @@ export function DirectoryBoard() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được kho dữ liệu.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được kho dữ liệu.")).finally(() => setLoading(false));
   }, []);
 
   async function onSubmit(event: FormEvent) {

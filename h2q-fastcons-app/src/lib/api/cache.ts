@@ -15,9 +15,14 @@ function pack(hit: Hit) {
 
 let persistTimer = 0;
 
-function keepOnDisk(url: string) {
-  if (url.startsWith("/api/auth/session") || url.startsWith("/api/settings") || url.startsWith("/api/directory")) return true;
-  return url.startsWith("/api/projects") && url.includes("lite=1");
+export function keepOnDisk(url: string) {
+  const path = url.split("?")[0];
+  if (path.startsWith("/api/auth/session") || path.startsWith("/api/settings") || path.startsWith("/api/directory")) return true;
+  if (path === "/api/admin/overview" || path === "/api/admin/users") return true;
+  if (path === "/api/papers" || path === "/api/payroll" || path === "/api/surveys" || path === "/api/approvals") return true;
+  if (path.startsWith("/api/registers/")) return true;
+  if (path.startsWith("/api/projects")) return true;
+  return false;
 }
 
 function remember(url: string, status: number, body: unknown) {
@@ -28,7 +33,7 @@ function remember(url: string, status: number, body: unknown) {
     try {
       const rows = [...memory.entries()]
         .filter(([key, hit]) => keepOnDisk(key) && Date.now() - hit.at < KEEP_MS)
-        .slice(-12)
+        .slice(-24)
         .map(([key, hit]) => ({ url: key, ...hit }));
       sessionStorage.setItem(STORE, JSON.stringify(rows));
     } catch {
@@ -143,6 +148,7 @@ export function warm(url: string) {
 
 /** Prefetch common screens after login / on idle. */
 export function warmShell() {
-  warm("/api/projects?lite=1");
   warm("/api/auth/session");
+  warm("/api/projects?lite=1");
+  warm("/api/admin/overview");
 }

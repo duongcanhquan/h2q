@@ -21,18 +21,15 @@ export function DayPicker() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson(PROJECTS_URL).then((entry) => {
-        const body = entry.body as { message?: string; projects?: ProjectRow[] };
-        if (!entry.ok) {
-          setMessage(body.message || "Không tải được công trình.");
-          return;
-        }
-        setProjects(body.projects || []);
-        setMessage("");
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(PROJECTS_URL).then((entry) => {
+      const body = entry.body as { message?: string; projects?: ProjectRow[] };
+      if (!entry.ok) {
+        setMessage(body.message || "Không tải được công trình.");
+        return;
+      }
+      setProjects(body.projects || []);
+      setMessage("");
+    });
   }, []);
 
   const rows = [...projects].sort((a, b) => {

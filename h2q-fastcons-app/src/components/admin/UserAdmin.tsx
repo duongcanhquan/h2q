@@ -14,6 +14,7 @@ import {
   type StaffRow,
 } from "@/lib/construction/user-admin";
 import { ApiError } from "@/lib/api/errors";
+import { getJson, invalidate, peek } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
 type Project = { id: string; code: string; name: string };
@@ -60,12 +61,26 @@ function dash(value: string) {
   return value || "—";
 }
 
+type UsersPack = {
+  message?: string;
+  staff?: StaffRow[];
+  projects?: Project[];
+  me?: string;
+  actor?: string;
+};
+
+function cachedUsers() {
+  const hit = peek("/api/admin/users");
+  return hit && hit.status >= 200 && hit.status < 300 ? hit.body as UsersPack : null;
+}
+
 export function UserAdmin() {
-  const [people, setPeople] = useState<StaffRow[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [me, setMe] = useState("");
-  const [actor, setActor] = useState("");
-  const [loading, setLoading] = useState(true);
+  const cached = cachedUsers();
+  const [people, setPeople] = useState<StaffRow[]>(cached?.staff || []);
+  const [projects, setProjects] = useState<Project[]>(cached?.projects || []);
+  const [me, setMe] = useState(cached?.me || "");
+  const [actor, setActor] = useState(cached?.actor || "");
+  const [loading, setLoading] = useState(!cached);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(0);
@@ -79,15 +94,9 @@ export function UserAdmin() {
   const lockedAdmin = Boolean(person && actor !== "admin" && person.app_role === "admin" && person.has_login);
   const lockedSelf = Boolean(person && actor !== "admin" && person.profile_id === me);
 
-  async function reload() {
-    const response = await fetch("/api/admin/users", { credentials: "include" });
-    const data = (await response.json().catch(() => ({}))) as {
-      message?: string;
-      staff?: StaffRow[];
-      projects?: Project[];
-      me?: string;
-      actor?: string;
-    };
+  async function reload(force = false) {
+    const response = await getJson("/api/admin/users", force);
+    const data = (response.body || {}) as UsersPack;
     if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
     setPeople(data.staff || []);
     setProjects(data.projects || []);
@@ -97,12 +106,9 @@ export function UserAdmin() {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
+      .finally(() => setLoading(false));
   }, []);
 
   function pickPerson(next: StaffRow, nextTab?: Tab) {
@@ -151,7 +157,8 @@ export function UserAdmin() {
       });
       const data = (await response.json().catch(() => ({}))) as { message?: string; id?: string };
       if (!response.ok) throw new ApiError(data.message || "Không lưu được.", response.status);
-      const staff = await reload();
+      invalidate("/api/admin/users");
+      const staff = await reload(true);
       const saved = staff.find((row) => row.id === data.id) || staff.find((row) => row.full_name === payload.full_name);
       if (kind === "new") {
         setForm(blankForm());
@@ -180,7 +187,8 @@ export function UserAdmin() {
       if (!response.ok) throw new ApiError(data.message || "Không xóa được.", response.status);
       setPicked(null);
       setForm(blankForm());
-      await reload();
+      invalidate("/api/admin/users");
+      await reload(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không xóa được.");
     } finally {
@@ -255,7 +263,7 @@ export function UserAdmin() {
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[12rem] flex-1 space-y-1">
               <span className="text-xs font-medium text-slate-600">Tìm người</span>
-              <input className={fieldClass} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên, điện thoại, CCCD, vị trí" />
+              <input className={fieldClass} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên, email, điện thoại, CCCD, vị trí" />
             </label>
             <p className="pb-2 text-sm text-slate-600">{shown.length} người</p>
           </div>
@@ -265,6 +273,7 @@ export function UserAdmin() {
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Tên</th>
+                    <th className="px-3 py-2 font-semibold">Email</th>
                     <th className="px-3 py-2 font-semibold">Điện thoại</th>
                     <th className="px-3 py-2 font-semibold">Địa chỉ</th>
                     <th className="px-3 py-2 font-semibold">CCCD</th>
@@ -279,6 +288,7 @@ export function UserAdmin() {
                         {row.profile_id === me ? " · bạn" : ""}
                         {row.has_login ? "" : " · chưa đăng nhập"}
                       </td>
+                      <td className="px-3 py-2" data-label="Email">{dash(row.email)}</td>
                       <td className="px-3 py-2" data-label="Điện thoại">{dash(row.phone)}</td>
                       <td className="px-3 py-2" data-label="Địa chỉ">{dash(row.address)}</td>
                       <td className="px-3 py-2" data-label="CCCD">{dash(row.id_no)}</td>

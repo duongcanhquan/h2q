@@ -42,16 +42,13 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
   });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson("/api/directory").then((entry) => {
-        const body = (entry.body || {}) as { accounts?: Account[]; customers?: Customer[]; workers?: Worker[] };
-        if (!entry.ok) return;
-        setAccounts(body.accounts || []);
-        setCustomers(body.customers || []);
-        setWorkers(body.workers || []);
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/directory").then((entry) => {
+      const body = (entry.body || {}) as { accounts?: Account[]; customers?: Customer[]; workers?: Worker[] };
+      if (!entry.ok) return;
+      setAccounts(body.accounts || []);
+      setCustomers(body.customers || []);
+      setWorkers(body.workers || []);
+    });
   }, []);
 
   function addHead() {

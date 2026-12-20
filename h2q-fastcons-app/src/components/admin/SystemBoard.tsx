@@ -49,19 +49,16 @@ export function SystemBoard() {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson("/api/admin/overview")
-        .then(({ ok, body }) => {
-          const data = (body || {}) as Board & { message?: string };
-          if (!ok) {
-            setMessage(data.message || "Không tải được bảng điều khiển.");
-            return;
-          }
-          setBoard(data);
-        })
-        .catch(() => setMessage("Không tải được bảng điều khiển."));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/admin/overview")
+      .then(({ ok, body }) => {
+        const data = (body || {}) as Board & { message?: string };
+        if (!ok) {
+          setMessage(data.message || "Không tải được bảng điều khiển.");
+          return;
+        }
+        setBoard(data);
+      })
+      .catch(() => setMessage("Không tải được bảng điều khiển."));
   }, []);
 
   const works = useMemo(() => {

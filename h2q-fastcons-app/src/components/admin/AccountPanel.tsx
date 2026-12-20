@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { dutyLabel, type Duty } from "@/lib/construction/duties";
+import { getJson } from "@/lib/api/cache";
 
 type Profile = {
   full_name: string;
@@ -22,16 +23,13 @@ export function AccountPanel() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fetch("/api/account", { credentials: "include" })
-        .then((response) => response.json())
-        .then((body: Profile) => {
-          setProfile(body);
-          setName(body.full_name || "");
-        })
-        .catch(() => setError("Không tải được tài khoản."));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/account")
+      .then((entry) => {
+        const body = (entry.body || {}) as Profile;
+        setProfile(body);
+        setName(body.full_name || "");
+      })
+      .catch(() => setError("Không tải được tài khoản."));
   }, []);
 
   async function saveProfile(event: FormEvent) {

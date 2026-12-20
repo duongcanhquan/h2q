@@ -6,6 +6,7 @@ import {
   filterPeople,
   mergeStaffRows,
   parseStaffInput,
+  profilesWithoutWorker,
   projectChecks,
   roleFromProjectChecks,
   toggleDuty,
@@ -16,8 +17,9 @@ const people = [
   { id: "2", full_name: "Trần Thị B", email: "", phone: "0902", id_no: "002", role_title: "Thợ", address: "Bắc Ninh" },
 ];
 
-test("tìm người theo tên, điện thoại, CCCD hoặc vị trí", () => {
+test("tìm người theo tên, email đăng nhập, điện thoại, CCCD hoặc vị trí", () => {
   assert.deepEqual(filterPeople(people, "  nguyễn  ").map((row) => row.id), ["1"]);
+  assert.deepEqual(filterPeople(people, "A@H2Q").map((row) => row.id), ["1"]);
   assert.deepEqual(filterPeople(people, "B@H2Q").map((row) => row.id), []);
   assert.deepEqual(filterPeople(people, "0902").map((row) => row.id), ["2"]);
   assert.deepEqual(filterPeople(people, "001").map((row) => row.id), ["1"]);
@@ -79,6 +81,17 @@ test("checkbox công trình giữ đúng bốn mức cũ", () => {
   assert.equal(roleFromProjectChecks({ enter: true, field: true, books: false }), "approver");
   assert.equal(roleFromProjectChecks({ enter: true, field: false, books: true }), "admin");
   assert.equal(roleFromProjectChecks({ enter: true, field: true, books: true }), "admin");
+});
+
+test("chỉ tạo hồ sơ công cho tài khoản chưa gắn người", () => {
+  const missing = profilesWithoutWorker(
+    [
+      { id: "p1", full_name: "An", email: "an@h2q.vn" },
+      { id: "p2", full_name: "Bình", email: "binh@h2q.vn" },
+    ],
+    [{ profile_id: "p1" }, { profile_id: null }],
+  );
+  assert.deepEqual(missing.map((row) => row.id), ["p2"]);
 });
 
 test("chỉ gửi công trình đã được vào", () => {

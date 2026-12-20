@@ -3,11 +3,13 @@ import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export async function projectByCode(supabase: Db, code: string, userId: string) {
-  const { data, error } = await supabase.from("projects").select("id, code, name").eq("code", code).maybeSingle();
+  const [{ data, error }, scope] = await Promise.all([
+    supabase.from("projects").select("id, code, name, status, gate").eq("code", code).maybeSingle(),
+    assignedIds(supabase, userId),
+  ]);
   if (error) throw new Error(error.message);
-  const project = data as Pick<ProjectRecord, "id" | "code" | "name"> | null;
+  const project = data as Pick<ProjectRecord, "id" | "code" | "name" | "status"> & { gate?: string | null } | null;
   if (!project) return null;
-  const scope = await assignedIds(supabase, userId);
   if (scope && !scope.has(project.id)) return null;
   return project;
 }

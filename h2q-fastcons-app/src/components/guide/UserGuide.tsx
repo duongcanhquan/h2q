@@ -236,7 +236,7 @@ export function UserGuide() {
           <h2>12. Người dùng</h2>
           <p>Người dùng là danh sách nhân sự công ty, dùng cho lương và tăng ca. Tài khoản đăng nhập chỉ cấp khi người đó cần vào app. Không tự đổi quyền ở Tài khoản.</p>
           <ol>
-            <li>Tab <b>Người dùng</b> hiện tên, điện thoại, địa chỉ, CCCD và vị trí. Bấm một dòng để sửa. Người đã có tài khoản thì bấm <b>Phân quyền</b>.</li>
+            <li>Tab <b>Người dùng</b> hiện tên, email đăng nhập, điện thoại, địa chỉ, CCCD và vị trí. Người chưa có tài khoản thì cột email để trống. Bấm một dòng để sửa. Người đã có tài khoản thì bấm <b>Phân quyền</b>.</li>
             <li>Tab <b>Thêm người</b>: điền họ tên, điện thoại, địa chỉ, CCCD, vị trí. Email và mật khẩu để trống nếu chưa cần đăng nhập. Có email thì mật khẩu ít nhất 6 ký tự.</li>
             <li>Tab <b>Phân quyền</b>: chỉ người đã có tài khoản. Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
             <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Hiện trường</b> hoặc <b>Sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình. Xóa tài khoản vẫn giữ hồ sơ nhân sự.</li>

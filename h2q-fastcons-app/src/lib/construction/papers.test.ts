@@ -13,6 +13,7 @@ import {
   paperStatusLabel,
   pickPaperForKind,
   presentWorkerIds,
+  papersProjectCode,
   trackCounts,
 } from "./papers.ts";
 
@@ -80,4 +81,10 @@ test("lấy danh sách không tạo dòng trùng và không bịa giấy", () =>
   ]), ["a"]);
   assert.deepEqual(dayTaskIds(["t1"], ["t1", "t2"]), ["t1"]);
   assert.deepEqual(dayTaskIds([], ["t2", "t3"]), ["t2", "t3"]);
+});
+
+test("hồ sơ cổng mở luôn công trình đầu nếu chưa chọn", () => {
+  assert.equal(papersProjectCode("", [{ code: "CT-01" }, { code: "CT-02" }]), "CT-01");
+  assert.equal(papersProjectCode("CT-02", [{ code: "CT-01" }, { code: "CT-02" }]), "CT-02");
+  assert.equal(papersProjectCode("", []), "");
 });

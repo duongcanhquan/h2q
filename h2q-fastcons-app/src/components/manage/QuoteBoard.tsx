@@ -42,10 +42,7 @@ export function QuoteBoard() {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được báo giá.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được báo giá.")).finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

@@ -65,8 +65,7 @@ export function ControlBoard() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    void load();
   }, []);
 
   async function send(payload: Record<string, unknown>) {

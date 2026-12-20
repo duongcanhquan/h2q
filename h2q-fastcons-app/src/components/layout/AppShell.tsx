@@ -261,17 +261,14 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      setOpenGroups((prev) => {
-        const next = { ...prev };
-        for (const g of groups) {
-          if (groupHasActive(pathname, g.items)) next[g.label] = true;
-          else if (next[g.label] === undefined) next[g.label] = g.label === "Thi công";
-        }
-        return next;
-      });
-    }, 0);
-    return () => window.clearTimeout(t);
+    setOpenGroups((prev) => {
+      const next = { ...prev };
+      for (const g of groups) {
+        if (groupHasActive(pathname, g.items)) next[g.label] = true;
+        else if (next[g.label] === undefined) next[g.label] = g.label === "Thi công";
+      }
+      return next;
+    });
   }, [pathname, groups]);
 
   useEffect(() => {
@@ -359,9 +356,9 @@ export function AppShell({
   }, [menuOpen]);
 
   useEffect(() => {
-    const timeoutHandle = window.setTimeout(() => warmShell(), 2500);
-    return () => window.clearTimeout(timeoutHandle);
-  }, []);
+    warmShell();
+    prefetchRoute(pathname, (path) => router.prefetch(path));
+  }, [pathname, router]);
 
   const activeLabel = useMemo(() => {
     if (pathActive(pathname, RULES_LINK.href)) return RULES_LINK.label;

@@ -39,15 +39,12 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson("/api/auth/session").then((entry) => {
-        const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
-        setAdmin(body.app_role === "admin");
-        setCanAdd(body.app_role === "admin" || (body.duties || []).includes("quan_ly"));
-      });
-      load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Không mở được tài liệu.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/auth/session").then((entry) => {
+      const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
+      setAdmin(body.app_role === "admin");
+      setCanAdd(body.app_role === "admin" || (body.duties || []).includes("quan_ly"));
+    });
+    load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Không mở được tài liệu.")).finally(() => setLoading(false));
   }, [code]);
 
   async function onFile(file: File) {

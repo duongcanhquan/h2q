@@ -1,6 +1,6 @@
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
 import { accessDuties, cleanDuties, dutyLabel, dutiesFromRole, type Duty } from "@/lib/construction/duties";
-import { mergeStaffRows, type MemberRole } from "@/lib/construction/user-admin";
+import { mergeStaffRows, profilesWithoutWorker, type MemberRole } from "@/lib/construction/user-admin";
 import type { MembershipRow, PayTermsRow, ProfileRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
 export const APP_ROLES = ["engineer", "approver", "admin"] as const;
@@ -42,7 +42,7 @@ export function authFailure(message: string) {
   return message;
 }
 
-const ACCESS_TTL_MS = 20_000;
+const ACCESS_TTL_MS = 60_000;
 const accessCache = new Map<string, { at: number; role: string; duties: Duty[] }>();
 const scopeCache = new Map<string, { at: number; ids: Set<string> | null }>();
 
@@ -199,30 +199,38 @@ export async function loadDirectory(supabase: Db) {
   };
 }
 
-async function ensureWorkerForProfile(supabase: Db, profile: { id: string; full_name: string; email: string }) {
-  const found = await supabase.from("workers").select("id").eq("profile_id", profile.id).limit(1);
-  if (!found.error && ((found.data || []) as { id: string }[])[0]) return;
-  const payload = {
+async function insertMissingWorkers(supabase: Db, profiles: { id: string; full_name: string; email: string }[]) {
+  if (!profiles.length) return;
+  const payload = profiles.map((profile) => ({
     full_name: profile.full_name || profile.email || "Người dùng",
     role_title: null as string | null,
     profile_id: profile.id,
     kind: "ky_su",
-  };
+  }));
   const inserted = await supabase.from("workers").insert(payload);
   if (inserted.error && /kind|schema cache|column/i.test(inserted.error.message)) {
-    const { kind: _kind, ...rest } = payload;
-    await supabase.from("workers").insert(rest);
+    await supabase.from("workers").insert(payload.map(({ kind: _kind, ...rest }) => rest));
   }
 }
 
 export async function loadStaffDirectory(supabase: Db) {
-  const directory = await loadDirectory(supabase);
-  for (const user of directory.users) {
-    await ensureWorkerForProfile(supabase, user);
+  const [directory, workerRes, terms] = await Promise.all([
+    loadDirectory(supabase),
+    supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name"),
+    supabase.from("pay_terms").select("worker_id, id_no, address"),
+  ]);
+  if (workerRes.error) throw new Error(workerRes.error.message);
+  let workerRows = (workerRes.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "profile_id">[];
+  const missing = profilesWithoutWorker(
+    directory.users,
+    workerRows.map((row) => ({ profile_id: row.profile_id })),
+  );
+  if (missing.length) {
+    await insertMissingWorkers(supabase, missing);
+    const again = await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name");
+    if (again.error) throw new Error(again.error.message);
+    workerRows = (again.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "profile_id">[];
   }
-  const workers = await supabase.from("workers").select("id, full_name, phone, role_title, profile_id").order("full_name");
-  if (workers.error) throw new Error(workers.error.message);
-  const terms = await supabase.from("pay_terms").select("worker_id, id_no, address");
   const termRows = terms.error && /address|schema cache|column/i.test(terms.error.message)
     ? await supabase.from("pay_terms").select("worker_id, id_no")
     : terms;
@@ -230,7 +238,7 @@ export async function loadStaffDirectory(supabase: Db) {
     throw new Error(termRows.error.message);
   }
   const staff = mergeStaffRows(
-    ((workers.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "profile_id">[]).map((row) => ({
+    workerRows.map((row) => ({
       id: row.id,
       full_name: row.full_name,
       phone: row.phone,

@@ -23,7 +23,16 @@ export function projectStarted(status?: string | null, gate?: string | null) {
   return siteWorkOpen(status, gate);
 }
 
-export async function denyHiddenSiteWork(supabase: Db, userId: string, projectId: string) {
+export async function denyHiddenSiteWork(
+  supabase: Db,
+  userId: string,
+  projectId: string,
+  known?: { status?: string | null; gate?: string | null },
+) {
+  if (known) {
+    const gate = await siteWorkGate(supabase, userId, known);
+    return gate.denied;
+  }
   const found = await supabase.from("projects").select("status, gate").eq("id", projectId).maybeSingle();
   if (found.error) return jsonError(found.error.message, 400);
   if (!found.data) return jsonError("Không tìm thấy công trình.", 404);

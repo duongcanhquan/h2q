@@ -2,9 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { BookMarked, Loader2 } from "lucide-react";
 import { login } from "@/lib/api/client";
+import { warm } from "@/lib/api/cache";
 import { ApiError } from "@/lib/api/errors";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -23,7 +24,6 @@ function safeNext(raw: string | null) {
 
 export function LoginForm() {
   const router = useRouter();
-  const search = useSearchParams();
   const [usr, setUsr] = useState("");
   const [pwd, setPwd] = useState("");
   const [error, setError] = useState("");
@@ -35,7 +35,11 @@ export function LoginForm() {
     setLoading(true);
     try {
       await login(usr.trim(), pwd);
-      router.replace(safeNext(search.get("next")));
+      warm("/api/auth/session");
+      warm("/api/admin/overview");
+      warm("/api/projects?lite=1");
+      const next = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
+      router.replace(safeNext(next));
     } catch (err) {
       setError(loginError(err));
     } finally {

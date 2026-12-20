@@ -131,12 +131,14 @@ export async function GET() {
     const company = access.role === "admin";
     const seesPeople = company || access.duties.includes("nhan_su");
     const seesMoney = company || access.duties.includes("ke_toan") || access.duties.includes("ke_toan_truong");
-    const [projects, profile, workers, avatarRow] = await Promise.all([
+    const [projects, profileRow, workers] = await Promise.all([
       supabase.from("projects").select("id, code, name, status, customer").order("name"),
-      supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
+      supabase.from("profiles").select("full_name, email, avatar_url").eq("id", user.id).maybeSingle(),
       supabase.from("workers").select("id").eq("profile_id", user.id),
-      supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle(),
     ]);
+    const profile = profileRow.error && /avatar_url|schema cache|column/i.test(profileRow.error.message)
+      ? await supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle()
+      : profileRow;
     if (projects.error) return jsonError(projects.error.message, 400);
     const sites = ((projects.data || []) as Pick<ProjectRecord, "id" | "code" | "name" | "status" | "customer">[])
       .filter((site) => inScope(scope, site.id));
@@ -146,7 +148,9 @@ export async function GET() {
     const workerIdList = ((workers.error ? [] : workers.data || []) as { id: string }[]).map((row) => row.id);
     const [roll, surveys, todayAttendance, mineAttendance, certificates, directory, memberships] = await Promise.all([
       loadRoll(supabase, ids, today),
-      supabase.from("surveys").select("status, project_id"),
+      company || !ids.length
+        ? supabase.from("surveys").select("status, project_id")
+        : supabase.from("surveys").select("status, project_id").in("project_id", ids),
       ids.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").eq("work_date", today).in("project_id", ids) : empty,
       workerIdList.length ? supabase.from("attendance").select("project_id, worker_id, status, start_time, end_time, checked_at, work_date").in("worker_id", workerIdList).gte("work_date", monthStart).lte("work_date", today) : empty,
       seesMoney
@@ -297,8 +301,8 @@ export async function GET() {
       };
     });
 
-    const me = (profile.data || {}) as { full_name?: string | null; email?: string | null };
-    const avatar = avatarRow.error ? "" : ((avatarRow.data || {}) as { avatar_url?: string | null }).avatar_url || "";
+    const me = (profile.data || {}) as { full_name?: string | null; email?: string | null; avatar_url?: string | null };
+    const avatar = profile.error ? "" : me.avatar_url || "";
     const pendingTotal = [...pendingByProject.values()].reduce((sum, count) => sum + count, 0);
     return NextResponse.json({
       company,

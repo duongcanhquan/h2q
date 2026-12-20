@@ -43,10 +43,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      load().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được báo giá của gói.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    load().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được báo giá của gói.")).finally(() => setLoading(false));
   }, [id]);
 
   async function run(work: () => Promise<void>) {

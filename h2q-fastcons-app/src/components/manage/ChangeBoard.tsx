@@ -37,10 +37,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được phát sinh.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được phát sinh.")).finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

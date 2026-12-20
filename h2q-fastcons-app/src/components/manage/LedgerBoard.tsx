@@ -90,10 +90,7 @@ export function LedgerBoard() {
   }, [asked]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được sổ cái.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được sổ cái.")).finally(() => setLoading(false));
   }, []);
 
   function openTab(next: LedgerTab) {

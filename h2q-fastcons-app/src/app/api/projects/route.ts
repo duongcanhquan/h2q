@@ -22,22 +22,24 @@ export async function GET(request: Request) {
   const rich = `${basic}, customer_id, gate, validated_on`;
   let richQuery = supabase.from("projects").select(rich).order("name");
   if (!all) richQuery = richQuery.in("status", ["Open", "Preparing"]);
-  const richRes = await richQuery;
   let basicQuery = supabase.from("projects").select(basic).order("name");
   if (!all) basicQuery = basicQuery.in("status", ["Open", "Preparing"]);
+  const [richRes, scope] = await Promise.all([
+    richQuery,
+    assignedIds(supabase, gate.user.id).then(
+      (ids) => ({ ids, error: null as string | null }),
+      (err: unknown) => ({ ids: null as Set<string> | null, error: err instanceof Error ? err.message : "Không kiểm được công trình được phân công." }),
+    ),
+  ]);
   const projectRes = richRes.error && /column|schema cache/i.test(richRes.error.message) ? await basicQuery : richRes;
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
+  if (scope.error) return jsonError(scope.error, 400);
 
   let rows = (projectRes.data || []) as (Pick<
     ProjectRecord,
     "id" | "code" | "name" | "status" | "company" | "customer" | "expected_start_date" | "expected_end_date"
   > & { customer_id?: string | null; gate?: string | null })[];
-  try {
-    const scope = await assignedIds(supabase, gate.user.id);
-    if (scope) rows = rows.filter((row) => scope.has(row.id));
-  } catch (err) {
-    return jsonError(err instanceof Error ? err.message : "Không kiểm được công trình được phân công.", 400);
-  }
+  if (scope.ids) rows = rows.filter((row) => scope.ids!.has(row.id));
   if (started) rows = rows.filter((row) => listedForDayWork(row.status, row.gate));
 
   // Picker / archive: names only — no BOQ or measurement scan.

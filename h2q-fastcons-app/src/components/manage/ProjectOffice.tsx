@@ -70,10 +70,7 @@ export function ProjectOffice() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được công trình.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được công trình.")).finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

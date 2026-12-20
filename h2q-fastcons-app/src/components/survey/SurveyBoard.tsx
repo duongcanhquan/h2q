@@ -23,19 +23,16 @@ export function SurveyBoard() {
   const [draft, setDraft] = useState({ title: "", clientName: "", address: "", assignees: [] as string[] });
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      getJson("/api/surveys")
-        .then((response) => {
-          const data = (response.body || {}) as { message?: string; surveys?: SurveyCard[]; staff?: Staff[]; viewer?: Viewer };
-          if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
-          setSurveys(data.surveys || []);
-          setStaff(data.staff || []);
-          if (data.viewer) setViewer(data.viewer);
-        })
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    getJson("/api/surveys")
+      .then((response) => {
+        const data = (response.body || {}) as { message?: string; surveys?: SurveyCard[]; staff?: Staff[]; viewer?: Viewer };
+        if (!response.ok) throw new ApiError(data.message || "Không tải được danh sách.", response.status);
+        setSurveys(data.surveys || []);
+        setStaff(data.staff || []);
+        if (data.viewer) setViewer(data.viewer);
+      })
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
+      .finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

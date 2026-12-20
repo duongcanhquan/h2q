@@ -141,6 +141,12 @@ export function fillMissingIds(have: readonly string[], add: readonly string[]) 
   return add.filter((id) => id && !seen.has(id));
 }
 
+export function papersProjectCode(asked: string, projects: { code: string }[]) {
+  const code = asked.trim();
+  if (code) return code;
+  return projects[0]?.code || "";
+}
+
 export function presentWorkerIds(rows: { workerId: string; status: string }[]) {
   const seen = new Set<string>();
   const ids: string[] = [];

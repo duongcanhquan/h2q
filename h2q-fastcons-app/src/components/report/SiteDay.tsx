@@ -103,15 +103,12 @@ export function SiteDay({ projectId }: { projectId: string }) {
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => capture(), 0);
-    return () => window.clearTimeout(timer);
-  }, [capture]);
+    if (loading) return;
+    capture();
+  }, [capture, loading]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load(date, false);
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void load(date, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, date]);
 

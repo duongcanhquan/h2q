@@ -10,13 +10,10 @@ export function ProjectBook({ code }: { code: string }) {
   const [price, setPrice] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void getJson("/api/auth/session").then((entry) => {
-        const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
-        setPrice(body.app_role === "admin" || (body.duties || []).includes("bao_gia"));
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson("/api/auth/session").then((entry) => {
+      const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
+      setPrice(body.app_role === "admin" || (body.duties || []).includes("bao_gia"));
+    });
   }, []);
 
   return (

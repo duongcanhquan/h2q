@@ -17,24 +17,26 @@ function dayOrNull(value: unknown): string | null | "invalid" {
 }
 
 async function projectByRef(supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>, ref: string) {
-  const byCode = await supabase.from("projects").select("id, code, name").eq("code", ref).maybeSingle();
+  const byCode = await supabase.from("projects").select("id, code, name, status, gate").eq("code", ref).maybeSingle();
   if (byCode.error) return { error: byCode.error.message, project: null };
-  if (byCode.data) return { error: null, project: byCode.data as Pick<ProjectRecord, "id" | "code" | "name"> };
-  const byId = await supabase.from("projects").select("id, code, name").eq("id", ref).maybeSingle();
+  if (byCode.data) return { error: null, project: byCode.data as Pick<ProjectRecord, "id" | "code" | "name" | "status"> & { gate?: string | null } };
+  const byId = await supabase.from("projects").select("id, code, name, status, gate").eq("id", ref).maybeSingle();
   if (byId.error) return { error: byId.error.message, project: null };
-  return { error: null, project: (byId.data as Pick<ProjectRecord, "id" | "code" | "name"> | null) };
+  return { error: null, project: (byId.data as (Pick<ProjectRecord, "id" | "code" | "name" | "status"> & { gate?: string | null }) | null) };
 }
 
 export async function GET(_request: Request, { params }: Params) {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const ref = decodeURIComponent((await params).id);
-  const found = await projectByRef(gate.supabase, ref);
+  const [found, scope] = await Promise.all([
+    projectByRef(gate.supabase, ref),
+    assignedIds(gate.supabase, gate.user.id),
+  ]);
   if (found.error) return jsonError(found.error, 400);
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
-  const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(found.project.id)) return jsonError("Không tìm thấy công trình.", 404);
-  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.project.id);
+  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.project.id, found.project);
   if (hidden) return hidden;
 
   const tasks = await gate.supabase

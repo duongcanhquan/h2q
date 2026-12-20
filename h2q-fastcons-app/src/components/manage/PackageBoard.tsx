@@ -38,10 +38,7 @@ export function PackageBoard() {
   }
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được gói việc.")).finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(t);
+    reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được gói việc.")).finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

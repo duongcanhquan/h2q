@@ -35,7 +35,7 @@ export function useGeolocation() {
         setError(err.message || "Không lấy được GPS");
         setLoading(false);
       },
-      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 5_000 },
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 30_000 },
     );
   }, []);
 

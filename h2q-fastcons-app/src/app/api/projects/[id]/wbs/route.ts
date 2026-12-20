@@ -22,17 +22,19 @@ export async function GET(_request: Request, { params }: Params) {
   const code = decodeURIComponent(id);
   const { supabase } = gate;
 
-  const { data: project, error } = await supabase
-    .from("projects")
-    .select("id, code, name, geofence")
-    .eq("code", code)
-    .maybeSingle();
+  const [{ data: project, error }, showRates] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, code, name, geofence, status, gate")
+      .eq("code", code)
+      .maybeSingle(),
+    ratesVisible(supabase, gate.user.id),
+  ]);
   if (error) return jsonError(error.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình hoặc bạn chưa được phân công.", 404);
-  const row = project as Pick<ProjectRecord, "id" | "code" | "name" | "geofence">;
-  const hidden = await denyHiddenSiteWork(supabase, gate.user.id, row.id);
+  const row = project as Pick<ProjectRecord, "id" | "code" | "name" | "geofence" | "status"> & { gate?: string | null };
+  const hidden = await denyHiddenSiteWork(supabase, gate.user.id, row.id, row);
   if (hidden) return hidden;
-  const showRates = await ratesVisible(supabase, gate.user.id);
 
   const [taskRes, boqRes, slipRes] = await Promise.all([
     supabase

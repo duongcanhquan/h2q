@@ -9,12 +9,10 @@ export async function GET() {
     const supabase = await createSupabaseServer();
     const session = await verifySession(supabase);
     if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
-    const profile = await supabase
-      .from("profiles")
-      .select("full_name, email")
-      .eq("id", session.id)
-      .maybeSingle();
-    const access = await loadAccess(supabase, session.id);
+    const [profile, access] = await Promise.all([
+      supabase.from("profiles").select("full_name, email").eq("id", session.id).maybeSingle(),
+      loadAccess(supabase, session.id),
+    ]);
     return NextResponse.json({
       authenticated: true,
       user: profile.data?.email || session.email,

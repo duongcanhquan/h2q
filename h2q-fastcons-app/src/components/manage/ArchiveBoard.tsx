@@ -80,19 +80,16 @@ export function ArchiveBoard() {
 
   useEffect(() => {
     if (!project) return;
-    const timer = window.setTimeout(() => {
-      void getJson(`/api/projects/${encodeURIComponent(project)}/wbs`).then((entry) => {
-        const body = entry.body as { tasks?: { name: string; code: string | null; subject: string }[] };
-        const rows = body.tasks || [];
-        setTasks(rows.map((task) => ({ id: task.name, code: task.code, subject: task.subject })));
-      });
-      void getJson(`/api/documents?project=${encodeURIComponent(project)}`).then((entry) => {
-        const body = entry.body as { message?: string; rows?: Doc[] };
-        if (!entry.ok) setMessage(body.message || "Chưa có sổ hồ sơ. Chạy SQL mới trong Supabase.");
-        else { setRows(body.rows || []); setMessage(""); }
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    void getJson(`/api/projects/${encodeURIComponent(project)}/wbs`).then((entry) => {
+      const body = entry.body as { tasks?: { name: string; code: string | null; subject: string }[] };
+      const rows = body.tasks || [];
+      setTasks(rows.map((task) => ({ id: task.name, code: task.code, subject: task.subject })));
+    });
+    void getJson(`/api/documents?project=${encodeURIComponent(project)}`).then((entry) => {
+      const body = entry.body as { message?: string; rows?: Doc[] };
+      if (!entry.ok) setMessage(body.message || "Chưa có sổ hồ sơ. Chạy SQL mới trong Supabase.");
+      else { setRows(body.rows || []); setMessage(""); }
+    });
   }, [project]);
 
   const byDay = new Map<string, Doc[]>();

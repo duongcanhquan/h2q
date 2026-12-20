@@ -84,12 +84,9 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      load()
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được thanh toán."))
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    load()
+      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được thanh toán."))
+      .finally(() => setLoading(false));
   }, []);
 
   async function onCreate(event: FormEvent) {

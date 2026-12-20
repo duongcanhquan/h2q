@@ -68,6 +68,14 @@ export function parseStaffInput(body: {
   return { full_name, phone, address, id_no, role_title, email, password, wantsLogin: Boolean(email) };
 }
 
+export function profilesWithoutWorker<T extends { id: string }>(
+  profiles: T[],
+  workers: { profile_id: string | null }[],
+): T[] {
+  const linked = new Set(workers.map((row) => row.profile_id).filter(Boolean) as string[]);
+  return profiles.filter((row) => !linked.has(row.id));
+}
+
 export function mergeStaffRows(workers: WorkerIn[], profiles: ProfileIn[], terms: TermIn[], _assignments: unknown[] = []): StaffRow[] {
   const termOf = new Map(terms.map((row) => [row.worker_id, row]));
   const profileOf = new Map(profiles.map((row) => [row.id, row]));
