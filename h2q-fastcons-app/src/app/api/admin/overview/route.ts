@@ -273,7 +273,7 @@ export async function GET() {
         }
         if (!assigned.has(row.id)) unassigned += 1;
         for (const duty of row.duties || []) {
-          if (duty === "thi_cong" || duty === "kiem_soat" || duty === "quan_ly" || duty === "bao_gia" || duty === "ke_toan" || duty === "ke_toan_truong" || duty === "nhan_su") {
+          if (duty === "thi_cong" || duty === "kiem_soat" || duty === "quan_ly" || duty === "bao_gia" || duty === "ke_toan" || duty === "ke_toan_truong" || duty === "nhan_su" || duty === "an_toan") {
             dutyCount.set(duty, (dutyCount.get(duty) || 0) + 1);
           }
         }

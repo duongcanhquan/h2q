@@ -5,14 +5,18 @@ import { Loader2 } from "lucide-react";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { dayBars, taskSplit, valueProgress } from "@/lib/construction/chart-series";
+import { DayColumns, SplitMeter } from "@/components/ui/charts";
 
 type Line = { task: string; note: string };
-type Day = { date: string; lines: Line[]; issues: string[] };
+type Day = { date: string; lines: Line[]; issues: string[]; labour?: number };
 type Task = { name: string; subject: string; status?: string; is_group?: number };
+type Boq = { planned_qty?: number; rate?: number; executed_qty?: number; actual_qty?: number };
 
 export function ProjectReport({ code }: { code: string }) {
   const [days, setDays] = useState<Day[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [boq, setBoq] = useState<Boq[]>([]);
   const [note, setNote] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -35,10 +39,11 @@ export function ProjectReport({ code }: { code: string }) {
         getJson("/api/auth/session"),
       ]).then(([diary, wbs, project, session]) => {
         const diaryBody = (diary.body || {}) as { days?: Day[] };
-        const wbsBody = (wbs.body || {}) as { tasks?: Task[] };
+        const wbsBody = (wbs.body || {}) as { tasks?: Task[]; boq_items?: Boq[] };
         const projectBody = (project.body || {}) as { summary_note?: string };
         setDays(diaryBody.days || []);
-        setTasks((wbsBody.tasks || []).filter((task) => !task.is_group));
+        setTasks(wbsBody.tasks || []);
+        setBoq(wbsBody.boq_items || []);
         setNote(projectBody.summary_note || "");
         const who = (session.body || {}) as { app_role?: string; duties?: string[] };
         setManager(who.app_role === "admin" || (who.duties || []).includes("quan_ly"));
@@ -90,11 +95,24 @@ export function ProjectReport({ code }: { code: string }) {
   if (loading) return <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" /> Đang mở báo cáo tổng…</p>;
 
   const openIssues = days.flatMap((day) => day.issues.map((text) => ({ date: day.date, text })));
-  const active = tasks.filter((task) => task.status !== "Completed" && task.status !== "Closed");
+  const split = taskSplit(tasks);
+  const active = tasks.filter((task) => !task.is_group && task.status !== "Completed" && task.status !== "Closed");
+  const planned = valueProgress(boq);
+  const bars = dayBars(days);
   const shownActive = active.slice(0, 16);
   const shownIssues = openIssues.slice(0, 12);
 
   return (
+    <div className="space-y-4">
+      <section className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+        <article className="rounded-2xl bg-[#0F172A] p-4 text-white">
+          <p className="text-xs font-semibold tracking-wide text-slate-300 uppercase">Khối lượng đã làm</p>
+          <p className="mt-2 text-4xl font-semibold">{planned === null ? "—" : `${planned}%`}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-300">{planned === null ? "Chưa có đơn giá dự toán để tính." : "Theo giá trị dự toán, phần đã thực hiện."}</p>
+        </article>
+        <SplitMeter title="Hạng mục" done={split.done} open={split.open} />
+      </section>
+      <DayColumns title="Ngày gần nhất" rows={bars} />
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(24rem,32rem)] lg:items-stretch">
       <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         <header className="flex items-center justify-between bg-[#0F172A] px-4 py-3 text-white">
@@ -169,6 +187,7 @@ export function ProjectReport({ code }: { code: string }) {
           </details>
         ) : null}
       </aside>
+    </div>
     </div>
   );
 }

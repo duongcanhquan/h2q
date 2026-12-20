@@ -34,7 +34,7 @@ export async function GET(_request: Request, { params }: Params) {
     if (found.error) return jsonError(found.error.message, 400);
     const survey = found.data as SurveyRow | null;
     if (!survey) return jsonError("Không có gói khảo sát.", 404);
-    const [photos, assignees, findingRes, areaRes, rosterRes, projectRes] = await Promise.all([
+    const [photos, assignees, findingRes, areaRes, rosterRes, projectRes, docsRes] = await Promise.all([
       supabase.from("survey_photos").select("id, finding_id, file_url, note, created_at").eq("survey_id", id).order("created_at"),
       supabase.from("survey_assignees").select("user_id").eq("survey_id", id),
       supabase.from("survey_findings").select("id, area_id, title, detail, method_note, sort_no").eq("survey_id", id).order("sort_no"),
@@ -43,6 +43,9 @@ export async function GET(_request: Request, { params }: Params) {
       survey.project_id
         ? supabase.from("projects").select("code").eq("id", survey.project_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      survey.project_id && viewer.canQuote && !fieldOnly
+        ? supabase.from("documents").select("id, title, file_url, kind, taken_on").eq("project_id", survey.project_id).in("kind", ["tep", "hoa_don"]).order("taken_on", { ascending: false }).limit(40)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (photos.error) return jsonError(photos.error.message, 400);
     if (assignees.error) return jsonError(assignees.error.message, 400);
@@ -100,6 +103,7 @@ export async function GET(_request: Request, { params }: Params) {
       assignees: ((assignees.data || []) as { user_id: string }[]).map((row) => row.user_id),
       people: Array.isArray(roster) ? roster : [],
       quote,
+      documents: docsRes.error ? [] : docsRes.data || [],
     });
   } catch (err) {
     return surveyFailure(err instanceof Error ? err.message : "Không tải được gói khảo sát.");
@@ -343,13 +347,19 @@ export async function POST(request: Request, { params }: Params) {
       const expectedStart = String(body?.expectedStart || "").trim();
       const expectedEnd = String(body?.expectedEnd || "").trim();
       const engineers = Array.isArray(body?.engineers) ? body.engineers.map((item) => String(item)).filter(Boolean) : [];
-      assertSurveyDeploy(survey.status, projectCode, engineers.length);
+      const linked = await gate.supabase.from("surveys").select("project_id").eq("id", id).maybeSingle();
+      let deployCode = projectCode;
+      if (!deployCode && linked.data && (linked.data as { project_id?: string | null }).project_id) {
+        const current = await gate.supabase.from("projects").select("code").eq("id", (linked.data as { project_id: string }).project_id).maybeSingle();
+        deployCode = String((current.data as { code?: string } | null)?.code || "");
+      }
+      assertSurveyDeploy(survey.status, deployCode, engineers.length);
       if (expectedStart && !isCalendarDay(expectedStart)) return jsonError("Ngày bắt đầu không hợp lệ.", 400);
       if (expectedEnd && !isCalendarDay(expectedEnd)) return jsonError("Ngày kết thúc không hợp lệ.", 400);
       if (expectedStart && expectedEnd && expectedEnd < expectedStart) return jsonError("Ngày kết thúc không trước ngày bắt đầu.", 400);
       const saved = await callSurvey(gate.supabase, "deploy_survey", {
         id,
-        project_code: projectCode,
+        project_code: deployCode,
         engineers,
         expected_start: expectedStart,
         expected_end: expectedEnd,

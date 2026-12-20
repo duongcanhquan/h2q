@@ -7,7 +7,7 @@ import type { ProjectRow } from "@/lib/domain/types";
 import { projectStatusLabel } from "@/components/projects/ProjectCard";
 import { rowWash } from "@/lib/construction/list-tone";
 
-const PROJECTS_URL = "/api/projects?lite=1";
+const PROJECTS_URL = "/api/projects?lite=1&started=1";
 
 function cached(): ProjectRow[] {
   const hit = peek(PROJECTS_URL);

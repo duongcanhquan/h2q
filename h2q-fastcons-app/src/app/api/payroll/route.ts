@@ -3,6 +3,7 @@ import { jsonError } from "@/lib/data/field";
 import { requireAnyDuty } from "@/lib/data/people";
 import { assertJournal } from "@/lib/construction/ledger";
 import { payrollDate, payrollFor, payrollJournal, type PayTerms, type WorkDay } from "@/lib/construction/payroll";
+import { canEditPersonPapers, canSeePayrollSafety, isPersonPaperKind, paperKindLabel } from "@/lib/construction/papers";
 import { todayInHoChiMinh, workShift } from "@/lib/construction/rules";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -12,7 +13,7 @@ const PERIOD = /^\d{4}-\d{2}$/;
 
 type Worker = { id: string; full_name: string; role_title: string | null; phone: string | null };
 type Terms = { worker_id: string; pay_kind: string; base_pay: number; standard_days: number; ot_weekday: number; ot_weekend: number; id_no: string | null; started_on: string | null; dossier_note: string | null; born_on?: string | null; address?: string | null; emergency_name?: string | null; emergency_phone?: string | null };
-type SafetyRow = { id: string; worker_id: string; title: string; issued_on: string | null; expires_on: string | null; note: string | null };
+type SafetyRow = { id: string; worker_id: string; title: string; issued_on: string | null; expires_on: string | null; note: string | null; kind?: string | null; paper_no?: string | null; file_url?: string | null };
 type Adjust = { worker_id: string; bonus: number; deduction: number; note: string | null };
 type Stamp = { work_date: string; worker_id: string; status: string; start_time: string | null; end_time: string | null };
 
@@ -109,8 +110,11 @@ export async function GET(request: Request) {
     gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time").gte("work_date", from).lte("work_date", to),
     gate.supabase.from("pay_adjustments").select("worker_id, bonus, deduction, note").eq("period", period),
     gate.supabase.from("pay_posts").select("journal_code, amount").eq("period", period).maybeSingle(),
-    gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note").order("expires_on"),
+    gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note, kind, paper_no, file_url").order("expires_on"),
   ]);
+  const safetyRows = safety.error && /kind|paper_no|file_url|schema cache|column/i.test(safety.error.message)
+    ? await gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note").order("expires_on")
+    : safety;
   const termRows = terms.error && /born_on|address|emergency|schema cache|column/i.test(terms.error.message)
     ? await gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note")
     : terms;
@@ -118,7 +122,7 @@ export async function GET(request: Request) {
   if (termRows.error) return jsonError(missing(termRows.error.message) ? "Chưa chạy file SQL lương trên Supabase." : termRows.error.message, 400);
   if (stamps.error) return jsonError(stamps.error.message, 400);
   if (adjustments.error) return jsonError(missing(adjustments.error.message) ? "Chưa chạy file SQL lương trên Supabase." : adjustments.error.message, 400);
-  const papers = safety.error ? [] : (safety.data || []) as SafetyRow[];
+  const papers = safetyRows.error ? [] : (safetyRows.data || []) as SafetyRow[];
   const termOf = new Map(((termRows.data || []) as Terms[]).map((row) => [row.worker_id, row]));
   const extraOf = new Map(((adjustments.data || []) as Adjust[]).map((row) => [row.worker_id, row]));
   const byWorker = new Map<string, Stamp[]>();
@@ -148,6 +152,9 @@ export async function GET(request: Request) {
       safety: papers.filter((paper) => paper.worker_id === worker.id).map((paper) => ({
         id: paper.id,
         title: paper.title,
+        kind: paper.kind || "",
+        paperNo: paper.paper_no || "",
+        fileUrl: paper.file_url || "",
         issuedOn: paper.issued_on || "",
         expiresOn: paper.expires_on || "",
         note: paper.note || "",
@@ -158,14 +165,18 @@ export async function GET(request: Request) {
   });
   const access = gate.access;
   const chief = access.role === "admin" || access.duties.includes("ke_toan_truong");
+  const seeSafety = canSeePayrollSafety(access.role, access.duties);
+  const shown = seeSafety ? people : people.map((person) => ({ ...person, safety: [] }));
   const book = (posted.data || null) as { journal_code: string; amount: number } | null;
   return NextResponse.json({
     period,
-    people,
-    total: people.reduce((sum, row) => sum + row.net, 0),
+    people: shown,
+    total: shown.reduce((sum, row) => sum + row.net, 0),
     journal: book && book.journal_code !== "DANG-GHI" ? book.journal_code : "",
-    watch: watchList(people, papers, period, book && book.journal_code !== "DANG-GHI" ? book.journal_code : "", todayInHoChiMinh(), Boolean(terms.error) || Boolean(safety.error)),
+    watch: watchList(shown, seeSafety ? papers : [], period, book && book.journal_code !== "DANG-GHI" ? book.journal_code : "", todayInHoChiMinh(), Boolean(terms.error) || Boolean(safetyRows.error)),
     canEdit: access.role === "admin" || access.duties.includes("nhan_su") || chief,
+    canEditSafety: canEditPersonPapers(access.role, access.duties),
+    canSeeSafety: seeSafety,
     canPost: access.role === "admin" || access.duties.includes("ke_toan") || chief,
   });
 }
@@ -214,23 +225,45 @@ export async function POST(request: Request) {
       if (saved.error) return jsonError(missing(saved.error.message) ? "Chưa chạy file SQL lương trên Supabase." : saved.error.message, 400);
       return NextResponse.json(saved.data);
     }
-    if (body?.kind === "safety" || body?.kind === "safety_remove") {
-      if (!canEdit) return jsonError("Nhân sự hoặc kế toán trưởng mới sửa hồ sơ an toàn.", 403);
+    if (body?.kind === "safety" || body?.kind === "safety_remove" || body?.kind === "safety_file") {
+      if (!canEditPersonPapers(access.role, access.duties)) return jsonError("Nhân sự hoặc admin hiện trường mới sửa giấy an toàn.", 403);
+      if (body.kind === "safety_file") {
+        const fileUrl = String(body.file_url || "").trim();
+        if (!body.id || !fileUrl) return jsonError("Chọn giấy và tệp.", 400);
+        const saved = await gate.supabase.from("worker_safety").update({ file_url: fileUrl }).eq("id", String(body.id));
+        if (saved.error) return jsonError(/file_url|schema cache|column/i.test(saved.error.message) ? "Chưa chạy file SQL hồ sơ vào cổng." : saved.error.message, 400);
+        return NextResponse.json({ id: body.id });
+      }
       if (body.kind === "safety_remove") {
         const removed = await gate.supabase.from("worker_safety").delete().eq("id", String(body.id || ""));
         if (removed.error) return jsonError(/schema cache|does not exist/i.test(removed.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : removed.error.message, 400);
         return NextResponse.json({ id: body.id });
       }
-      const title = String(body.title || "").trim();
+      const paperKind = String(body.paper_kind || body.safety_kind || "").trim();
+      const title = String(body.title || "").trim() || (isPersonPaperKind(paperKind) ? paperKindLabel(paperKind) : "");
       const workerId = String(body.worker_id || "");
-      if (!workerId || !title) return jsonError("Nhập tên giấy an toàn.", 400);
-      const inserted = await gate.supabase.from("worker_safety").insert({
+      if (!workerId || !title) return jsonError("Chọn loại giấy hoặc nhập tên giấy.", 400);
+      const row = {
         worker_id: workerId,
         title,
+        kind: isPersonPaperKind(paperKind) ? paperKind : null,
+        paper_no: String(body.paper_no || "").trim() || null,
+        file_url: String(body.file_url || "").trim() || null,
         issued_on: String(body.issued_on || "").slice(0, 10) || null,
         expires_on: String(body.expires_on || "").slice(0, 10) || null,
         note: String(body.note || "").trim() || null,
-      }).select("id").single();
+      };
+      let inserted = await gate.supabase.from("worker_safety").insert(row).select("id").single();
+      if (inserted.error && /kind|paper_no|file_url|schema cache|column/i.test(inserted.error.message)) {
+        inserted = await gate.supabase.from("worker_safety").insert({
+          worker_id: workerId,
+          title,
+          issued_on: row.issued_on,
+          expires_on: row.expires_on,
+          note: row.note,
+        }).select("id").single();
+        if (!inserted.error) return NextResponse.json({ ...inserted.data, message: "Đã lưu giấy. Chạy file SQL hồ sơ vào cổng để lưu loại giấy và ảnh." });
+      }
       if (inserted.error) return jsonError(/schema cache|does not exist/i.test(inserted.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : inserted.error.message, 400);
       return NextResponse.json(inserted.data);
     }

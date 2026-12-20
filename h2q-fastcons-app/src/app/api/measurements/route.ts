@@ -10,6 +10,7 @@ import {
   type Db,
 } from "@/lib/data/field";
 import { assignedIds, requireDuty } from "@/lib/data/people";
+import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import { notifyTelegram } from "@/lib/notify/telegram";
 import { cleanRemarks, previewQuantitySlip } from "@/lib/quantity/slip";
 import { evaluateGeofence } from "@/lib/geo/geofence";
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
   const project = projectRes.data as ProjectRecord;
   const scope = await assignedIds(supabase, user.id);
   if (scope && !scope.has(project.id)) return jsonError("Bạn không được gửi phiếu công trình này.", 403);
+  const hidden = await denyHiddenSiteWork(supabase, user.id, project.id);
+  if (hidden) return hidden;
 
   const results = await Promise.all(items.map((item) => item.project === project.code
     ? writeMeasurement(supabase, user.id, settings, project, item)

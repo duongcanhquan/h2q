@@ -6,6 +6,8 @@ import { ApiError } from "@/lib/api/errors";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import { PhotoCapture, type PhotoItem } from "@/components/report/PhotoCapture";
+import { DOCUMENT_ACCEPT } from "@/lib/media/kinds";
+import { prepareDocumentFile } from "@/lib/media/compress";
 
 type Account = { id: string; full_name: string | null; email: string | null };
 type Customer = { id: string; name: string };
@@ -24,6 +26,7 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
   const [engineer, setEngineer] = useState({ id: "", name: "" });
   const [lead, setLead] = useState({ id: "", name: "" });
   const [heads, setHeads] = useState<{ key: string; title: string; photos: PhotoItem[] }[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
   const [head, setHead] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -104,6 +107,19 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
       if (!response.ok || !data.code) throw new ApiError(data.message || "Không mở được công trình.", response.status);
       invalidate("/api/projects");
       invalidate("/api/surveys");
+      for (const file of files) {
+        const slim = await prepareDocumentFile(file);
+        const body = new FormData();
+        body.set("file", slim);
+        body.set("kind", "tep");
+        body.set("title", slim.name || "Tài liệu kỹ thuật");
+        body.set("project_code", data.code);
+        const uploaded = await fetch("/api/documents", { method: "POST", body, credentials: "include" });
+        if (!uploaded.ok) {
+          const failed = (await uploaded.json().catch(() => ({}))) as { message?: string };
+          setError(failed.message || "Công trình đã mở nhưng chưa lưu được file kỹ thuật.");
+        }
+      }
       if (data.survey?.id) {
         router.push(`/surveys/${data.survey.id}`);
         return;
@@ -143,7 +159,17 @@ export function OpenProject({ onCreated, onClose }: { onCreated: (code: string) 
           }}
         />
         <input className={`${field} sm:col-span-2`} placeholder="Địa chỉ hiện trường" value={form.site_address} onChange={(event) => setForm({ ...form, site_address: event.target.value })} />
+        <label className="sm:col-span-2 block space-y-1 text-sm text-slate-700">
+          File kỹ thuật
+          <input className={field} type="file" accept={DOCUMENT_ACCEPT} multiple onChange={(event) => setFiles(Array.from(event.target.files || []))} />
+        </label>
+        {files.length ? <p className="sm:col-span-2 text-sm text-slate-600">{files.length} file sẽ lưu vào công trình này.</p> : null}
       </div>
+      {mode === "thuc_dia" ? (
+        <p className="text-sm text-slate-600">Giao thực địa thì công trình ở trạng thái chuẩn bị. Kỹ sư chỉ làm gói khảo sát. Nếu đã đủ hạng mục và ngày, quản lý vẫn bấm Bắt đầu chạy được.</p>
+      ) : (
+        <p className="text-sm text-slate-600">Tạo chi tiết dự án khi đã rõ việc. Thêm hạng mục, người và ngày, rồi bấm Bắt đầu chạy.</p>
+      )}
       {mode === "thuc_dia" ? (
         <LookupField
           label="Kỹ sư đi thực địa"

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { projectPhase, todayInHoChiMinh, isCalendarDay } from "@/lib/construction/rules";
+import { listedForDayWork, openProjectPlan, projectPhase, todayInHoChiMinh, isCalendarDay } from "@/lib/construction/rules";
 import { addToLedger, emptyLedger, jsonError, loadSettings, requireUser } from "@/lib/data/field";
 import { assignedIds, requireDuty } from "@/lib/data/people";
 import { callSurvey } from "@/lib/data/surveys";
@@ -16,14 +16,15 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const all = url.searchParams.get("all") === "1";
   const lite = url.searchParams.get("lite") === "1";
+  const started = url.searchParams.get("started") === "1";
 
   const basic = "id, code, name, status, company, customer, expected_start_date, expected_end_date";
   const rich = `${basic}, customer_id, gate, validated_on`;
   let richQuery = supabase.from("projects").select(rich).order("name");
-  if (!all) richQuery = richQuery.eq("status", "Open");
+  if (!all) richQuery = richQuery.in("status", ["Open", "Preparing"]);
   const richRes = await richQuery;
   let basicQuery = supabase.from("projects").select(basic).order("name");
-  if (!all) basicQuery = basicQuery.eq("status", "Open");
+  if (!all) basicQuery = basicQuery.in("status", ["Open", "Preparing"]);
   const projectRes = richRes.error && /column|schema cache/i.test(richRes.error.message) ? await basicQuery : richRes;
   if (projectRes.error) return jsonError(projectRes.error.message, 400);
 
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không kiểm được công trình được phân công.", 400);
   }
+  if (started) rows = rows.filter((row) => listedForDayWork(row.status, row.gate));
 
   // Picker / archive: names only — no BOQ or measurement scan.
   if (lite) {
@@ -197,16 +199,16 @@ export async function POST(request: Request) {
     customerName = savedCustomer.name;
   }
 
-  const gateName = mode === "thuc_dia" ? "thuc_dia" : "da_valid";
+  const plan = openProjectPlan(mode);
   const row = {
     code,
     name,
-    status: mode === "truc_tiep" ? "Preparing" : "Open",
+    status: plan.status,
     company: text(body?.company),
     customer: customerName,
     customer_id: customerId,
     lead_id: text(body?.lead_id),
-    gate: mode ? gateName : "da_valid",
+    gate: plan.gate,
     validated_on: null,
     expected_start_date: start,
     expected_end_date: end,
@@ -245,7 +247,7 @@ export async function POST(request: Request) {
   const watchId = text(body?.lead_id);
   const members = [
     ...managerIds.map((id) => ({ id, role: "admin" as const })),
-    engineerId ? { id: engineerId, role: "engineer" as const } : null,
+    plan.addFieldEngineerAsMember && engineerId ? { id: engineerId, role: "engineer" as const } : null,
     watchId ? { id: watchId, role: "engineer" as const } : null,
   ].filter((item): item is { id: string; role: "engineer" | "admin" } => Boolean(item));
   const seen = new Set<string>([gate.user.id]);

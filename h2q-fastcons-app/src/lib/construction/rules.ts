@@ -110,21 +110,50 @@ export function projectPhase(input: {
 }): { code: string; label: string } {
   const status = (input.status || "Open").toLowerCase();
   if (status.includes("complet")) return { code: "xong", label: "Hoàn thành" };
-  if (status.includes("prepar")) return { code: "chuan_bi", label: "Đang chuẩn bị" };
   if (status.includes("hold")) return { code: "tam_dung", label: "Tạm dừng" };
   if (status.includes("cancel")) return { code: "huy", label: "Đã hủy" };
   const gate = input.gate || "da_valid";
   if (gate === "thuc_dia") return { code: "thuc_dia", label: "Đang thực địa" };
   if (gate === "cho_valid") return { code: "cho_valid", label: "Chờ xác nhận triển khai" };
+  if (status.includes("prepar")) return { code: "chuan_bi", label: "Đang chuẩn bị" };
   const start = (input.expectedStart || "").slice(0, 10);
   if (start && start > input.today) return { code: "sap_bat_dau", label: "Sắp bắt đầu" };
   return { code: "dang_trien_khai", label: "Đang triển khai" };
 }
 
 export function projectShelfRank(phase?: string | null) {
-  if (phase === "sap_bat_dau" || phase === "cho_valid" || phase === "chuan_bi") return 1;
+  if (phase === "sap_bat_dau" || phase === "cho_valid" || phase === "chuan_bi" || phase === "thuc_dia") return 1;
   if (phase === "xong") return 2;
   return 0;
+}
+
+export function siteWorkOpen(status?: string | null, gate?: string | null) {
+  const phase = projectPhase({ status, gate, expectedStart: null, today: "2099-01-01" });
+  return phase.code === "dang_trien_khai" || phase.code === "sap_bat_dau" || phase.code === "tam_dung" || phase.code === "xong";
+}
+
+export function canSeeSiteWork(input: { role: string; duties: readonly string[]; status?: string | null; gate?: string | null }) {
+  if (input.role === "admin" || input.duties.includes("quan_ly")) return true;
+  return siteWorkOpen(input.status, input.gate);
+}
+
+export function canSeeRates(role: string, duties: readonly string[]) {
+  return role === "admin" || duties.includes("bao_gia");
+}
+
+export function openProjectPlan(mode?: string | null) {
+  if (mode === "thuc_dia") return { status: "Preparing" as const, gate: "thuc_dia" as const, addFieldEngineerAsMember: false };
+  if (mode === "truc_tiep") return { status: "Preparing" as const, gate: "da_valid" as const, addFieldEngineerAsMember: false };
+  return { status: "Open" as const, gate: "da_valid" as const, addFieldEngineerAsMember: true };
+}
+
+export function listedForDayWork(status?: string | null, gate?: string | null) {
+  return siteWorkOpen(status, gate);
+}
+
+export function shownBoqMoney(showRates: boolean, rate: number, plannedAmount: number, actualAmount: number) {
+  if (showRates) return { rate, planned_amount: plannedAmount, actual_amount: actualAmount };
+  return { rate: 0, planned_amount: 0, actual_amount: 0 };
 }
 
 export function projectCounts(phase?: string | null) {
@@ -450,6 +479,10 @@ export function quoteLineAmount(qty: number, rate: number): number {
 
 export function canSeeQuote(role: string, quoteFlag: boolean): boolean {
   return role === "admin" || quoteFlag;
+}
+
+export function canSeeQuoteDuty(role: string, duties: readonly string[], quoteFlag = false): boolean {
+  return canSeeRates(role, duties) || quoteFlag;
 }
 
 export function assertSurveyPhoto(note: string): void {

@@ -18,6 +18,7 @@ export type Pack = {
   assignees: string[];
   people: { id: string; full_name: string }[];
   quote: { note: string; lines: { code: string; description: string; unit: string; qty: number; rate: number; amount: number; findingId: string }[]; total: number } | null;
+  documents?: { id: string; title: string; file_url: string; kind: string; taken_on: string }[];
 };
 
 export const PACKAGE_STATUS: Record<string, string> = {
@@ -120,8 +121,8 @@ export function PeoplePicker({ staff, selected, onToggle, label }: { staff: Staf
   );
 }
 
-export function DeployForm({ id, staff, busy, onRun }: { id: string; staff: Staff[]; busy: boolean; onRun: (work: () => Promise<void>) => Promise<void> }) {
-  const [projectCode, setProjectCode] = useState("");
+export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode = "" }: { id: string; staff: Staff[]; busy: boolean; onRun: (work: () => Promise<void>) => Promise<void>; projectCode?: string }) {
+  const [projectCode, setProjectCode] = useState(existingCode);
   const [expectedStart, setExpectedStart] = useState("");
   const [expectedEnd, setExpectedEnd] = useState("");
   const [engineers, setEngineers] = useState<string[]>([]);
@@ -133,14 +134,18 @@ export function DeployForm({ id, staff, busy, onRun }: { id: string; staff: Staf
       className="space-y-2"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        if (!projectCode.trim() || engineers.length < 1) return;
+        if ((!projectCode.trim() && !existingCode) || engineers.length < 1) return;
         if (!window.confirm("Xác nhận làm? Báo giá được chấp nhận và không sửa nữa.")) return;
-        void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
+        void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode: projectCode || existingCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
       }}
     >
       <p className="text-sm font-semibold text-slate-800">Xác nhận làm</p>
-      <p className="text-sm text-slate-600">Bấm nút này là khách đã nhận báo giá. Báo giá được chấp nhận và không sửa nữa.</p>
-      <input className="field" placeholder="Mã công trình, ví dụ CT-15" value={projectCode} onChange={(e) => setProjectCode(e.target.value)} required />
+      <p className="text-sm text-slate-600">Bấm nút này là khách đã nhận báo giá. Báo giá được chấp nhận và không sửa nữa. Công trình đã mở lúc giao thực địa thì dùng lại mã cũ, rồi quản lý bấm Bắt đầu chạy khi đã đủ hạng mục và ngày.</p>
+      {existingCode ? (
+        <p className="text-sm font-semibold text-slate-800">Dùng lại công trình {existingCode}</p>
+      ) : (
+        <input className="field" placeholder="Mã công trình, ví dụ CT-15" value={projectCode} onChange={(e) => setProjectCode(e.target.value)} required />
+      )}
       <label className="block space-y-1 text-sm text-slate-700">Ngày bắt đầu<input className="field" type="date" value={expectedStart} onChange={(e) => setExpectedStart(e.target.value)} /></label>
       <label className="block space-y-1 text-sm text-slate-700">Ngày kết thúc<input className="field" type="date" value={expectedEnd} onChange={(e) => setExpectedEnd(e.target.value)} /></label>
       <p className="text-sm text-slate-600">Chọn ít nhất một người theo dõi. Hạng mục và địa chỉ sang sổ công trình. Đơn giá không sang.</p>

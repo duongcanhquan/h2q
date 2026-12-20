@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, type Db } from "@/lib/data/field";
-import { assignedIds, requireAdmin } from "@/lib/data/people";
+import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -19,10 +19,10 @@ async function projectId(supabase: Db, code: string) {
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const gate = body?.kind === "task" ? await requireDuty("quan_ly") : await requireAdmin();
   if (!gate.user || !gate.supabase) return gate.response;
   const code = decodeURIComponent((await params).id);
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   try {
     const id = await projectId(gate.supabase, code);
     if (!id) return jsonError("Không tìm thấy công trình.", 404);
@@ -108,11 +108,11 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  const gate = await requireAdmin();
-  if (!gate.user || !gate.supabase) return gate.response;
-  const code = decodeURIComponent((await params).id);
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind");
+  const gate = kind === "task" ? await requireDuty("quan_ly") : await requireAdmin();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const code = decodeURIComponent((await params).id);
   const itemId = url.searchParams.get("id") || "";
   if (!itemId) return jsonError("Thiếu mã dòng.", 400);
   try {

@@ -32,7 +32,7 @@ import type { ProjectProgressRow } from "@/lib/supabase/database.types";
 import { Progress } from "@/components/ui/progress";
 import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@/components/projects/ProjectCard";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
-import { projectCounts, projectShelfRank } from "@/lib/construction/rules";
+import { canSeeSiteWork, projectCounts, projectShelfRank } from "@/lib/construction/rules";
 import { folderTone, rowWash } from "@/lib/construction/list-tone";
 import { OpenProject } from "@/components/projects/OpenProject";
 import { LookupField } from "@/components/ui/LookupField";
@@ -173,6 +173,13 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
     setTasks([]);
     setTasksReady(false);
     setTasksNote("");
+    const currentProject = projects.find((item) => item.name === selected);
+    if (access && currentProject && !canSeeSiteWork({ role: access.role, duties: access.duties, status: currentProject.status, gate: currentProject.gate })) {
+      setTasks([]);
+      setTasksReady(true);
+      setTasksNote("Công trình chưa bắt đầu. Hạng mục chỉ mở khi công trình đã chạy.");
+      return;
+    }
     getJson(`/api/projects/${encodeURIComponent(selected)}/schedule`)
       .then((entry) => {
         if (cancelled) return;
@@ -192,7 +199,7 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
     return () => {
       cancelled = true;
     };
-  }, [selected]);
+  }, [selected, access, projects]);
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -422,7 +429,8 @@ function ProjectStatus({
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
         {doors.map((item) => {
-          const allowed = access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project";
+          const siteOpen = !access || canSeeSiteWork({ role: access.role, duties: access.duties, status: project.status, gate: project.gate });
+          const allowed = (access ? canOpenPath(access.role, access.duties, item.gate) : item.gate === "/project") && siteOpen;
           const Icon = item.icon;
           const inner = (
             <>
@@ -695,17 +703,15 @@ function AdminProject({
       ) : null}
       {headsOpen ? (
         <div className="rounded-xl bg-slate-50 px-3 py-2">
-          {admin ? (
-            <div className="flex gap-2">
-              <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
-              <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
-            </div>
-          ) : null}
+          <div className="flex gap-2">
+            <input className="field text-sm" value={head} onChange={(event) => setHead(event.target.value)} placeholder="Hạng mục mới" aria-label="Hạng mục mới" />
+            <button type="button" className="btn btn-secondary shrink-0 text-sm" disabled={busy} onClick={() => void addHead()}>Thêm</button>
+          </div>
           <ul className="mt-2 space-y-1">
             {tasks.filter((task) => !task.isGroup).map((task, index) => (
               <li key={task.id} className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm ring-1 ring-slate-200 ${rowWash(index)}`}>
                 <span className="min-w-0 flex-1 break-words">{task.subject}</span>
-                {admin ? <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button> : null}
+                <button type="button" className="inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-red-700" disabled={busy} onClick={() => void removeHead(task)}>Bỏ</button>
               </li>
             ))}
           </ul>

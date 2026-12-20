@@ -69,6 +69,7 @@ export function UserGuide() {
           <p>Tài khoản do giám đốc hoặc nhân sự cấp. Màn đăng nhập không có nút tự tạo tài khoản.</p>
           <ol>
             <li>Gõ email và mật khẩu. Bấm <b>Đăng nhập</b>. Đợi đến khi vào được.</li>
+            <li>Chưa đăng nhập vẫn đọc được <b>Đọc quy định nhà máy</b> ngay dưới nút đăng nhập.</li>
             <li>Sai thì có dòng đỏ. Gõ lại. Quên mật khẩu thì nhờ người cấp tài khoản đặt lại.</li>
             <li>Máy tính: cuối menu trái có <b>Đăng xuất</b>. Điện thoại: nút cửa ra ở góc phải, phía trên.</li>
             <li>Điện thoại có thể ghim trang ra màn hình chính để lần sau mở như một ứng dụng.</li>
@@ -77,13 +78,13 @@ export function UserGuide() {
 
         <article id="menu" className="guide-section">
           <h2>2. Menu</h2>
-          <p>Máy tính: đưa chuột vào chữ <b>Menu</b> ở mép trái. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn làm việc. Dưới logo là câu Honesty · Hardwork · Quality.</p>
+          <p>Máy tính: đưa chuột vào chữ <b>Menu</b> ở mép trái. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn làm việc. Dưới logo là câu Honesty · Hardwork · Quality. Mục đầu menu là <b>Quy định nhà máy</b>, ai cũng mở được.</p>
           <p>Điện thoại có hàng nút dưới: <b>Ngày</b>, <b>Tổng</b>, <b>Quản lý</b>, <b>Tài khoản</b>, và <b>Thêm</b>. <b>Thêm</b> mở các mục còn lại.</p>
           <ol>
-            <li><b>Thi công</b>: Báo cáo ngày, Quản lý công trình, Sổ công trình, Chấm công. Kỹ sư chỉ thấy công trình được giao.</li>
+            <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
             <li><b>Quản lý</b>: Kho dữ liệu và Kho. Khi đang ở Kho, phía trên còn có Nhà cung cấp và Báo giá mua.</li>
             <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và giám đốc. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
-            <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ.</li>
+            <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>
             <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ giám đốc, để xem ai đã sửa số. Không sửa số ở đó.</li>
           </ol>
           <aside>
@@ -97,7 +98,7 @@ export function UserGuide() {
           <Path steps={["Giao người", "Mở công trình", "Làm từng ngày", "Chốt số", "Trả tiền"]} />
           <ol>
             <li>Có khách và người trong Kho dữ liệu. Cấp tài khoản và chọn công trình được vào.</li>
-            <li>Cần đi xem đất trước thì giao thực địa, rồi mới báo giá. Đã rõ việc thì tạo công trình và bấm <b>Bắt đầu chạy</b>.</li>
+            <li>Có ba lối bắt đầu: giao thực địa rồi báo giá; tạo chi tiết dự án rồi chạy; hoặc quản lý đã làm sẵn hạng mục và ngày thì bấm <b>Bắt đầu chạy</b> luôn, kể cả công trình đang thực địa.</li>
             <li>Mỗi ngày, kỹ sư bấm việc, ghi số nếu có, rồi <b>Lưu ngày</b>.</li>
             <li>Người được giao chốt số thì xác nhận. Số nghiệm thu đủ bước mới đưa sang thanh toán.</li>
             <li>Kế toán lập hồ sơ trả tiền và ghi sổ quỹ. Tiền không tự nhảy sang sổ kế toán.</li>
@@ -120,7 +121,7 @@ export function UserGuide() {
           <h2>5. Báo cáo ngày</h2>
           <p>Đây là màn kỹ sư dùng mỗi ngày. Một lần lưu ghi việc, số nếu có, ảnh và người có mặt.</p>
           <ol>
-            <li>Mở <b>Báo cáo ngày</b> trên menu, hoặc bấm nút <b>Ngày</b> ở điện thoại. Chọn công trình được giao.</li>
+            <li>Mở <b>Báo cáo ngày</b> trên menu, hoặc bấm nút <b>Ngày</b> ở điện thoại. Chỉ hiện công trình đã chạy.</li>
             <li>Với từng việc, bấm <b>Cần làm</b>, <b>Đang làm</b> hoặc <b>Đã xong</b>. Việc trễ phải có lý do thì mới lưu được.</li>
             <li>Có số đã làm thì gõ vào dòng đó. Muốn số dùng để trả tiền thì tích <b>Nghiệm thu</b>. Không gõ số thì chỉ lưu việc trong ngày.</li>
             <li>Ghi chú và ảnh gắn đúng việc. Ảnh và video được thu nhỏ trước khi lưu. Video dài quá 90 giây thì không nhận.</li>
@@ -153,7 +154,7 @@ export function UserGuide() {
 
         <article id="mo" className="guide-section">
           <h2>8. Mở công trình</h2>
-          <p>Người quản lý bấm <b>Mở công trình mới</b> trên màn Quản lý công trình.</p>
+          <p>Người quản lý bấm <b>Mở công trình mới</b> trên màn Quản lý công trình. Có thể tải file kỹ thuật ngay lúc mở.</p>
           <h3>Đã rõ việc</h3>
           <ol>
             <li>Chọn <b>Tạo chi tiết dự án</b>. Điền mã, tên, khách, địa chỉ và hai ngày.</li>
@@ -163,10 +164,16 @@ export function UserGuide() {
           </ol>
           <h3>Cần đi xem trước</h3>
           <ol>
-            <li>Chọn <b>Giao thực địa</b> và chọn kỹ sư đi. Công trình chưa chạy.</li>
+            <li>Chọn <b>Giao thực địa</b> và chọn kỹ sư đi. Công trình chưa chạy. Kỹ sư chỉ thấy gói thực địa, chưa thấy hạng mục và chưa thấy báo giá.</li>
             <li>Kỹ sư thêm khu vực, vấn đề và ảnh, rồi <b>Gửi kiểm tra</b>. Ảnh khảo sát chỉ nhận ảnh.</li>
             <li>Quản lý bấm <b>Chuyển gói này cho người báo giá</b>, hoặc <b>Kết luận không làm</b>.</li>
-            <li>Người được báo giá bấm <b>Lập báo giá</b>, điền đơn giá, <b>Lưu khung giá</b> rồi <b>Chốt báo giá</b>. Khách nhận thì triển khai. Khách không nhận thì ghi lý do và hủy.</li>
+            <li>Người được báo giá mở <b>Thực địa</b>, bấm <b>Lập báo giá</b>. Bên cạnh khung giá có file kỹ thuật, ảnh và ghi chú. Bấm một dòng giá để nhảy tới vấn đề thực địa. Điền đơn giá, <b>Lưu khung giá</b> rồi <b>Chốt báo giá</b>.</li>
+            <li>Khách nhận thì bấm <b>Xác nhận làm</b>. Công trình đã mở lúc giao thực địa được dùng lại. Hạng mục lấy từ khung giá. Quản lý bấm <b>Bắt đầu chạy</b> thì kỹ sư mới thấy hạng mục. Khách không nhận thì ghi lý do và hủy.</li>
+          </ol>
+          <h3>Quản lý đã làm sẵn việc triển khai</h3>
+          <ol>
+            <li>Dù công trình đang thực địa hay chờ xác nhận, nếu đã có hạng mục, ngày bắt đầu và ngày kết thúc thì quản lý bấm <b>Bắt đầu chạy</b>.</li>
+            <li>Sau khi chạy, kỹ sư được giao mới vào báo cáo ngày và xem hạng mục. Đơn giá vẫn chỉ người có quyền báo giá mới thấy.</li>
           </ol>
           <aside>
             <p>Điều hành đội giữ đội, máy, người và hình thức nhận thầu. Chức danh ở đây là nhân công hoặc kỹ sư, để chấm công gọi đúng. Quyền mở màn hình tích ở Người dùng. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ sơ.</p>
@@ -218,7 +225,8 @@ export function UserGuide() {
           <h3>Lương và hồ sơ</h3>
           <ol>
             <li>Nhân sự mở <b>Hồ sơ</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
-            <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>.</li>
+            <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>. Kế toán không sửa giấy hiện trường.</li>
+            <li>Admin hiện trường mở <b>Hồ sơ vào cổng</b>. Bấm <b>Lấy người và máy đang gắn</b> để điền danh sách. Chụp ảnh, tải ảnh hoặc tải file scan. Tab <b>Theo ngày</b> lấy hạng mục và người có mặt, rồi ghi xe trong ngày. Thiếu giấy không chặn chạy việc.</li>
             <li>Lương tháng trừ ngày vắng. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm.</li>
             <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
           </ol>
@@ -229,7 +237,7 @@ export function UserGuide() {
           <p>Người dùng là chỗ cấp tài khoản. Tài khoản là chỗ người đang đăng nhập đổi ảnh, tên và mật khẩu của mình. Không tự đổi quyền ở Tài khoản.</p>
           <ol>
             <li>Bấm <b>Thêm người</b>. Điền tên, email và mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp.</li>
-            <li>Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình.</li>
+            <li>Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
             <li>Ở công trình được vào, chọn không vào, được vào, phụ trách hiện trường hoặc phụ trách sổ. Bấm <b>Lưu</b>.</li>
             <li>Sửa người thì bấm dòng đó. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình.</li>
           </ol>

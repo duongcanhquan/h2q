@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { boqRowsFromSheet } from "@/lib/construction/rules";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { requireAdmin } from "@/lib/data/people";
+import { ratesVisible } from "@/lib/data/site-access";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -34,6 +35,7 @@ export async function GET(_request: Request, { params }: Params) {
   try {
     const project = await projectId(gate.supabase, code);
     if (!project) return jsonError("Không tìm thấy công trình.", 404);
+    if (!(await ratesVisible(gate.supabase, gate.user.id))) return jsonError("Đơn giá chỉ người được phân quyền báo giá mới xem.", 403);
     const items = await gate.supabase
       .from("boq_items")
       .select("code, description, unit, planned_qty, rate")

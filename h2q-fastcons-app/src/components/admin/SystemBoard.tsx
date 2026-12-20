@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { getJson, peek } from "@/lib/api/cache";
+import { companyProgress } from "@/lib/construction/chart-series";
+import { RankBars } from "@/components/ui/charts";
 
 type Slice = { label: string; count: number };
 type Work = { code: string; name: string; customer: string; status: string; percent: number; pending: number };
@@ -81,6 +83,8 @@ export function SystemBoard() {
     return "/dashboard";
   };
   const moneyText = new Intl.NumberFormat("vi-VN").format(board.money?.net || 0);
+  const rollup = companyProgress(board.works);
+  const doing = works.filter((work) => work.status === "Đang thi công").slice(0, 8);
   const hours = Math.floor(board.mine.overtimeMinutes / 60);
   const minutes = board.mine.overtimeMinutes % 60;
 
@@ -113,6 +117,28 @@ export function SystemBoard() {
         <Tile href="/dashboard" label="Trễ" value={board.cards.lateTasks} />
       </section>
 
+      <section className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <article className="rounded-2xl bg-[#0F172A] p-4 text-white">
+          <p className="text-xs font-semibold tracking-wide text-slate-300 uppercase">Tiến độ đang mở</p>
+          <p className="mt-2 text-4xl font-semibold">{rollup.open ? `${rollup.average}%` : "—"}</p>
+          <ul className="mt-3 space-y-1 text-sm text-slate-300">
+            <li>{rollup.open} công trình đang mở</li>
+            <li>{rollup.done} công trình đã xong</li>
+            <li>{board.cards.lateTasks} hạng mục trễ</li>
+          </ul>
+        </article>
+        <RankBars
+          title="Tiến độ hạng mục"
+          empty="Chưa có công trình đang thi công."
+          rows={doing.map((work) => ({
+            id: work.code,
+            label: work.name,
+            value: work.percent,
+            tone: work.percent >= 100 ? "done" : "doing",
+          }))}
+        />
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {works.length === 0 ? <p className="text-sm text-slate-500">Không có công trình trong phạm vi này.</p> : null}
         {works.slice(0, 9).map((work) => (
@@ -127,7 +153,7 @@ export function SystemBoard() {
               <span className="text-xs font-semibold text-slate-500">{work.percent}%</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-[#EA580C]" style={{ width: `${Math.max(0, Math.min(100, work.percent))}%` }} />
+              <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, work.percent))}%`, background: work.percent >= 100 ? "#0F766E" : "#EA580C" }} />
             </div>
           </Link>
         ))}

@@ -1,4 +1,4 @@
-export const DUTY_IDS = ["thi_cong", "kiem_soat", "quan_ly", "bao_gia", "ke_toan", "ke_toan_truong", "nhan_su"] as const;
+export const DUTY_IDS = ["thi_cong", "kiem_soat", "quan_ly", "bao_gia", "ke_toan", "ke_toan_truong", "nhan_su", "an_toan"] as const;
 export type Duty = (typeof DUTY_IDS)[number];
 
 export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; detail: string; opens: string; closed: string }[] }[] = [
@@ -68,6 +68,12 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       detail: "Cấp tài khoản và giao việc, không tự nâng quyền.",
         opens: "Người dùng, Điều hành đội, hồ sơ lương và thưởng. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
       closed: "Không sửa admin, không tự sửa quyền của mình, không xóa tài khoản, không tạo admin.",
+    }, {
+      id: "an_toan",
+      label: "Admin hiện trường và an toàn",
+      detail: "Ghi giấy tờ, danh sách vào cổng và theo dõi hạn. Không giữ lương.",
+      opens: "Hồ sơ vào cổng: giấy người, giấy máy, danh sách người và xe, ảnh và file scan, màn theo dõi thiếu hạn.",
+      closed: "Không cấp tài khoản, không sửa lương, không thấy đơn giá, không vào sổ quỹ.",
     }],
   },
 ];
@@ -123,11 +129,12 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (path.startsWith("/directory")) return ["quan_ly"];
   if (path.startsWith("/accounting") && tab === "kiem-soat") return ["ke_toan_truong"];
   if (path.startsWith("/accounting") || path.startsWith("/payments") || path.startsWith("/cash")) return ["ke_toan", "ke_toan_truong"];
-  if (pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/guide") || pathname.startsWith("/overview")) return null;
+  if (pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/guide") || pathname.startsWith("/rules") || pathname.startsWith("/overview")) return null;
   if (pathname.startsWith("/users")) return ["nhan_su"];
   if (pathname.startsWith("/approvals")) return ["kiem_soat"];
   if (pathname.startsWith("/control")) return ["nhan_su"];
   if (pathname.startsWith("/people")) return ["nhan_su", "ke_toan", "ke_toan_truong"];
+  if (pathname.startsWith("/gate")) return ["an_toan", "nhan_su", "quan_ly"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];
   if (pathname.startsWith("/day")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/dashboard")) return ["thi_cong", "quan_ly"];

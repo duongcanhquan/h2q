@@ -23,6 +23,11 @@ import {
   boqRowsFromSheet,
   canBillChange,
   canSeeQuote,
+  canSeeRates,
+  canSeeSiteWork,
+  listedForDayWork,
+  openProjectPlan,
+  shownBoqMoney,
   cashAmount,
   cashBalance,
   cashCode,
@@ -439,4 +444,36 @@ test("chưa tới ngày bắt đầu thì dự án là sắp bắt đầu", () =
   assert.equal(projectPhase({ status: "Open", gate: "thuc_dia", expectedStart: "2026-12-01", today }).label, "Đang thực địa");
   assert.equal(projectPhase({ status: "Open", gate: "cho_valid", expectedStart: null, today }).label, "Chờ xác nhận triển khai");
   assert.equal(projectPhase({ status: "Completed", gate: "da_valid", expectedStart: "2026-12-20", today }).label, "Hoàn thành");
+});
+
+test("công trình thực địa hoặc chờ triển khai chưa mở hạng mục cho kỹ sư", () => {
+  const today = "2026-12-15";
+  assert.equal(projectPhase({ status: "Preparing", gate: "thuc_dia", expectedStart: null, today }).code, "thuc_dia");
+  assert.equal(projectPhase({ status: "Preparing", gate: "cho_valid", expectedStart: null, today }).code, "cho_valid");
+  assert.equal(projectShelfRank("thuc_dia"), 1);
+  assert.equal(canSeeSiteWork({ role: "engineer", duties: ["thi_cong"], status: "Preparing", gate: "thuc_dia" }), false);
+  assert.equal(canSeeSiteWork({ role: "engineer", duties: ["thi_cong"], status: "Preparing", gate: "da_valid" }), false);
+  assert.equal(canSeeSiteWork({ role: "engineer", duties: ["thi_cong"], status: "Open", gate: "da_valid" }), true);
+  assert.equal(canSeeSiteWork({ role: "engineer", duties: ["quan_ly"], status: "Preparing", gate: "thuc_dia" }), true);
+  assert.equal(canSeeRates("engineer", ["thi_cong"]), false);
+  assert.equal(canSeeRates("engineer", ["bao_gia"]), true);
+  assert.equal(canSeeRates("admin", []), true);
+});
+
+test("mở công trình thực địa hoặc chi tiết đều ở chuẩn bị, kỹ sư thực địa chưa vào sổ", () => {
+  assert.deepEqual(openProjectPlan("thuc_dia"), { status: "Preparing", gate: "thuc_dia", addFieldEngineerAsMember: false });
+  assert.deepEqual(openProjectPlan("truc_tiep"), { status: "Preparing", gate: "da_valid", addFieldEngineerAsMember: false });
+  assert.equal(canStartRun({ start: "2026-12-01", end: "2026-12-20", heads: 2 }), "");
+});
+
+test("báo cáo ngày chỉ liệt kê công trình đã chạy", () => {
+  assert.equal(listedForDayWork("Preparing", "thuc_dia"), false);
+  assert.equal(listedForDayWork("Preparing", "cho_valid"), false);
+  assert.equal(listedForDayWork("Preparing", "da_valid"), false);
+  assert.equal(listedForDayWork("Open", "da_valid"), true);
+});
+
+test("đơn giá dự toán ẩn khi không có quyền báo giá", () => {
+  assert.deepEqual(shownBoqMoney(false, 1500000, 3000000, 1500000), { rate: 0, planned_amount: 0, actual_amount: 0 });
+  assert.deepEqual(shownBoqMoney(true, 1500000, 3000000, 1500000), { rate: 1500000, planned_amount: 3000000, actual_amount: 1500000 });
 });

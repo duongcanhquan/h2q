@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { projectPhase, todayInHoChiMinh } from "@/lib/construction/rules";
 import { geofenceRing, jsonError, loadSettings, requireUser } from "@/lib/data/field";
+import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import { projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
@@ -17,6 +18,8 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const found = await projectByCode(gate.supabase, code, gate.user.id);
     if (!found) return jsonError("Không tìm thấy công trình.", 404);
+    const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.id);
+    if (hidden) return hidden;
     const supabase = gate.supabase;
     const [project, tasks, boq, diary, heads, staff, attendance, settings] = await Promise.all([
       supabase.from("projects").select("name, status, gate, expected_start_date, geofence").eq("id", found.id).maybeSingle(),

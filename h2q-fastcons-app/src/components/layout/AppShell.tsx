@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BarChart3,
   BookOpen,
+  ClipboardList,
   Clock,
   ChevronDown,
   PanelLeftClose,
@@ -21,6 +22,7 @@ import {
   Users,
   Wallet,
   Warehouse,
+  BookMarked,
 } from "lucide-react";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
@@ -34,6 +36,7 @@ import { ProjectRail } from "@/components/projects/ProjectRail";
 const PREFETCH: Record<string, string[]> = {
   "/overview": ["/api/admin/overview"],
   "/dashboard": ["/api/projects?lite=1"],
+  "/day": ["/api/projects?lite=1&started=1", "/api/auth/session"],
   "/surveys": ["/api/surveys"],
   "/approvals": ["/api/approvals"],
   "/manage": ["/api/projects?all=1&lite=1", "/api/auth/session"],
@@ -46,6 +49,7 @@ const PREFETCH: Record<string, string[]> = {
   "/changes": ["/api/registers/changes", "/api/auth/session"],
   "/control": ["/api/registers/control"],
   "/people": ["/api/payroll", "/api/auth/session"],
+  "/gate": ["/api/papers", "/api/auth/session"],
   "/supply": ["/api/registers/supply"],
   "/stock": ["/api/registers/stock"],
   "/cash": ["/api/projects?all=1&lite=1", "/api/auth/session"],
@@ -58,7 +62,6 @@ const PREFETCH: Record<string, string[]> = {
   "/reports": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/client-quote": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/attendance": ["/api/projects?all=1&lite=1", "/api/auth/session"],
-  "/day": ["/api/projects?lite=1", "/api/auth/session"],
 };
 
 function prefetchRoute(href: string, prefetch?: (path: string) => void) {
@@ -70,15 +73,18 @@ function prefetchRoute(href: string, prefetch?: (path: string) => void) {
 type NavItem = { href: string; label: string; icon: typeof Home };
 
 const HOME_LINK: NavItem = { href: "/overview", label: "Bảng điều khiển", icon: BarChart3 };
+const RULES_LINK: NavItem = { href: "/rules", label: "Quy định nhà máy", icon: BookMarked };
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Thi công",
     items: [
       { href: "/day", label: "Báo cáo ngày", icon: BookOpen },
+      { href: "/surveys", label: "Thực địa", icon: ClipboardList },
       { href: "/dashboard", label: "Quản lý công trình", icon: Home },
       { href: "/manage", label: "Sổ công trình", icon: LayoutDashboard },
       { href: "/attendance", label: "Chấm công", icon: Clock },
+      { href: "/gate", label: "Hồ sơ vào cổng", icon: ShieldCheck },
     ],
   },
   {
@@ -358,6 +364,7 @@ export function AppShell({
   }, []);
 
   const activeLabel = useMemo(() => {
+    if (pathActive(pathname, RULES_LINK.href)) return RULES_LINK.label;
     if (pathActive(pathname, HOME_LINK.href)) return HOME_LINK.label;
     for (const g of groups) {
       const hit = g.items.find((item) => itemOn(pathname, item.href, menuTab));
@@ -416,6 +423,19 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
+          <Link
+            href={RULES_LINK.href}
+            onMouseEnter={() => warmRoute(RULES_LINK.href)}
+            onFocus={() => warmRoute(RULES_LINK.href)}
+            className={`mb-1 flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 ${
+              pathActive(pathname, RULES_LINK.href)
+                ? "bg-[#EA580C] text-[#111111]"
+                : "text-slate-800 hover:bg-[#FFF7ED]"
+            }`}
+          >
+            <BookMarked className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
+            {RULES_LINK.label}
+          </Link>
           {showHome ? (
             <Link
               href={HOME_LINK.href}
@@ -635,6 +655,17 @@ export function AppShell({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-2">
+              <Link
+                href={RULES_LINK.href}
+                onClick={() => setMenuOpen(false)}
+                onTouchStart={() => warmRoute(RULES_LINK.href)}
+                className={`mb-3 flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium ${
+                  pathActive(pathname, RULES_LINK.href) ? "bg-[#EA580C] text-[#111111]" : "text-slate-800 active:bg-[#FFF7ED]"
+                }`}
+              >
+                <BookMarked className="size-5 shrink-0" aria-hidden strokeWidth={1.75} />
+                {RULES_LINK.label}
+              </Link>
               {showHome ? (
                 <Link
                   href={HOME_LINK.href}

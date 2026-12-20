@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, requireAnyDuty } from "@/lib/data/people";
+import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
@@ -33,6 +34,8 @@ export async function GET(_request: Request, { params }: Params) {
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(found.project.id)) return jsonError("Không tìm thấy công trình.", 404);
+  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.project.id);
+  if (hidden) return hidden;
 
   const tasks = await gate.supabase
     .from("tasks")
@@ -75,6 +78,8 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!found.project) return jsonError("Không tìm thấy công trình.", 404);
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(found.project.id)) return jsonError("Bạn không được cập nhật tiến độ công trình này.", 403);
+  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.project.id);
+  if (hidden) return hidden;
   const fieldOnly = gate.access.role !== "admin" && !gate.access.duties.includes("quan_ly");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

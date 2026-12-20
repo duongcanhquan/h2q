@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { BookMarked, Loader2 } from "lucide-react";
 import { login } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
@@ -84,6 +85,11 @@ export function LoginForm() {
           {loading ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
+
+      <Link href="/rules" className="btn btn-ghost mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 text-base">
+        <BookMarked className="size-5" />
+        Đọc quy định nhà máy
+      </Link>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { assignedIds, requireAdmin, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
+import { assignedIds, loadAccess, requireAdmin, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
 import { fileFolder, removeStoredFile, storedKeyFromUrl, storeFile } from "@/lib/storage/files";
 import { MEDIA_BYTES, uploadKind } from "@/lib/media/kinds";
@@ -17,14 +17,29 @@ export async function GET(request: Request) {
   const kind = url.searchParams.get("kind");
   let query = gate.supabase.from("documents").select("*").order("taken_on", { ascending: false }).limit(100);
   if (kind) query = query.eq("kind", kind);
+  let quoteRead = false;
   if (project) {
-    const found = await projectByCode(gate.supabase, project, gate.user.id);
+    let found = await projectByCode(gate.supabase, project, gate.user.id);
+    if (!found) {
+      const access = await loadAccess(gate.supabase, gate.user.id);
+      const canQuote = access.role === "admin" || access.duties.includes("bao_gia") || access.duties.includes("quan_ly");
+      if (canQuote) {
+        const byCode = await gate.supabase.from("projects").select("id, code, name").eq("code", project).maybeSingle();
+        const linked = byCode.data
+          ? await gate.supabase.from("surveys").select("id, status").eq("project_id", (byCode.data as { id: string }).id).in("status", ["dang_bao_gia", "da_bao_gia", "trien_khai"]).limit(1)
+          : { data: [], error: null };
+        if (!byCode.error && byCode.data && !linked.error && (linked.data || []).length) {
+          found = byCode.data as { id: string; code: string; name: string };
+          quoteRead = true;
+        }
+      }
+    }
     if (!found) return NextResponse.json({ rows: [] });
     query = query.eq("project_id", found.id);
   }
   const { data, error } = await query;
   if (error) return jsonError(error.message, 400);
-  const scope = await assignedIds(gate.supabase, gate.user.id);
+  const scope = quoteRead ? null : await assignedIds(gate.supabase, gate.user.id);
   const rows = ((data || []) as { project_id?: string | null }[]).filter((row) => seesProject(scope, row.project_id));
   return NextResponse.json({ rows });
 }

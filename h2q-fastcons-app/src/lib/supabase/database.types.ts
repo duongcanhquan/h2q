@@ -343,7 +343,55 @@ export type WorkerSafetyRow = {
   issued_on: string | null;
   expires_on: string | null;
   note: string | null;
+  kind?: string | null;
+  paper_no?: string | null;
+  file_url?: string | null;
   created_at: string;
+};
+
+export type MachinePaperRow = {
+  id: string;
+  equipment_id: string;
+  kind: string;
+  title: string;
+  paper_no: string | null;
+  issued_on: string | null;
+  expires_on: string | null;
+  file_url: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type ProjectPaperRow = {
+  id: string;
+  project_id: string;
+  kind: string;
+  title: string;
+  paper_no: string | null;
+  issued_on: string | null;
+  expires_on: string | null;
+  file_url: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type GatePersonRow = {
+  project_id: string;
+  worker_id: string;
+  added_on: string;
+};
+
+export type GateMachineRow = {
+  project_id: string;
+  equipment_id: string;
+  added_on: string;
+};
+
+export type DayVehicleRow = {
+  id: string;
+  project_id: string;
+  equipment_id: string;
+  work_date: string;
 };
 
 export type PayAdjustmentRow = {
@@ -722,6 +770,11 @@ export type Database = {
       workers: Table<WorkerRow>;
       pay_terms: Table<PayTermsRow>;
       worker_safety: Table<WorkerSafetyRow>;
+      machine_papers: Table<MachinePaperRow>;
+      project_papers: Table<ProjectPaperRow>;
+      gate_people: Table<GatePersonRow>;
+      gate_machines: Table<GateMachineRow>;
+      day_vehicles: Table<DayVehicleRow>;
       pay_adjustments: Table<PayAdjustmentRow>;
       pay_posts: Table<PayPostRow>;
       project_staff: Table<ProjectStaffRow>;

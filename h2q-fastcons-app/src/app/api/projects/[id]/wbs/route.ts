@@ -6,6 +6,8 @@ import {
   jsonError,
   requireUser,
 } from "@/lib/data/field";
+import { shownBoqMoney } from "@/lib/construction/rules";
+import { denyHiddenSiteWork, ratesVisible } from "@/lib/data/site-access";
 import type { BoqRecord, MeasurementRecord, ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 import type { BoqItemRow, ProjectWbsData, TaskRow } from "@/lib/domain/types";
 
@@ -28,6 +30,9 @@ export async function GET(_request: Request, { params }: Params) {
   if (error) return jsonError(error.message, 400);
   if (!project) return jsonError("Không tìm thấy công trình hoặc bạn chưa được phân công.", 404);
   const row = project as Pick<ProjectRecord, "id" | "code" | "name" | "geofence">;
+  const hidden = await denyHiddenSiteWork(supabase, gate.user.id, row.id);
+  if (hidden) return hidden;
+  const showRates = await ratesVisible(supabase, gate.user.id);
 
   const [taskRes, boqRes, slipRes] = await Promise.all([
     supabase
@@ -54,7 +59,7 @@ export async function GET(_request: Request, { params }: Params) {
     MeasurementRecord,
     "boq_item_id" | "quantity" | "entry_kind" | "approval_status"
   >[];
-  const boqRows = ((boqRes.data || []) as BoqRecord[]).map((item) => toBoq(item, slips));
+  const boqRows = ((boqRes.data || []) as BoqRecord[]).map((item) => toBoq(item, slips, showRates));
   const tasks = ((taskRes.data || []) as TaskRecord[]).map<TaskRow>((task) => ({
     name: task.id,
     code: task.code,
@@ -79,6 +84,7 @@ export async function GET(_request: Request, { params }: Params) {
 function toBoq(
   item: BoqRecord,
   slips: Pick<MeasurementRecord, "boq_item_id" | "quantity" | "entry_kind" | "approval_status">[],
+  showRates: boolean,
 ): BoqItemRow {
   const ledger = emptyLedger();
   for (const slip of slips) {
@@ -87,20 +93,21 @@ function toBoq(
   }
   const planned = Number(item.planned_qty) || 0;
   const rate = Number(item.rate) || 0;
+  const money = shownBoqMoney(showRates, rate, planned * rate, ledger.executed * rate);
   return {
     name: item.id,
     code: item.code,
     description: item.description,
     unit: item.unit || undefined,
     planned_qty: planned,
-    rate,
-    planned_amount: planned * rate,
+    rate: money.rate,
+    planned_amount: money.planned_amount,
     executed_qty: ledger.executed,
     executed_pending_qty: ledger.executed_pending,
     accepted_qty: ledger.accepted,
     accepted_pending_qty: ledger.accepted_pending,
     actual_qty: ledger.executed,
-    actual_amount: ledger.executed * rate,
+    actual_amount: money.actual_amount,
     remaining_qty: planned - ledger.executed,
     acceptance_room: (ledger.executed > 0 ? ledger.executed : planned) - ledger.accepted - ledger.accepted_pending,
     progress_percent: planned > 0 ? (ledger.executed / planned) * 100 : null,

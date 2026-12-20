@@ -9,6 +9,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import type { BoqItemRow, ProjectWbsData } from "@/lib/domain/types";
 import { rowWash } from "@/lib/construction/list-tone";
+import { canSeeRates } from "@/lib/construction/rules";
 
 const fieldClass = "field text-sm";
 
@@ -41,6 +42,7 @@ export function ProjectDesk({ code }: { code: string }) {
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [wbs, setWbs] = useState<ProjectWbsData | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
   const [customerCreated, setCustomerCreated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -65,10 +67,11 @@ export function ProjectDesk({ code }: { code: string }) {
     const book = (wbsRes.body || {}) as ProjectWbsData & { message?: string };
     if (!projectRes.ok) throw new ApiError(project.message || "Không tải được công trình.", projectRes.status);
     if (!wbsRes.ok) throw new ApiError(book.message || "Không tải được khối lượng.", wbsRes.status);
-    const session = (sessionRes.body || {}) as { app_role?: string };
+    const session = (sessionRes.body || {}) as { app_role?: string; duties?: string[] };
     setInfo(project);
     setWbs(book);
     setAdmin(session.app_role === "admin");
+    setShowRates(canSeeRates(session.app_role || "", session.duties || []));
     const directory = (directoryRes.body || {}) as { customers?: { id: string; name: string }[] };
     if (directoryRes.ok) setCustomers(directory.customers || []);
     setCustomerCreated(false);
@@ -221,7 +224,7 @@ export function ProjectDesk({ code }: { code: string }) {
           <h2 className="truncate text-lg font-semibold text-slate-950">{info.name}</h2>
           <p className="text-sm text-slate-600">
             {[info.customer, info.site_address].filter(Boolean).join(" · ") || info.code}
-            {` · KH ${qty(totals.planned)} · Đã làm ${qty(totals.executed)} · ${money(totals.plannedAmount)}`}
+            {` · KH ${qty(totals.planned)} · Đã làm ${qty(totals.executed)}${showRates ? ` · ${money(totals.plannedAmount)}` : ""}`}
           </p>
         </div>
         {admin ? (
@@ -279,7 +282,7 @@ export function ProjectDesk({ code }: { code: string }) {
                 <button type="button" className="btn btn-secondary text-sm" aria-expanded={composer === "line"} onClick={() => setComposer(composer === "line" ? "" : "line")}>Thêm việc</button>
               </>
             ) : null}
-            <a className="btn btn-secondary text-sm" href={`/api/projects/${encodeURIComponent(info.code)}/boq`}>Tải Excel</a>
+            {showRates ? <a className="btn btn-secondary text-sm" href={`/api/projects/${encodeURIComponent(info.code)}/boq`}>Tải Excel</a> : null}
             {admin ? (
               <label className="btn btn-secondary cursor-pointer text-sm">
                 Nhập Excel
@@ -357,6 +360,7 @@ export function ProjectDesk({ code }: { code: string }) {
                         item={item}
                         wash={rowWash(lineIndex + 1)}
                         admin={admin}
+                        showRates={showRates}
                         onEdit={() => {
                           setComposer("line");
                           setBoq({
@@ -389,12 +393,14 @@ function BoqLine({
   item,
   wash,
   admin,
+  showRates,
   onEdit,
   onDelete,
 }: {
   item: BoqItemRow;
   wash: string;
   admin: boolean;
+  showRates: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -405,7 +411,7 @@ function BoqLine({
     <tr className={`border-t border-white/80 ${wash}`}>
       <td className="px-3 py-2">
         <p className="font-medium text-slate-900">{item.description}</p>
-        <p className="text-xs text-slate-500">{[item.code, item.unit, `${qty(planned)} KH`, done ? `${qty(done)} đã làm` : "", money(planned * rate)].filter(Boolean).join(" · ")}</p>
+        <p className="text-xs text-slate-500">{[item.code, item.unit, `${qty(planned)} KH`, done ? `${qty(done)} đã làm` : "", showRates ? money(planned * rate) : ""].filter(Boolean).join(" · ")}</p>
       </td>
       <td className="px-2 py-2 text-right whitespace-nowrap">
         {admin ? (

@@ -23,6 +23,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [focusFinding, setFocusFinding] = useState("");
 
   async function load() {
     const detailRes = await getJson(`/api/surveys/${id}`, true);
@@ -84,16 +85,28 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       {pack.viewer.canQuote ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-          <h3 className="text-sm font-semibold text-slate-800">1. Ảnh và ghi chú thực địa</h3>
-          <p className="text-sm text-slate-600">Ảnh và ghi chú nằm bên này. Khung giá nằm bên kia, trên điện thoại thì nằm phía dưới.</p>
+          <h3 className="text-sm font-semibold text-slate-800">1. Ảnh, ghi chú và file kỹ thuật</h3>
+          <p className="text-sm text-slate-600">Bấm một vấn đề hoặc một dòng giá để mở ảnh và ghi chú của vấn đề đó. File kỹ thuật của công trình nằm ngay dưới.</p>
+          {(pack.documents || []).length ? (
+            <ul className="space-y-1">
+              {(pack.documents || []).map((file) => (
+                <li key={file.id}>
+                  <a className="text-sm font-semibold text-amber-700 underline" href={file.file_url} target="_blank" rel="noreferrer">{file.title}</a>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-slate-500">Chưa có file kỹ thuật trên công trình này.</p>}
           {pack.findings.length === 0 ? <p className="text-sm text-slate-500">Gói chưa có vấn đề kiểm tra.</p> : null}
           {pack.findings.map((finding) => (
-            <article key={finding.id} className="space-y-2 rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-800">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{areaNames.get(finding.areaId) || "Chưa chia khu vực"}</p>
-              <p className="font-semibold">{finding.title}</p>
+            <article key={finding.id} id={`finding-${finding.id}`} className={`space-y-2 rounded-2xl px-3 py-2 text-sm text-slate-800 ${focusFinding === finding.id ? "bg-amber-50 ring-2 ring-amber-400" : "bg-slate-50"}`}>
+              <button type="button" className="w-full text-left" onClick={() => setFocusFinding(finding.id)}>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{areaNames.get(finding.areaId) || "Chưa chia khu vực"}</p>
+                <p className="font-semibold">{finding.title}</p>
+              </button>
               {finding.detail ? <p>{finding.detail}</p> : null}
               {finding.method ? <p>Cách xử lý: {finding.method}</p> : null}
-              <PhotoReview photos={finding.photos.map((photo) => ({ ...photo, caption: finding.title }))} />
+              {finding.photos.map((photo) => photo.note ? <p key={photo.id} className="text-slate-600">Ghi chú ảnh: {photo.note}</p> : null)}
+              <PhotoReview photos={finding.photos.map((photo) => ({ ...photo, caption: photo.note || finding.title }))} />
             </article>
           ))}
           {pack.survey.approach ? <p className="text-sm text-slate-700">Cách triển khai chung: {pack.survey.approach}</p> : null}
@@ -113,7 +126,18 @@ export function PackageQuoteBoard({ id }: { id: string }) {
             const amount = Number.isFinite(qty) && Number.isFinite(rate) ? quoteLineAmount(qty, rate) : null;
             return (
               <div key={`${line.findingId}-${index}`} className="grid gap-2 rounded-2xl bg-slate-50 p-3 md:grid-cols-6">
-                {line.findingId ? <p className="text-xs font-semibold text-slate-600 md:col-span-6">Từ kiểm tra: {[areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), titles.get(line.findingId)].filter(Boolean).join(" — ") || "Vấn đề của gói"}</p> : null}
+                {line.findingId ? (
+                  <button
+                    type="button"
+                    className="text-left text-xs font-semibold text-amber-800 underline md:col-span-6"
+                    onClick={() => {
+                      setFocusFinding(line.findingId);
+                      document.getElementById(`finding-${line.findingId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  >
+                    Từ kiểm tra: {[areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), titles.get(line.findingId)].filter(Boolean).join(" — ") || "Vấn đề của gói"} · Xem ảnh và ghi chú
+                  </button>
+                ) : null}
                 <label className="block space-y-1 text-sm text-slate-700">Mã<input className="field" value={line.code} onChange={(e) => edit(index, { code: e.target.value })} /></label>
                 <label className="block space-y-1 text-sm text-slate-700 md:col-span-2">Hạng mục triển khai<textarea className="field min-h-20" value={line.description} onChange={(e) => edit(index, { description: e.target.value })} /></label>
                 <label className="block space-y-1 text-sm text-slate-700">Đơn vị<input className="field" value={line.unit} onChange={(e) => edit(index, { unit: e.target.value })} /></label>
@@ -152,7 +176,21 @@ export function PackageQuoteBoard({ id }: { id: string }) {
           <h3 className="text-sm font-semibold text-slate-800">Khung giá đã chốt, không sửa nữa</h3>
           <ul className="list-rows space-y-2 text-sm text-slate-800">
             {pack.quote.lines.map((line, index) => (
-              <li key={`${line.findingId}-${index}`}>{[areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), line.description].filter(Boolean).join(" — ")} · {line.qty} {line.unit} · {money.format(line.amount)}</li>
+              <li key={`${line.findingId}-${index}`}>
+                {line.findingId ? (
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-amber-800 underline"
+                    onClick={() => {
+                      setFocusFinding(line.findingId);
+                      document.getElementById(`finding-${line.findingId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  >
+                    {[areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), line.description].filter(Boolean).join(" — ")}
+                  </button>
+                ) : [areaNames.get(pack.findings.find((finding) => finding.id === line.findingId)?.areaId || ""), line.description].filter(Boolean).join(" — ")}
+                {` · ${line.qty} ${line.unit} · ${money.format(line.amount)}`}
+              </li>
             ))}
           </ul>
           <p className="text-sm font-semibold text-slate-900">Tổng {money.format(pack.quote.total || 0)}. <a className="font-semibold text-amber-700" href={`/api/surveys/${id}/sheet`}>Tải Excel</a></p>
@@ -166,7 +204,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
       ) : null}
       {pack.viewer.manager && status === "da_bao_gia" ? (
         <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <DeployForm id={id} staff={staff} busy={busy} onRun={run} />
+          <DeployForm id={id} staff={staff} busy={busy} onRun={run} projectCode={pack.survey.projectCode} />
           <RejectQuote id={id} busy={busy} onRun={run} />
         </div>
       ) : null}

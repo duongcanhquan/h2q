@@ -1,19 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createSupabaseProxy, supabaseEnv, verifySession } from "@/lib/supabase/server";
+import { isPublicPath } from "@/lib/rules/public-path";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isPublic =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/api/auth") ||
-    pathname.startsWith("/api/health") ||
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/icons") ||
-    pathname === "/manifest.webmanifest" ||
-    pathname === "/favicon.ico" ||
-    pathname === "/sw.js" ||
-    pathname.startsWith("/workbox");
+  const isPublic = isPublicPath(pathname);
 
   const response = NextResponse.next({ request });
   const env = supabaseEnv();
@@ -59,5 +51,5 @@ function redirectToLogin(request: NextRequest, pathname = request.nextUrl.pathna
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|pdf|xlsx)$).*)"],
 };

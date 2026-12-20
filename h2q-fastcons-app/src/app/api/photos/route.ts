@@ -6,7 +6,7 @@ import { fileFolder, storeFile } from "@/lib/storage/files";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const gate = await requireAnyDuty(["thi_cong", "quan_ly", "ke_toan", "ke_toan_truong"]);
+  const gate = await requireAnyDuty(["thi_cong", "quan_ly", "ke_toan", "ke_toan_truong", "an_toan", "nhan_su"]);
   if (!gate.user || !gate.supabase) return gate.response;
 
   const form = await request.formData();
@@ -15,8 +15,9 @@ export async function POST(request: Request) {
     return jsonError("Chưa có ảnh hoặc video.", 400);
   }
   const type = file.type || "";
-  if (!type.startsWith("image/") && !type.startsWith("video/")) {
-    return jsonError("Chỉ nhận ảnh hoặc video.", 400);
+  const pdf = type === "application/pdf" || /\.pdf$/i.test(file.name);
+  if (!type.startsWith("image/") && !type.startsWith("video/") && !pdf) {
+    return jsonError("Chỉ nhận ảnh, video hoặc file PDF.", 400);
   }
   if (file.size > 15 * 1024 * 1024) {
     return jsonError("Tệp sau khi nén vẫn lớn hơn 15 MB.", 400);

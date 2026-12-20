@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isCalendarDay, projectPhase, todayInHoChiMinh } from "@/lib/construction/rules";
 import { jsonError, requireUser } from "@/lib/data/field";
 import { requireDuty } from "@/lib/data/people";
+import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import { projectByCode } from "@/lib/data/registers";
 import type { ProjectHeadRow, ProjectRecord, SurveyRow } from "@/lib/supabase/database.types";
 
@@ -20,6 +21,8 @@ export async function GET(_request: Request, { params }: Params) {
   const code = decodeURIComponent((await params).id);
   const found = await projectByCode(gate.supabase, code, gate.user.id);
   if (!found) return jsonError("Không tìm thấy công trình.", 404);
+  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.id);
+  if (hidden) return hidden;
   const loaded = await gate.supabase.from("projects").select("*").eq("id", found.id).maybeSingle();
   if (loaded.error) return jsonError(loaded.error.message, 400);
   if (!loaded.data) return jsonError("Không tìm thấy công trình.", 404);

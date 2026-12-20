@@ -51,6 +51,17 @@ export async function POST(request: Request, { params }: Params) {
       updated = await gate.supabase.from("projects").update(dates).eq("id", project.id);
     }
     if (updated.error) return jsonError(updated.error.message, 400);
+    const survey = await gate.supabase.from("surveys").select("id").eq("project_id", project.id).maybeSingle();
+    if (!survey.error && survey.data) {
+      const assignees = await gate.supabase.from("survey_assignees").select("user_id").eq("survey_id", (survey.data as { id: string }).id);
+      for (const row of (assignees.data || []) as { user_id: string }[]) {
+        await gate.supabase.from("project_members").upsert({
+          project_id: project.id,
+          user_id: row.user_id,
+          member_role: "engineer",
+        }, { onConflict: "project_id,user_id" });
+      }
+    }
     return NextResponse.json({ code, status: "Open" });
   }
 

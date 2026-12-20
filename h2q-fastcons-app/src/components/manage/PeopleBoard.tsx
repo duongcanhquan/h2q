@@ -3,7 +3,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getJson, invalidate } from "@/lib/api/cache";
+import { PERSON_PAPER_KINDS, paperKindLabel } from "@/lib/construction/papers";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { PaperCapture } from "@/components/manage/PaperCapture";
 
 type Person = {
   id: string;
@@ -34,7 +36,7 @@ type Person = {
   note: string;
 };
 
-type Safety = { id: string; title: string; issuedOn: string; expiresOn: string; note: string };
+type Safety = { id: string; title: string; kind?: string; paperNo?: string; fileUrl?: string; issuedOn: string; expiresOn: string; note: string };
 type Watch = { kind: string; text: string };
 
 const money = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0));
@@ -50,13 +52,16 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   const [total, setTotal] = useState(0);
   const [journal, setJournal] = useState("");
   const [canEdit, setCanEdit] = useState(false);
+  const [canEditSafety, setCanEditSafety] = useState(false);
+  const [canSeeSafety, setCanSeeSafety] = useState(false);
   const [canPost, setCanPost] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paperFiles, setPaperFiles] = useState<Record<string, string>>({});
 
   async function load(month = period, force = false) {
     const entry = await getJson(`/api/payroll?period=${month}`, force);
-    const body = entry.body as { message?: string; people?: Person[]; total?: number; journal?: string; canEdit?: boolean; canPost?: boolean; watch?: Watch[] };
+    const body = entry.body as { message?: string; people?: Person[]; total?: number; journal?: string; canEdit?: boolean; canEditSafety?: boolean; canSeeSafety?: boolean; canPost?: boolean; watch?: Watch[] };
     if (!entry.ok) {
       setMessage(body.message || "Không tải được hồ sơ lương.");
       return;
@@ -65,6 +70,8 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
     setTotal(Number(body.total) || 0);
     setJournal(body.journal || "");
     setCanEdit(Boolean(body.canEdit));
+    setCanEditSafety(Boolean(body.canEditSafety));
+    setCanSeeSafety(Boolean(body.canSeeSafety));
     setCanPost(Boolean(body.canPost));
     setWatch(body.watch || []);
     setMessage("");
@@ -162,28 +169,57 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                 <input name="dossier_note" defaultValue={person.dossier} placeholder="Ghi chú hồ sơ" className={`${field} sm:col-span-2`} disabled={!canEdit} />
               </div>
               {canEdit ? <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Lưu hồ sơ</button> : null}
+              {canSeeSafety ? (
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <h3 className="text-sm font-semibold text-slate-950">Hồ sơ an toàn</h3>
                 {(person.safety || []).map((paper) => (
-                  <p key={paper.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
-                    <span>{paper.title}{paper.expiresOn ? ` · hết hạn ${paper.expiresOn}` : ""}</span>
-                    {canEdit ? <button type="button" className="min-h-11 font-semibold text-[#9A3412]" disabled={busy} onClick={() => void send({ kind: "safety_remove", id: paper.id })}>Xóa</button> : null}
-                  </p>
+                  <div key={paper.id} className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
+                    <p className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{paper.title}{paper.paperNo ? ` · ${paper.paperNo}` : ""}{paper.expiresOn ? ` · hết hạn ${paper.expiresOn}` : ""}{paper.fileUrl ? " · đã có ảnh" : " · chưa có ảnh"}</span>
+                      {canEditSafety ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (window.confirm("Xóa giấy này?")) void send({ kind: "safety_remove", id: paper.id }); }}>Xóa giấy</button> : null}
+                    </p>
+                    {canEditSafety ? <PaperCapture fileUrl={paper.fileUrl} disabled={busy} onUploaded={(url) => void send({ kind: "safety_file", id: paper.id, file_url: url })} /> : paper.fileUrl ? <a href={paper.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#9A3412]">Xem</a> : null}
+                  </div>
                 ))}
-                {(person.safety || []).length === 0 ? <p className="mt-2 text-sm text-slate-500">Chưa có giấy khám, thẻ an toàn hoặc đào tạo.</p> : null}
-                {canEdit ? (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <input name="safety_title" placeholder="Tên giấy, ví dụ Khám sức khỏe" className={field} />
-                    <input name="safety_expires" type="date" className={field} aria-label="Ngày hết hạn" />
+                {(person.safety || []).length === 0 ? <p className="mt-2 text-sm text-slate-600">Chưa có giấy khám, thẻ an toàn hoặc đào tạo.</p> : null}
+                {canEditSafety ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="text-sm font-medium text-slate-800">Loại giấy
+                      <select name="safety_kind" className={`${field} mt-1`} defaultValue="kham_suc_khoe">
+                        {PERSON_PAPER_KINDS.map((kind) => <option key={kind} value={kind}>{paperKindLabel(kind)}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm font-medium text-slate-800">Số giấy
+                      <input name="safety_no" className={`${field} mt-1`} />
+                    </label>
+                    <label className="text-sm font-medium text-slate-800">Ngày cấp
+                      <input name="safety_issued" type="date" className={`${field} mt-1`} />
+                    </label>
+                    <label className="text-sm font-medium text-slate-800">Ngày hết hạn
+                      <input name="safety_expires" type="date" className={`${field} mt-1`} />
+                    </label>
+                    <div className="sm:col-span-2">
+                      <p className="text-sm font-medium text-slate-800">Ảnh hoặc file scan</p>
+                      <PaperCapture fileUrl={paperFiles[person.id] || ""} disabled={busy} onUploaded={(url) => setPaperFiles((current) => ({ ...current, [person.id]: url }))} />
+                    </div>
                     <button type="button" disabled={busy} className="btn btn-secondary sm:col-span-2" onClick={(event) => {
                       const form = event.currentTarget.form;
                       if (!form) return;
                       const data = new FormData(form);
-                      void send({ kind: "safety", worker_id: person.id, title: data.get("safety_title"), expires_on: data.get("safety_expires") });
+                      void send({
+                        kind: "safety",
+                        worker_id: person.id,
+                        paper_kind: data.get("safety_kind"),
+                        paper_no: data.get("safety_no"),
+                        issued_on: data.get("safety_issued"),
+                        expires_on: data.get("safety_expires"),
+                        file_url: paperFiles[person.id] || "",
+                      }).then((ok) => { if (ok) setPaperFiles((current) => ({ ...current, [person.id]: "" })); });
                     }}>Thêm giấy</button>
                   </div>
                 ) : null}
               </div>
+              ) : null}
             </form>
           ))}
           {people.length === 0 ? <p className="text-sm text-slate-500">Chưa có nhân sự. Thêm ở Điều hành đội.</p> : null}

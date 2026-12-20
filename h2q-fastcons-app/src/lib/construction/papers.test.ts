@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  canEditGate,
+  canEditPersonPapers,
+  canSeePapers,
+  canSeePayrollSafety,
+  dayTaskIds,
+  fillMissingIds,
+  paperStatus,
+  paperStatusLabel,
+  presentWorkerIds,
+  trackCounts,
+} from "./papers.ts";
+
+test("giấy thiếu, sắp hết, hết hạn và đủ", () => {
+  assert.equal(paperStatus(null, "2026-12-20"), "thieu");
+  assert.equal(paperStatus({ number: "001", fileUrl: "", expiresOn: "2027-01-01" }, "2026-12-20"), "thieu");
+  assert.equal(paperStatus({ number: "001", fileUrl: "https://x/a.jpg", expiresOn: "2026-12-19" }, "2026-12-20"), "het_han");
+  assert.equal(paperStatus({ number: "001", fileUrl: "https://x/a.jpg", expiresOn: "2027-01-10" }, "2026-12-20"), "sap_het");
+  assert.equal(paperStatus({ number: "001", fileUrl: "https://x/a.jpg", expiresOn: "2028-03-01" }, "2026-12-20"), "du");
+  assert.equal(paperStatus({ number: "", fileUrl: "https://x/a.jpg", expiresOn: "" }, "2026-12-20"), "du");
+});
+
+test("tách quyền hồ sơ lương và giấy hiện trường", () => {
+  assert.equal(canEditPersonPapers("engineer", ["nhan_su"]), true);
+  assert.equal(canEditPersonPapers("engineer", ["an_toan"]), true);
+  assert.equal(canEditPersonPapers("engineer", ["ke_toan_truong"]), false);
+  assert.equal(canEditGate("engineer", ["nhan_su"]), false);
+  assert.equal(canEditGate("engineer", ["an_toan"]), true);
+  assert.equal(canSeePapers("engineer", ["quan_ly"]), true);
+  assert.equal(canSeePapers("engineer", ["ke_toan"]), false);
+  assert.equal(canSeePayrollSafety("engineer", ["ke_toan"]), false);
+  assert.equal(canSeePayrollSafety("engineer", ["nhan_su"]), true);
+});
+
+test("nhãn trạng thái và đếm theo dõi không dựa vào màu", () => {
+  assert.equal(paperStatusLabel("thieu"), "Thiếu");
+  assert.equal(paperStatusLabel("sap_het"), "Sắp hết hạn");
+  assert.equal(paperStatusLabel("het_han"), "Hết hạn");
+  assert.equal(paperStatusLabel("du"), "Đủ");
+  assert.deepEqual(trackCounts([
+    { tracks: [{ status: "thieu" }, { status: "du" }] },
+    { tracks: [{ status: "het_han" }, { status: "sap_het" }] },
+  ]), { thieu: 1, sap_het: 1, het_han: 1, du: 1 });
+});
+
+test("lấy danh sách không tạo dòng trùng và không bịa giấy", () => {
+  assert.deepEqual(fillMissingIds(["a"], ["a", "b"]), ["b"]);
+  assert.deepEqual(fillMissingIds(["a"], []), []);
+  assert.deepEqual(presentWorkerIds([{ workerId: "a", status: "Có mặt" }, { workerId: "b", status: "Vắng" }]), ["a"]);
+  assert.deepEqual(dayTaskIds(["t1"], ["t1", "t2"]), ["t1"]);
+  assert.deepEqual(dayTaskIds([], ["t2", "t3"]), ["t2", "t3"]);
+});

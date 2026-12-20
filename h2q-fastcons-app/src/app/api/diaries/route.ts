@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { assignedIds, requireAnyDuty } from "@/lib/data/people";
+import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import {
   geofenceRing,
   jsonError,
@@ -33,9 +34,11 @@ export async function GET(request: Request) {
   if (!project) return jsonError("Không tìm thấy công trình.", 404);
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(project.id)) return jsonError("Bạn không được xem nhật ký công trình này.", 403);
+  const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, project.id);
+  if (hidden) return hidden;
   let query = gate.supabase
     .from("diaries")
-    .select("id, task_id, diary_date, work_note, quantity, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
+    .select("id, task_id, diary_date, work_note, quantity, labour_count, weather, site_condition, safety_status, incident_note, instruction_note, remedy_note, image_urls")
     .eq("project_id", project.id)
     .order("diary_date", { ascending: false });
   query = all ? query.limit(1500) : range ? query.gte("diary_date", from).lte("diary_date", to) : query.eq("diary_date", date);
@@ -55,6 +58,7 @@ export async function GET(request: Request) {
     site: string;
     safety: string;
     lines: { task: string; note: string; quantity: number | null }[];
+    labour: number;
     issues: string[];
     instructions: string[];
     remedies: string[];
@@ -65,6 +69,7 @@ export async function GET(request: Request) {
     task_id: string | null;
     work_note: string | null;
     quantity: number | null;
+    labour_count: number | null;
     weather: string | null;
     site_condition: string | null;
     safety_status: string | null;
@@ -74,7 +79,8 @@ export async function GET(request: Request) {
     image_urls: string[] | null;
   }[]) {
     const key = String(row.diary_date).slice(0, 10);
-    const day = days.get(key) || { date: key, weather: "", site: "", safety: "", lines: [], issues: [], instructions: [], remedies: [], photos: [] };
+    const day = days.get(key) || { date: key, weather: "", site: "", safety: "", lines: [], labour: 0, issues: [], instructions: [], remedies: [], photos: [] };
+    day.labour = Math.max(day.labour, Number(row.labour_count) || 0);
     if (!day.weather && row.weather) day.weather = row.weather;
     if (!day.site && row.site_condition) day.site = row.site_condition;
     if (!day.safety && row.safety_status) day.safety = row.safety_status;
@@ -87,7 +93,7 @@ export async function GET(request: Request) {
   }
   const report = [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
   const daysOut = all
-    ? report.map((day) => ({ date: day.date, weather: day.weather, site: day.site, safety: day.safety, lines: day.lines, issues: day.issues, instructions: day.instructions, remedies: day.remedies }))
+    ? report.map((day) => ({ date: day.date, weather: day.weather, site: day.site, safety: day.safety, lines: day.lines, labour: day.labour, issues: day.issues, instructions: day.instructions, remedies: day.remedies }))
     : report;
   return NextResponse.json({
     from,
@@ -144,6 +150,8 @@ export async function POST(request: Request) {
   const project = projectRes.data as ProjectRecord;
   const scope = await assignedIds(supabase, user.id);
   if (scope && !scope.has(project.id)) return jsonError("Bạn không được ghi nhật ký công trình này.", 403);
+  const hidden = await denyHiddenSiteWork(supabase, user.id, project.id);
+  if (hidden) return hidden;
 
   const fence = evaluateGeofence(
     settings.geofence_enforcement,
