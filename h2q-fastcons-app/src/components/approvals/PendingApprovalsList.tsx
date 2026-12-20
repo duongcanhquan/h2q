@@ -162,7 +162,7 @@ export function PendingApprovalsList() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {row.image_urls?.length ? (
-                  <div className="flex gap-2 overflow-x-auto">
+                  <div className="flex flex-wrap gap-2">
                     {row.image_urls.map((url) => (
                       <a key={url} href={url} target="_blank" rel="noreferrer">
                         <img src={url} alt="Ảnh phiếu" loading="lazy" decoding="async" className="h-20 w-20 rounded-lg object-cover" />

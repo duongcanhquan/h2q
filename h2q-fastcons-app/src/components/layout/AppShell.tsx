@@ -535,7 +535,7 @@ export function AppShell({
               {backHref ? null : (
                 <BrandSlogan className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#475569]" />
               )}
-              <h1 className="truncate text-base font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
+              <h1 className="line-clamp-2 text-base font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
             </div>
             <form onSubmit={onLogout}>
               <button
@@ -551,7 +551,7 @@ export function AppShell({
         </header>
 
         <main
-          className="w-full min-w-0 flex-1 px-4 py-5 !pr-14 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
+          className="w-full min-w-0 flex-1 px-3 py-4 !pr-12 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
         >
           {error ? (
             <div className="mb-4">
@@ -580,7 +580,7 @@ export function AppShell({
           ) : (
             <>
               {section && !openProject ? (
-                <nav className="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Trong mục này">
+                <nav className="mb-4 flex flex-wrap gap-2" aria-label="Trong mục này">
                   {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {
                     const on = link.href === "/manage" ? pathname.startsWith("/manage") : pathActive(pathname, link.href);
                     return (
@@ -589,7 +589,7 @@ export function AppShell({
                         href={screenHref(link.href, openProject)}
                         onMouseEnter={() => warmRoute(link.href)}
                         onFocus={() => warmRoute(link.href)}
-                        className={`inline-flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-sm font-semibold ${
+                        className={`inline-flex min-h-11 max-w-full items-center rounded-2xl px-3 text-sm font-semibold break-words ${
                           on ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-[#E2E8F0]"
                         }`}
                       >

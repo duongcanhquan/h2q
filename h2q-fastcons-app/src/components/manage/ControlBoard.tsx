@@ -184,7 +184,7 @@ export function ControlBoard() {
 
       <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
         <h2 className="font-semibold">Chi phí đã giao</h2>
-        <div className="mt-3 overflow-x-auto">
+        <div className="phone-table mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Công trình</th><th>Hạng mục</th><th>Gói</th><th>Đội</th><th>Việc</th><th className="text-right">Chi phí đội</th><th className="text-right">Ngân sách gói</th><th>Tình trạng</th></tr></thead>
             <tbody className="list-rows">
@@ -194,14 +194,14 @@ export function ControlBoard() {
                 const done = job.status === "Done";
                 return (
                 <tr key={job.id} className="border-t border-slate-100">
-                  <td className="py-2">{job.project_code}</td>
-                  <td>{job.task_subject || "—"}</td>
-                  <td>{job.package_name || "—"}</td>
-                  <td>{job.crew_name}</td>
-                  <td>{job.title}</td>
-                  <td className={`text-right ${over ? "font-semibold text-[#9A3412]" : ""}`}>{money(job.cost)}</td>
-                  <td className="text-right">{job.package_budget > 0 ? money(job.package_budget) : "—"}</td>
-                  <td>
+                  <td className="py-2" data-label="Công trình">{job.project_code}</td>
+                  <td data-label="Hạng mục">{job.task_subject || "—"}</td>
+                  <td data-label="Gói">{job.package_name || "—"}</td>
+                  <td data-label="Đội">{job.crew_name}</td>
+                  <td data-label="Việc">{job.title}</td>
+                  <td className={`text-right ${over ? "font-semibold text-[#9A3412]" : ""}`} data-label="Chi phí đội">{money(job.cost)}</td>
+                  <td className="text-right" data-label="Ngân sách gói">{job.package_budget > 0 ? money(job.package_budget) : "—"}</td>
+                  <td data-label="Tình trạng">
                     {done ? "Đã xong" : "Đang giao"}
                     {done ? null : <button type="button" className="btn btn-secondary ml-2" disabled={busy} onClick={() => void send({ kind: "job_status", id: job.id, status: "Done" })}>Xong</button>}
                   </td>

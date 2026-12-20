@@ -200,8 +200,8 @@ export function ProjectRail({ code }: { code: string }) {
                                 >
                                   <span className="block text-sm leading-5 font-bold break-words">{project.project_name || project.name}</span>
                                   <span className={`mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs leading-5 ${on ? "text-[#431407]" : "text-slate-600"}`}>
-                                    <span className="whitespace-nowrap">{projectWhen(project)}</span>
-                                    <span className={`rounded-full px-2 py-0.5 font-bold whitespace-nowrap ${stateChip(project, on)}`}>{projectState(project)}</span>
+                                    <span className="min-w-0 break-words">{projectWhen(project)}</span>
+                                    <span className={`rounded-full px-2 py-0.5 font-bold ${stateChip(project, on)}`}>{projectState(project)}</span>
                                   </span>
                                 </button>
                               </li>

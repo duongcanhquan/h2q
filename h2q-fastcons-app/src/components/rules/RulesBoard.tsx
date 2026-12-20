@@ -174,7 +174,7 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
                 setTocOpen(false);
                 setFileOpen(false);
               }}
-              placeholder="Tìm: dây an toàn, lỗi 60, Z2701, giấy phép lửa…"
+              placeholder="Tìm dây an toàn, lỗi 60, Z2701…"
             />
           </span>
         </label>
@@ -211,7 +211,7 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
             onChange={(event) => go(event.target.value as RuleTabId)}
           >
             {RULE_TABS.map((item) => (
-              <option key={item.id} value={item.id}>{item.label} · {item.hint}</option>
+              <option key={item.id} value={item.id}>{item.label}</option>
             ))}
           </select>
           <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-slate-500" />

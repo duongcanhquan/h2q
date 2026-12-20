@@ -33,9 +33,9 @@ export function PhotoReview({
 
   return (
     <>
-      <ul className={compact ? "flex gap-2 overflow-x-auto pb-1" : "grid grid-cols-2 gap-3 lg:grid-cols-3"}>
+      <ul className={compact ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-3 lg:grid-cols-3"}>
         {photos.map((photo, photoIndex) => (
-          <li key={photo.id} className={compact ? "w-36 shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" : "overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"}>
+          <li key={photo.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             <button type="button" className="block w-full text-left" onClick={() => setIndex(photoIndex)}>
               <img src={photo.url} alt="" loading="lazy" decoding="async" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
               <span className="block px-3 py-2 text-sm leading-snug text-slate-800">{photo.note || photo.caption || "Chưa có ghi chú"}</span>

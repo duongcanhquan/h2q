@@ -153,11 +153,11 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
           return (
             <li key={task.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-bold text-slate-900">{task.subject}</p>
+                <div className="min-w-0">
+                  <p className="break-words font-bold text-slate-900">{task.subject}</p>
                   <p className="text-sm text-slate-500">{task.code}</p>
                 </div>
-                <span className={`rounded-xl px-2.5 py-1 text-xs font-bold ${task.mark === "tre" ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>
+                <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-bold ${task.mark === "tre" ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>
                   {MARK[task.mark]}
                   {task.mark === "tre" ? ` ${task.lateDays} ngày` : ""}
                 </span>

@@ -153,7 +153,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
           </form>
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="min-w-[860px] w-full text-sm">
           <thead className="border-b text-xs uppercase text-slate-500">
             <tr>
@@ -169,13 +169,13 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
           <tbody className="list-rows">
             {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
-                <td className="px-3 py-3">{row.code} · {row.title}</td>
-                <td className="px-3 py-3">{row.party_name}</td>
-                <td className="px-3 py-3">{row.project_code}</td>
-                <td className="px-3 py-3 text-right">{money(row.contract_value)}</td>
-                <td className="px-3 py-3 text-right">{row.retention_percent}% · {money(row.retention_amount)}</td>
-                <td className="px-3 py-3 text-right">{money(row.payable)}</td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3" data-label="Hợp đồng">{row.code} · {row.title}</td>
+                <td className="px-3 py-3" data-label="Thầu phụ">{row.party_name}</td>
+                <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
+                <td className="px-3 py-3 text-right" data-label="Giá trị">{money(row.contract_value)}</td>
+                <td className="px-3 py-3 text-right" data-label="Giữ lại">{row.retention_percent}% · {money(row.retention_amount)}</td>
+                <td className="px-3 py-3 text-right" data-label="Được thanh toán">{money(row.payable)}</td>
+                <td className="px-3 py-3" data-label="Trạng thái">
                   {ORDER_STATUS[row.status] || row.status}
                   {admin && row.status === "Draft" ? (
                     <button type="button" className="ml-3 font-semibold text-amber-700" onClick={() => void move(row.id, "Active")}>Kích hoạt</button>
@@ -186,7 +186,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
                 </td>
               </tr>
             ))}
-            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).length === 0 ? <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">Chưa có hợp đồng giao thầu.</td></tr> : null}
+            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).length === 0 ? <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500" data-label="">Chưa có hợp đồng giao thầu.</td></tr> : null}
           </tbody>
         </table>
       </div>

@@ -108,7 +108,7 @@ export function PackageBoard() {
           <button type="submit" className="btn btn-primary text-sm">Gắn vào gói</button>
         </form>
       ) : null}
-      <div className="glass-card overflow-x-auto">
+      <div className="phone-table glass-card overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="border-b text-xs uppercase text-slate-500">
             <tr>
@@ -122,14 +122,14 @@ export function PackageBoard() {
           <tbody className="list-rows">
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
-                <td className="px-3 py-3">{row.project_code} · {row.project_name}</td>
-                <td className="px-3 py-3">{row.code} · {row.name}</td>
-                <td className="px-3 py-3 text-right">{money(Number(row.budget))}</td>
-                <td className="px-3 py-3 text-right">{money(row.planned_amount)}</td>
-                <td className="px-3 py-3 text-right">{money(Number(row.budget) - row.planned_amount)}</td>
+                <td className="px-3 py-3" data-label="Công trình">{row.project_code} · {row.project_name}</td>
+                <td className="px-3 py-3" data-label="Gói">{row.code} · {row.name}</td>
+                <td className="px-3 py-3 text-right" data-label="Ngân sách">{money(Number(row.budget))}</td>
+                <td className="px-3 py-3 text-right" data-label="Kế hoạch">{money(row.planned_amount)}</td>
+                <td className="px-3 py-3 text-right" data-label="Lệch">{money(Number(row.budget) - row.planned_amount)}</td>
               </tr>
             ))}
-            {rows.length === 0 ? <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">Chưa có gói việc.</td></tr> : null}
+            {rows.length === 0 ? <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500" data-label="">Chưa có gói việc.</td></tr> : null}
           </tbody>
         </table>
       </div>

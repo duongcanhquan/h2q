@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { Children, cloneElement, FormEvent, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/errors";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
@@ -178,15 +178,23 @@ export function SupplyBoard() {
   );
 }
 
-function Table({ title, headers, children }: { title: string; headers: string[]; children: React.ReactNode }) {
+function Table({ title, headers, children }: { title: string; headers: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+    <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
       <h2 className="px-3 pt-3">{title}</h2>
       <table className="min-w-full">
         <thead>
           <tr>{headers.map((header) => <th key={header} className="px-3 py-3 text-left font-medium text-stone-600">{header}</th>)}</tr>
         </thead>
-        <tbody className="list-rows">{children}</tbody>
+        <tbody className="list-rows">
+          {Children.map(children, (row) => {
+            if (!isValidElement(row)) return row;
+            const cells = Children.toArray((row as ReactElement<{ children?: ReactNode }>).props.children);
+            return cloneElement(row as ReactElement<{ children?: ReactNode }>, undefined, cells.map((cell, index) => (
+              isValidElement(cell) ? cloneElement(cell as ReactElement<{ "data-label"?: string }>, { "data-label": headers[index] || "" }) : cell
+            )));
+          })}
+        </tbody>
       </table>
     </div>
   );

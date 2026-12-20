@@ -169,13 +169,20 @@ button.is-working {
 }
 
 @media (max-width: 1023px) {
+  html,
   body {
     overflow-x: clip;
     min-height: 100dvh;
   }
 
   main {
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  img,
+  video,
+  canvas {
+    max-width: 100%;
   }
 
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
@@ -187,6 +194,106 @@ button.is-working {
 
   .press-chip {
     bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+
+  .truncate {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .whitespace-nowrap {
+    white-space: normal;
+  }
+
+  .desk-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .desk-tabs button,
+  .desk-tabs a {
+    flex: 1 1 calc(50% - 0.35rem);
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .phone-table {
+    overflow: visible;
+  }
+
+  .phone-table table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .phone-table thead {
+    display: none;
+  }
+
+  .phone-table tbody,
+  .phone-table tr,
+  .phone-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .phone-table tbody {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.65rem;
+  }
+
+  .phone-table tr {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: #fff;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .phone-table td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 42%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.35rem 0.75rem;
+    padding: 0.35rem 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-table td::before {
+    content: attr(data-label);
+    color: #475569;
+    font-weight: 650;
+    text-align: left;
+  }
+
+  .phone-table td[data-label=""]::before,
+  .phone-table td:not([data-label])::before,
+  .phone-table td[colspan]::before {
+    content: none;
+  }
+
+  .phone-bar .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phone-table td > * {
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+  }
+
+  .phone-table td[colspan] {
+    display: block;
+    text-align: left;
+    font-weight: 650;
   }
 }
 
@@ -365,6 +472,17 @@ a.text-blue-700,
 .ledger-tabs a,
 .ledger-tabs button {
   flex: 0 0 auto;
+}
+
+@media (max-width: 1023px) {
+  .ledger-tabs {
+    width: 100%;
+  }
+
+  .ledger-tabs a,
+  .ledger-tabs button {
+    flex: 1 1 calc(50% - 0.35rem);
+  }
 }
 
 .rounded-2xl.bg-white,

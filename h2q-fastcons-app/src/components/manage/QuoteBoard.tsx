@@ -105,7 +105,7 @@ export function QuoteBoard() {
         </form>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+        <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
           <table className="min-w-full">
             <thead>
               <tr>
@@ -117,11 +117,11 @@ export function QuoteBoard() {
             <tbody className="list-rows">
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
-                  <td className="px-3 py-3">{row.project_code}</td>
-                  <td className="px-3 py-3">{row.code} · {row.title}</td>
-                  <td className="px-3 py-3">{row.supplier_name || "—"}</td>
-                  <td className="px-3 py-3 text-right">{money(Number(row.amount))}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
+                  <td className="px-3 py-3" data-label="Báo giá">{row.code} · {row.title}</td>
+                  <td className="px-3 py-3" data-label="Nhà cung cấp">{row.supplier_name || "—"}</td>
+                  <td className="px-3 py-3 text-right" data-label="Giá trị">{money(Number(row.amount))}</td>
+                  <td className="px-3 py-3" data-label="Đánh giá">
                     {QUOTE_STATUS[row.status] || row.status}{row.score ? ` · ${row.score}/5` : ""}{row.review ? ` · ${row.review}` : ""}
                     {admin && row.status === "Draft" ? (
                       <button type="button" className="ml-3 font-medium text-amber-800" onClick={() => void review(row.id, "Sent")}>Gửi so sánh</button>
@@ -147,9 +147,9 @@ export function QuoteBoard() {
           <h2 className="mb-3">Điểm nhà cung cấp</h2>
           {ratings.length === 0 ? <p className="text-stone-600">Chưa có đánh giá.</p> : null}
           {ratings.map((row) => (
-            <p key={row.supplier_id} className="flex justify-between py-2">
-              <span>{row.supplier_name}</span>
-              <span>{row.average.toFixed(1)} / 5</span>
+            <p key={row.supplier_id} className="flex justify-between gap-3 py-2">
+              <span className="min-w-0 break-words">{row.supplier_name}</span>
+              <span className="shrink-0">{row.average.toFixed(1)} / 5</span>
             </p>
           ))}
         </aside>

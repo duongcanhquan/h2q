@@ -34,7 +34,7 @@ export function AuditBoard() {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       <p>Mỗi lần thêm, sửa hoặc xóa công trình, dự toán, giao thầu, phát sinh, giá, vật tư và báo giá đều ghi một dòng ở đây. Chỉ admin xem được.</p>
-      <div className="glass-card overflow-x-auto">
+      <div className="phone-table glass-card overflow-x-auto">
         <table className="min-w-full">
           <thead>
             <tr>
@@ -46,15 +46,15 @@ export function AuditBoard() {
           <tbody className="list-rows">
             {rows.map((row) => (
               <tr key={row.id} className="border-t border-slate-100">
-                <td className="px-3 py-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString("vi-VN")}</td>
-                <td className="px-3 py-3">{ACTION[row.action] || row.action}</td>
-                <td className="px-3 py-3">{row.entity_label}</td>
-                <td className="px-3 py-3">{row.summary}</td>
+                <td className="px-3 py-3" data-label="Thời điểm">{new Date(row.created_at).toLocaleString("vi-VN")}</td>
+                <td className="px-3 py-3" data-label="Việc">{ACTION[row.action] || row.action}</td>
+                <td className="px-3 py-3" data-label="Sổ">{row.entity_label}</td>
+                <td className="px-3 py-3" data-label="Nội dung">{row.summary}</td>
               </tr>
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-slate-500">Chưa có dòng kiểm toán.</td>
+                <td colSpan={4} className="px-3 py-8 text-center text-slate-500" data-label="">Chưa có dòng kiểm toán.</td>
               </tr>
             ) : null}
           </tbody>

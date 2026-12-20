@@ -240,17 +240,17 @@ export function StockBoard() {
           <h2 className="font-semibold">Tồn theo địa điểm</h2>
           <input className={field} placeholder="Tìm hàng hoặc kho" value={findStock} onChange={(event) => setFindStock(event.target.value)} />
         </div>
-        <div className="mt-3 overflow-x-auto">
+        <div className="phone-table mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Địa điểm</th><th>Hàng</th><th>Loại</th><th className="text-right">Số lượng</th><th className="text-right">Giá trị còn</th></tr></thead>
             <tbody className="list-rows">
               {balances.filter((row) => `${row.place} ${row.place_name} ${row.item}`.toLowerCase().includes(findStock.trim().toLowerCase())).map((row) => (
                 <tr key={`${row.place}-${row.item}`} className="border-t border-slate-100">
-                  <td className="py-2">{row.place} · {row.place_name}</td>
-                  <td>{row.item}</td>
-                  <td>{row.item_kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</td>
-                  <td className="text-right">{row.qty} {row.unit}</td>
-                  <td className="text-right">{money(row.value)}</td>
+                  <td className="py-2" data-label="Địa điểm">{row.place} · {row.place_name}</td>
+                  <td data-label="Hàng">{row.item}</td>
+                  <td data-label="Loại">{row.item_kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</td>
+                  <td className="text-right" data-label="Số lượng">{row.qty} {row.unit}</td>
+                  <td className="text-right" data-label="Giá trị còn">{money(row.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -261,13 +261,13 @@ export function StockBoard() {
 
       <section key="journal" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
         <h2 className="font-semibold">Phiếu gần đây</h2>
-        <div className="mt-3 overflow-x-auto">
+        <div className="phone-table mt-3 overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Số</th><th>Ngày</th><th>Việc</th><th>Hàng</th><th className="text-right">SL</th><th className="text-right">Tiền</th><th>Từ</th><th>Đến</th><th>Ai nhận</th></tr></thead>
             <tbody className="list-rows">
               {journal.map((row) => (
                 <tr key={row.id} className="border-t border-slate-100">
-                  <td className="py-2">
+                  <td className="py-2" data-label="Số">
                     {row.code}{row.status === "posted" ? " · Đã ghi" : ""}
                     {row.status === "draft" ? (
                       <span className="mt-1 flex flex-wrap gap-2">
@@ -280,14 +280,14 @@ export function StockBoard() {
                       </span>
                     ) : null}
                   </td>
-                  <td>{row.move_date}</td>
-                  <td>{KINDS.find(([value]) => value === row.kind)?.[1]}</td>
-                  <td>{row.item}</td>
-                  <td className="text-right">{row.qty} {row.unit}</td>
-                  <td className="text-right">{row.kind === "nhap" ? money(row.amount) : ""}</td>
-                  <td>{row.place}{row.supplier ? ` · ${row.supplier}` : ""}</td>
-                  <td>{row.destination || row.project}{row.task ? ` · ${row.task}` : ""}</td>
-                  <td>{row.receiver}</td>
+                  <td data-label="Ngày">{row.move_date}</td>
+                  <td data-label="Việc">{KINDS.find(([value]) => value === row.kind)?.[1]}</td>
+                  <td data-label="Hàng">{row.item}</td>
+                  <td className="text-right" data-label="SL">{row.qty} {row.unit}</td>
+                  <td className="text-right" data-label="Tiền">{row.kind === "nhap" ? money(row.amount) : ""}</td>
+                  <td data-label="Từ">{row.place}{row.supplier ? ` · ${row.supplier}` : ""}</td>
+                  <td data-label="Đến">{row.destination || row.project}{row.task ? ` · ${row.task}` : ""}</td>
+                  <td data-label="Ai nhận">{row.receiver}</td>
                 </tr>
               ))}
             </tbody>

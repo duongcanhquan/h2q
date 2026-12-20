@@ -36,7 +36,7 @@ export function SearchBoard() {
         value={q}
         onChange={(event) => void search(event.target.value)}
         placeholder="Tìm công trình, vật tư, nhà cung cấp, thiết bị, nhân sự, hồ sơ"
-        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3"
+        className="field w-full rounded-2xl px-4 py-3 text-base"
       />
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <div className="grid gap-4 lg:grid-cols-2">

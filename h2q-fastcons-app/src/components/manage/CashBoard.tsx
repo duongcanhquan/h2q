@@ -239,7 +239,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
           <button disabled={busy} className="btn btn-secondary sm:col-span-2">Chuyển quỹ</button>
         </form>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="bg-[#0F172A] text-left text-white">
             <tr>
@@ -256,14 +256,14 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
           <tbody className="list-rows">
             {(sheet?.entries || []).map((row) => (
               <tr key={row.id} className="border-t border-slate-100">
-                <td className="px-3 py-2">{row.bookDate}</td>
-                <td className="px-3 py-2">{row.voucherDate}</td>
-                <td className="px-3 py-2">{row.counterparty}</td>
-                <td className="px-3 py-2 font-semibold">{row.code}</td>
-                <td className="px-3 py-2">{row.description}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{row.kind === "thu" || row.kind === "hoan_ung" ? money(row.amount) : ""}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{row.kind === "chi" || row.kind === "tam_ung" ? money(row.amount) : ""}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(row.balance)}</td>
+                <td className="px-3 py-2" data-label="Ngày ghi sổ">{row.bookDate}</td>
+                <td className="px-3 py-2" data-label="Ngày chứng từ">{row.voucherDate}</td>
+                <td className="px-3 py-2" data-label="Người">{row.counterparty}</td>
+                <td className="px-3 py-2 font-semibold" data-label="Số phiếu">{row.code}</td>
+                <td className="px-3 py-2" data-label="Diễn giải">{row.description}</td>
+                <td className="px-3 py-2 text-right tabular-nums" data-label="Thu">{row.kind === "thu" || row.kind === "hoan_ung" ? money(row.amount) : ""}</td>
+                <td className="px-3 py-2 text-right tabular-nums" data-label="Chi">{row.kind === "chi" || row.kind === "tam_ung" ? money(row.amount) : ""}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums" data-label="Tồn">{money(row.balance)}</td>
               </tr>
             ))}
           </tbody>

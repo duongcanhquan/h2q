@@ -100,7 +100,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
           <button className="min-h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white md:col-span-5">Ghi phát sinh</button>
         </form>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="min-w-full text-sm">
           <thead className="border-b text-xs uppercase text-slate-500">
             <tr>
@@ -114,11 +114,11 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
           <tbody className="list-rows">
             {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).map((row) => (
               <tr key={row.id} className="border-b border-slate-100">
-                <td className="px-3 py-3">{row.project_code}</td>
-                <td className="px-3 py-3">{row.code} · {row.title}</td>
-                <td className="px-3 py-3">{row.reason || "—"}{row.decision_note ? ` · Từ chối: ${row.decision_note}` : ""}</td>
-                <td className="px-3 py-3 text-right">{money(Number(row.amount))}</td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
+                <td className="px-3 py-3" data-label="Phát sinh">{row.code} · {row.title}</td>
+                <td className="px-3 py-3" data-label="Lý do">{row.reason || "—"}{row.decision_note ? ` · Từ chối: ${row.decision_note}` : ""}</td>
+                <td className="px-3 py-3 text-right" data-label="Giá trị">{money(Number(row.amount))}</td>
+                <td className="px-3 py-3" data-label="Trạng thái">
                   {STATUS[row.status] || row.status}
                   {admin && row.status === "Draft" ? (
                     <button type="button" className="ml-3 font-semibold text-amber-700" onClick={() => void setStatus(row.id, "Submitted")}>Trình</button>
@@ -133,7 +133,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
                 </td>
               </tr>
             ))}
-            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).length === 0 ? <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">Chưa có phát sinh.</td></tr> : null}
+            {(projectCode ? rows.filter((row) => row.project_code === projectCode) : rows).length === 0 ? <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500" data-label="">Chưa có phát sinh.</td></tr> : null}
           </tbody>
         </table>
       </div>

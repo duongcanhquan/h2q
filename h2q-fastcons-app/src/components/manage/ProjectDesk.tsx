@@ -341,7 +341,7 @@ export function ProjectDesk({ code }: { code: string }) {
             <article key={row.name} className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${rowWash(index)}`}>
               <div className="flex items-center gap-2 px-3">
                 <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left" aria-expanded={openTask === row.name} onClick={() => setOpenTask(openTask === row.name ? "" : row.name)}>
-                  <span className="truncate font-semibold text-slate-950">{row.code ? `${row.code} · ` : ""}{row.subject}</span>
+                  <span className="min-w-0 break-words font-semibold text-slate-950">{row.code ? `${row.code} · ` : ""}{row.subject}</span>
                   <span className="shrink-0 text-sm text-slate-500">{lines.length} việc</span>
                 </button>
                 {admin ? (
@@ -352,6 +352,7 @@ export function ProjectDesk({ code }: { code: string }) {
                 ) : null}
               </div>
               {openTask === row.name && lines.length ? (
+                <div className="phone-table">
                 <table className="min-w-full text-left text-sm">
                   <tbody>
                     {lines.map((item, lineIndex) => (
@@ -378,6 +379,7 @@ export function ProjectDesk({ code }: { code: string }) {
                     ))}
                   </tbody>
                 </table>
+                </div>
               ) : null}
             </article>
           );
@@ -409,11 +411,11 @@ function BoqLine({
   const done = Number(item.executed_qty || 0);
   return (
     <tr className={`border-t border-white/80 ${wash}`}>
-      <td className="px-3 py-2">
+      <td className="px-3 py-2" data-label="Hạng mục">
         <p className="font-medium text-slate-900">{item.description}</p>
         <p className="text-xs text-slate-500">{[item.code, item.unit, `${qty(planned)} KH`, done ? `${qty(done)} đã làm` : "", showRates ? money(planned * rate) : ""].filter(Boolean).join(" · ")}</p>
       </td>
-      <td className="px-2 py-2 text-right whitespace-nowrap">
+      <td className="px-2 py-2 text-right" data-label="Thao tác">
         {admin ? (
           <span>
             <button type="button" onClick={onEdit} className="min-h-11 px-2 text-sm font-semibold text-amber-800">Sửa</button>

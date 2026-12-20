@@ -63,7 +63,7 @@ export function QuoteView({ code }: { code: string }) {
           ))}
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
             <tr>
@@ -76,19 +76,19 @@ export function QuoteView({ code }: { code: string }) {
           <tbody className="list-rows">
             {lines.map((line) => line.kind === "item" ? (
               <tr key={line.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-3 py-2">{line.description}</td>
-                <td className="px-3 py-2">{line.unit || "—"}</td>
-                <td className="px-3 py-2 text-right">{line.qty}</td>
-                <td className="px-3 py-2 text-right">{money(lineMoney(line).total)}</td>
+                <td className="px-3 py-2" data-label="Hạng mục">{line.description}</td>
+                <td className="px-3 py-2" data-label="ĐVT">{line.unit || "—"}</td>
+                <td className="px-3 py-2 text-right" data-label="KL">{line.qty}</td>
+                <td className="px-3 py-2 text-right" data-label="Tiền">{money(lineMoney(line).total)}</td>
               </tr>
             ) : (
               <tr key={line.id} className="tone-keep bg-slate-200">
-                <td colSpan={4} className="px-3 py-2 font-semibold text-slate-900">{line.description}</td>
+                <td colSpan={4} className="px-3 py-2 font-semibold text-slate-900" data-label="">{line.description}</td>
               </tr>
             ))}
             {lines.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-6 text-slate-500">Công trình này chưa có hạng mục báo giá.</td>
+                <td colSpan={4} className="px-3 py-6 text-slate-500" data-label="">Công trình này chưa có hạng mục báo giá.</td>
               </tr>
             ) : null}
           </tbody>

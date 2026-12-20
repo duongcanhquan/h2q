@@ -463,13 +463,13 @@ export function LedgerBoard() {
                   <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => reverse(book)}>Đảo bút toán</button>
                 </div>
                 <p className="mt-1 text-sm text-slate-700">{book.description}</p>
-                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_7.5rem_7.5rem] gap-x-3 text-sm">
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2 text-sm sm:gap-x-3">
                   <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">Tài khoản</span>
                   <span className="text-right text-xs font-bold tracking-wide text-slate-500 uppercase">Nợ</span>
                   <span className="text-right text-xs font-bold tracking-wide text-slate-500 uppercase">Có</span>
                   {book.rows.map((row, index) => (
                     <span key={index} className="contents">
-                      <span className="border-t border-slate-200 py-1 text-slate-800">{row.account}{row.contra ? ` / ${row.contra}` : ""}{row.partner ? ` · ${row.partner}` : ""}{row.project ? ` · ${row.project}` : ""}</span>
+                      <span className="min-w-0 break-words border-t border-slate-200 py-1 text-slate-800">{row.account}{row.contra ? ` / ${row.contra}` : ""}{row.partner ? ` · ${row.partner}` : ""}{row.project ? ` · ${row.project}` : ""}</span>
                       <span className="border-t border-slate-200 py-1 text-right font-semibold tabular-nums">{row.debit ? money(row.debit) : ""}</span>
                       <span className="border-t border-slate-200 py-1 text-right font-semibold tabular-nums">{row.credit ? money(row.credit) : ""}</span>
                     </span>
@@ -488,36 +488,36 @@ export function LedgerBoard() {
           <select className="field max-w-xl" value={account} onChange={(event) => setAccount(event.target.value)}>
             {GL_ACCOUNTS.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
           </select>
-          <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+          <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="bg-[#0F172A] text-left text-white">
                 <tr><th className="px-3 py-2">Ngày</th><th className="px-3 py-2">Chứng từ</th><th className="px-3 py-2">Diễn giải</th><th className="px-3 py-2">Đối ứng</th><th className="px-3 py-2 text-right">Nợ</th><th className="px-3 py-2 text-right">Có</th></tr>
               </thead>
               <tbody className="list-rows">
                 <tr className="tone-keep border-t border-slate-200 bg-slate-100 font-semibold">
-                  <td className="px-3 py-2" colSpan={4}>Số dư đầu kỳ</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.openDebit || 0)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.openCredit || 0)}</td>
+                  <td className="px-3 py-2" colSpan={4} data-label="">Số dư đầu kỳ</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Nợ">{money(ledger?.openDebit || 0)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Có">{money(ledger?.openCredit || 0)}</td>
                 </tr>
                 {accountMoves.map((row, index) => (
                   <tr key={`${row.journalId}-${index}`} className="border-t border-slate-100">
-                    <td className="px-3 py-2">{row.date}</td>
-                    <td className="px-3 py-2">{row.code}</td>
-                    <td className="px-3 py-2">{row.description}{row.partner ? ` · ${row.partner}` : ""}{row.project ? ` · ${row.project}` : ""}</td>
-                    <td className="px-3 py-2">{row.contra}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{money(row.debit)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{money(row.credit)}</td>
+                    <td className="px-3 py-2" data-label="Ngày">{row.date}</td>
+                    <td className="px-3 py-2" data-label="Chứng từ">{row.code}</td>
+                    <td className="px-3 py-2" data-label="Diễn giải">{row.description}{row.partner ? ` · ${row.partner}` : ""}{row.project ? ` · ${row.project}` : ""}</td>
+                    <td className="px-3 py-2" data-label="Đối ứng">{row.contra}</td>
+                    <td className="px-3 py-2 text-right tabular-nums" data-label="Nợ">{money(row.debit)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums" data-label="Có">{money(row.credit)}</td>
                   </tr>
                 ))}
                 <tr className="tone-keep border-t border-slate-200 bg-[#FFF7ED] font-semibold">
-                  <td className="px-3 py-2" colSpan={4}>Cộng phát sinh</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.periodDebit || 0)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.periodCredit || 0)}</td>
+                  <td className="px-3 py-2" colSpan={4} data-label="">Cộng phát sinh</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Nợ">{money(ledger?.periodDebit || 0)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Có">{money(ledger?.periodCredit || 0)}</td>
                 </tr>
                 <tr className="tone-keep border-t border-slate-200 bg-[#FFF7ED] font-semibold">
-                  <td className="px-3 py-2" colSpan={4}>Số dư cuối kỳ</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.closeDebit || 0)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(ledger?.closeCredit || 0)}</td>
+                  <td className="px-3 py-2" colSpan={4} data-label="">Số dư cuối kỳ</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Nợ">{money(ledger?.closeDebit || 0)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums" data-label="Có">{money(ledger?.closeCredit || 0)}</td>
                 </tr>
               </tbody>
             </table>
@@ -728,8 +728,16 @@ function ProjectField({ value, onChange }: { projects: ProjectOption[]; value: s
 function TrialTable({ rows }: { rows: TrialRow[] }) {
   const sum = (key: keyof TrialRow) => rows.reduce((total, row) => total + Number(row[key]), 0);
   const keys = ["openDebit", "openCredit", "periodDebit", "periodCredit", "closeDebit", "closeCredit"] as const;
+  const labels = {
+    openDebit: "Dư đầu Nợ",
+    openCredit: "Dư đầu Có",
+    periodDebit: "Phát sinh Nợ",
+    periodCredit: "Phát sinh Có",
+    closeDebit: "Dư cuối Nợ",
+    closeCredit: "Dư cuối Có",
+  } as const;
   return (
-    <section className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+    <section className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
       <table className="w-full min-w-[52rem] text-sm">
         <thead className="bg-[#0F172A] text-left text-white">
           <tr>
@@ -745,13 +753,13 @@ function TrialTable({ rows }: { rows: TrialRow[] }) {
         <tbody className="list-rows">
           {rows.map((row) => (
             <tr key={row.code} className="border-t border-slate-100">
-              <td className="px-3 py-2">{row.code} · {row.name}</td>
-              {keys.map((key) => <td key={key} className="px-3 py-2 text-right tabular-nums">{money(Number(row[key]))}</td>)}
+              <td className="px-3 py-2" data-label="Tài khoản">{row.code} · {row.name}</td>
+              {keys.map((key) => <td key={key} className="px-3 py-2 text-right tabular-nums" data-label={labels[key]}>{money(Number(row[key]))}</td>)}
             </tr>
           ))}
           <tr className="tone-keep border-t border-slate-200 bg-[#FFF7ED] font-semibold">
-            <td className="px-3 py-2">Cộng</td>
-            {keys.map((key) => <td key={key} className="px-3 py-2 text-right tabular-nums">{money(sum(key))}</td>)}
+            <td className="px-3 py-2" data-label="Tài khoản">Cộng</td>
+            {keys.map((key) => <td key={key} className="px-3 py-2 text-right tabular-nums" data-label={labels[key]}>{money(sum(key))}</td>)}
           </tr>
         </tbody>
       </table>
