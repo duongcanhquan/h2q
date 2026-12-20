@@ -415,7 +415,7 @@ export function AppShell({
         <aside className={`glass-bar absolute inset-y-0 left-11 flex w-64 flex-col border-r px-3 py-4 transition-transform duration-200 ${navOpen ? "translate-x-0" : "-translate-x-[calc(100%+2.75rem)]"}`}>
         <div className="mb-5 text-center">
           <img src="/h2q-logo.webp" alt="H2Q Cons" className="mx-auto h-auto w-36" />
-          <BrandSlogan className="mt-1 text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[#475569]" />
+          <BrandSlogan className="mt-0.5 text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[#475569]" />
           <button type="button" className="btn btn-ghost mt-2 min-h-11 w-full text-sm" onClick={() => pinNav(!navPinned)}>
             {navPinned ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
             {navPinned ? "Thu menu" : "Ghim menu"}

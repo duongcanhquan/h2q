@@ -159,8 +159,6 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
         </div>
       </header>
 
-      <p className="mb-4 text-base leading-7 text-slate-700">Đọc trước khi vào nhà máy. Thẻ phạt chấm theo bộ điểm MTE. Nội quy Meiko vẫn phải tuân thủ khi thi công.</p>
-
       <div className="relative mb-4">
         <label className="block">
           <span className="mb-1 block text-sm font-semibold text-slate-800">Tìm quy định</span>
