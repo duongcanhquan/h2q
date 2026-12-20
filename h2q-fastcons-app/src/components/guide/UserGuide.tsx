@@ -236,10 +236,10 @@ export function UserGuide() {
           <h2>12. Người dùng</h2>
           <p>Người dùng là chỗ cấp tài khoản. Tài khoản là chỗ người đang đăng nhập đổi ảnh, tên và mật khẩu của mình. Không tự đổi quyền ở Tài khoản.</p>
           <ol>
-            <li>Bấm <b>Thêm người</b>. Điền tên, email và mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp.</li>
-            <li>Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
-            <li>Ở công trình được vào, chọn không vào, được vào, phụ trách hiện trường hoặc phụ trách sổ. Bấm <b>Lưu</b>.</li>
-            <li>Sửa người thì bấm dòng đó. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình.</li>
+            <li>Tab <b>Người dùng</b> là danh sách người có sẵn. Tìm theo tên hoặc email. Bấm một dòng để sang <b>Phân quyền</b>.</li>
+            <li>Tab <b>Thêm người</b>: điền tên, email và mật khẩu ít nhất 6 ký tự. Đưa email và mật khẩu cho người được cấp. Tạo xong sẽ sang phân quyền.</li>
+            <li>Tab <b>Phân quyền</b>: chọn người, sửa tên, email hoặc mật khẩu. Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
+            <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Phụ trách hiện trường</b> hoặc <b>Phụ trách sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình.</li>
           </ol>
         </article>
 
