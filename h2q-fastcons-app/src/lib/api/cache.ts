@@ -57,6 +57,18 @@ export function peek(url: string) {
   return memory.get(url) || null;
 }
 
+export function clearDiskCache(store?: { removeItem(key: string): void }) {
+  memory.clear();
+  flights.clear();
+  if (typeof window !== "undefined") window.clearTimeout(persistTimer);
+  const target = store || (typeof sessionStorage === "undefined" ? null : sessionStorage);
+  try {
+    target?.removeItem(STORE);
+  } catch {
+    /* private mode */
+  }
+}
+
 export function invalidate(url?: string) {
   if (!url) {
     memory.clear();
@@ -71,7 +83,7 @@ export function invalidate(url?: string) {
 export function invalidateAfterMutation(path: string) {
   const base = path.split("?")[0];
   if (base.startsWith("/api/auth/login") || base.startsWith("/api/auth/logout")) {
-    memory.clear();
+    clearDiskCache();
     return;
   }
   if (base.startsWith("/api/measurements") || base.startsWith("/api/approvals")) {

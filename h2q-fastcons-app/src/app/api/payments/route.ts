@@ -16,7 +16,7 @@ async function projectByRef(supabase: NonNullable<Awaited<ReturnType<typeof requ
 }
 
 export async function GET(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("ke_toan");
   if (!gate.user || !gate.supabase) return gate.response;
   const ref = new URL(request.url).searchParams.get("projectId") || "";
   if (!ref) return jsonError("Chọn công trình.", 400);

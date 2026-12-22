@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
+import { fileOpenHref } from "@/lib/storage/href";
 
 type Project = { id: string; code: string; name: string; contract_role: string };
 type Crew = { id: string; name: string; leader: string | null; phone: string | null };
@@ -297,13 +298,13 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
           if (response.ok) setPhoto(body.file_url);
         }} />
       </div>
-      {photo ? <img src={photo} alt="Ảnh nhân sự vừa chọn" className="mt-3 h-16 w-16 rounded-xl object-cover" /> : null}
+      {photo ? <img src={fileOpenHref(photo) || photo} alt="Ảnh nhân sự vừa chọn" className="mt-3 h-16 w-16 rounded-xl object-cover" /> : null}
       <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm nhân sự</button>
       <p className="mt-2 text-sm text-slate-500">Ảnh được thu nhỏ trước khi lưu.</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {workers.map((worker) => (
           <div key={worker.id} className="rounded-xl bg-slate-50 p-2 text-sm">
-            {worker.photo_url ? <img src={worker.photo_url} alt={worker.full_name} className="mb-2 h-20 w-full rounded-lg object-cover" /> : null}
+            {worker.photo_url ? <img src={fileOpenHref(worker.photo_url) || worker.photo_url} alt={worker.full_name} className="mb-2 h-20 w-full rounded-lg object-cover" /> : null}
             <b className="block">{worker.full_name}</b>
             <span className="text-slate-600">{worker.kind === "ky_su" ? "Kỹ sư" : "Nhân công"}{worker.role_title ? ` · ${worker.role_title}` : ""}{worker.crew_name ? ` · ${worker.crew_name}` : ""}</span>
           </div>

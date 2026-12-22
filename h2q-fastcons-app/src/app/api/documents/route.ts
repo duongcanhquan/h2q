@@ -94,7 +94,8 @@ export async function POST(request: Request) {
   try {
     const projectCode = String(form.get("project_code") || "");
     const project = projectCode ? await projectByCode(gate.supabase, projectCode, gate.user.id) : null;
-    if (!project) return jsonError(projectCode ? "Không tìm thấy công trình." : "Chọn công trình trước khi thêm tài liệu.", projectCode ? 404 : 400);
+    if (projectCode && !project) return jsonError("Không tìm thấy công trình.", 404);
+    if (!project && kind !== "tep") return jsonError("Chọn công trình trước khi thêm tài liệu.", 400);
     const taskId = String(form.get("task_id") || "");
     if (taskId) {
       if (!project) return jsonError("Chọn công trình trước khi chọn hạng mục.", 400);

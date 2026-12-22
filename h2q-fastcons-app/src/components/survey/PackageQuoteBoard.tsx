@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { getJson } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { parseQuantity, quoteLineAmount } from "@/lib/construction/rules";
+import { fileOpenHref } from "@/lib/storage/href";
 import { PhotoReview } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, RejectQuote, sendSurvey, type Pack, type QuoteLine, type Staff } from "@/components/survey/package-ui";
 
@@ -87,7 +88,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
             <ul className="space-y-1">
               {(pack.documents || []).map((file) => (
                 <li key={file.id}>
-                  <a className="text-sm font-semibold text-amber-700 underline" href={file.file_url} target="_blank" rel="noreferrer">{file.title}</a>
+                  <a className="text-sm font-semibold text-amber-700 underline" href={fileOpenHref(file.file_url) || undefined} target="_blank" rel="noreferrer">{file.title}</a>
                 </li>
               ))}
             </ul>

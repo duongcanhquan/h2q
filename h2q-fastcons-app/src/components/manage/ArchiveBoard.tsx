@@ -6,6 +6,7 @@ import { MediaStrip } from "@/components/media/MediaStrip";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { DOCUMENT_ACCEPT, isImageName, isVideoName } from "@/lib/media/kinds";
+import { fileOpenHref } from "@/lib/storage/href";
 import { prepareDocumentFile } from "@/lib/media/compress";
 
 type Project = { code: string; name: string };
@@ -207,7 +208,7 @@ export function ArchiveBoard() {
               <MediaStrip urls={items.filter((item) => isVideoName(item.file_url)).map((item) => item.file_url)} title="Video hồ sơ" />
             ) : null}
             {items.filter((item) => !isImageName(item.file_url) && !isVideoName(item.file_url)).map((item) => (
-              <a key={item.id} href={item.file_url} target="_blank" rel="noreferrer" className="block rounded-2xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-800 ring-1 ring-slate-200">{item.title}</a>
+              <a key={item.id} href={fileOpenHref(item.file_url) || undefined} target="_blank" rel="noreferrer" className="block rounded-2xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-800 ring-1 ring-slate-200">{item.title}</a>
             ))}
           </div>
         </section>

@@ -252,7 +252,13 @@ export function AppShell({
           setAccessReady(true);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) {
+          setRole("");
+          setDuties([]);
+          setAccessReady(true);
+        }
+      });
     return () => {
       cancelled = true;
     };

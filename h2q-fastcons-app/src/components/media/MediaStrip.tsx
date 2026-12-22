@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isVideoName } from "@/lib/media/compress";
+import { fileOpenHref } from "@/lib/storage/href";
 
 export type MediaClip = { url: string; video?: boolean };
 
@@ -10,7 +11,7 @@ export function clipIsVideo(clip: MediaClip) {
 }
 
 export function MediaStrip({ urls, title = "Ảnh và video" }: { urls: string[]; title?: string }) {
-  const clips = urls.map((url) => ({ url }));
+  const clips = urls.map((url) => ({ url: fileOpenHref(url) || url }));
   const [open, setOpen] = useState<number | null>(null);
   if (!clips.length) return null;
   return (

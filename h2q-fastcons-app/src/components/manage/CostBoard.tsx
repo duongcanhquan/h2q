@@ -13,6 +13,7 @@ type Report = {
   accepted: number;
   lateTasks: number;
   confirmedNet: number;
+  ratesHidden?: boolean;
 };
 
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value || 0);
@@ -50,11 +51,11 @@ export function CostBoard({ initialProject = "" }: { initialProject?: string }) 
 
   const cards = report
     ? [
-        ["Kế hoạch", money(report.planned)],
-        ["Đã thực hiện, đã duyệt", money(report.executed)],
-        ["Đã nghiệm thu", money(report.accepted)],
+        ["Kế hoạch", report.ratesHidden ? "—" : money(report.planned)],
+        ["Đã thực hiện, đã duyệt", report.ratesHidden ? "—" : money(report.executed)],
+        ["Đã nghiệm thu", report.ratesHidden ? "—" : money(report.accepted)],
         ["Hạng mục trễ", String(report.lateTasks)],
-        ["Đã xác nhận thanh toán", money(report.confirmedNet)],
+        ["Đã xác nhận thanh toán", report.ratesHidden ? "—" : money(report.confirmedNet)],
       ]
     : [];
 

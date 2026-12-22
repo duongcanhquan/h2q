@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assertQuoteMove } from "@/lib/construction/rules";
 import { assignedIds } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, QuotationRow, SupplierRow } from "@/lib/supabase/database.types";
 
@@ -21,13 +23,14 @@ export async function GET() {
     }
     const party = new Map((suppliers.data as Pick<SupplierRow, "id" | "name">[]).map((row) => [row.id, row.name]));
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
     const project = new Map(projectRows.map((row) => [row.id, row]));
-    const rows = ((quotes.data || []) as QuotationRow[]).filter((row) => !scope || scope.has(row.project_id)).map((row) => ({
+    const rows = ((quotes.data || []) as QuotationRow[]).filter((row) => !scope || scope.has(row.project_id)).map((row) => hideMoneyFields({
       ...row,
       supplier_name: row.supplier_id ? party.get(row.supplier_id) || "" : "",
       project_code: project.get(row.project_id)?.code || "",
-    }));
+    }, ["amount"], showRates));
     const scores = new Map<string, { sum: number; count: number }>();
     for (const row of rows) {
       if (!row.supplier_id || !row.score) continue;
@@ -42,7 +45,7 @@ export async function GET() {
       average: value.sum / value.count,
       count: value.count,
     }));
-    return NextResponse.json({ rows, ratings, suppliers: suppliers.data || [], projects: projectRows });
+    return NextResponse.json({ rows, ratings, suppliers: suppliers.data || [], projects: projectRows, ratesHidden: !showRates });
   } catch (err) {
     return fail(err, "Không tải được báo giá.");
   }

@@ -17,6 +17,14 @@ const line = (partial: Partial<BookLine>): BookLine => ({
   ...partial,
 });
 
+test("tiền sổ cái đọc dấu chấm nghìn kiểu Việt Nam", () => {
+  assert.equal(glMoney("1.500"), 1500);
+  assert.equal(glMoney("26.000.000"), 26000000);
+  assert.equal(glMoney("1.500,4"), 1500);
+  assert.equal(glMoney(""), 0);
+  assert.equal(Number.isFinite(glMoney("abc")), false);
+});
+
 test("bút toán cân và tiền làm tròn đồng", () => {
   assert.equal(glMoney("1.500,4"), 1500);
   assert.doesNotThrow(() => assertJournal([

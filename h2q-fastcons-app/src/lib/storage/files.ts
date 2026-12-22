@@ -66,7 +66,8 @@ export async function storeFile(folder: FileFolder, fileName: string, bytes: Uin
   const safe = slim.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "tep";
   const supabase = await createSupabaseServer();
   const session = await verifySession(supabase);
-  const owner = session?.id || "shared";
+  if (!session?.id) throw new Error("Phiên đăng nhập đã hết.");
+  const owner = session.id;
   const key = `${owner}/${folder}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${safe}`;
   const remote = await putR2(key, slim.bytes, slim.type);
   if (remote) return remote;
@@ -76,8 +77,7 @@ export async function storeFile(folder: FileFolder, fileName: string, bytes: Uin
     upsert: false,
   });
   if (uploaded.error) throw new Error(uploaded.error.message);
-  const { data } = supabase.storage.from("site-photos").getPublicUrl(key);
-  return { url: data.publicUrl, key, store: "supabase" as const };
+  return { url: `/api/files?key=${encodeURIComponent(key)}`, key, store: "supabase" as const };
 }
 
 function r2Env() {
@@ -123,9 +123,12 @@ export function storedKeyFromUrl(url: string) {
   if (publicUrl && raw.startsWith(`${publicUrl}/`)) {
     return decodeURIComponent(raw.slice(publicUrl.length + 1).split("?")[0] || "");
   }
-  const marker = "/object/public/site-photos/";
-  const at = raw.indexOf(marker);
-  if (at >= 0) return decodeURIComponent(raw.slice(at + marker.length).split("?")[0] || "");
+  const markers = ["/object/public/site-photos/", "/object/sign/site-photos/", "/object/authenticated/site-photos/"];
+  for (const marker of markers) {
+    const at = raw.indexOf(marker);
+    if (at >= 0) return decodeURIComponent(raw.slice(at + marker.length).split("?")[0] || "");
+  }
+  if (raw.startsWith("/api/files?key=")) return decodeURIComponent(raw.slice("/api/files?key=".length).split("&")[0] || "");
   return "";
 }
 

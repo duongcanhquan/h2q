@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds, requireAnyDuty, requireDuty, seesProject } from "@/lib/data/people";
-import { fail, officeRead, projectByCode } from "@/lib/data/registers";
+import { fail, projectByCode } from "@/lib/data/registers";
 import type { CrewJobRow, CrewRow, EquipmentRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -176,7 +176,7 @@ export async function POST(request: Request) {
 }
 
 async function markAttendance(body: Record<string, unknown>) {
-  const gate = await officeRead();
+  const gate = await requireAnyDuty(["nhan_su", "quan_ly"]);
   if (!gate.user || !gate.supabase) return gate.response;
   const project = await projectByCode(gate.supabase, String(body.project_code || ""), gate.user.id).catch((err: Error) => err);
   if (project instanceof Error) return jsonError(project.message, 400);

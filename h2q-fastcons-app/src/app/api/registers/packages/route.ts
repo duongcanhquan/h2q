@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { BoqRecord, ProjectRecord, WorkPackageRow } from "@/lib/supabase/database.types";
 
@@ -19,6 +21,7 @@ export async function GET() {
     if (items.error) return jsonError(items.error.message, 400);
     if (projects.error) return jsonError(projects.error.message, 400);
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
     const names = new Map(projectRows.map((row) => [row.id, row]));
     const lines = (items.data || []) as Pick<BoqRecord, "id" | "project_id" | "code" | "description" | "work_package_id" | "planned_qty" | "rate">[];
@@ -27,15 +30,20 @@ export async function GET() {
         .filter((line) => line.work_package_id === pack.id)
         .reduce((sum, line) => sum + Number(line.planned_qty) * Number(line.rate), 0);
       const project = names.get(pack.project_id);
-      return { ...pack, project_code: project?.code || "", project_name: project?.name || "", planned_amount: planned };
+      return hideMoneyFields(
+        { ...pack, project_code: project?.code || "", project_name: project?.name || "", planned_amount: planned },
+        ["budget", "planned_amount"],
+        showRates,
+      );
     });
     return NextResponse.json({
       rows,
       projects: projectRows,
-      items: lines.filter((line) => !scope || scope.has(line.project_id)).map((line) => ({
+      items: lines.filter((line) => !scope || scope.has(line.project_id)).map((line) => hideMoneyFields({
         ...line,
         project_code: names.get(line.project_id)?.code || "",
-      })),
+      }, ["rate"], showRates)),
+      ratesHidden: !showRates,
     });
   } catch (err) {
     return fail(err, "Không tải được gói việc.");

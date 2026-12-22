@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds } from "@/lib/data/people";
 import { sheetsLocked } from "@/lib/construction/rules";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { BoqHeaderRow, BoqRecord, ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -20,6 +22,7 @@ export async function GET() {
     if (items.error) return jsonError(items.error.message, 400);
     if (projects.error) return jsonError(projects.error.message, 400);
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
     const projectById = new Map(projectRows.map((row) => [row.id, row]));
     const lines = (items.data || []) as Pick<BoqRecord, "boq_id" | "planned_qty" | "rate">[];
@@ -27,12 +30,19 @@ export async function GET() {
       const own = lines.filter((line) => line.boq_id === header.id);
       const amount = own.reduce((sum, line) => sum + Number(line.planned_qty) * Number(line.rate), 0);
       const project = projectById.get(header.project_id);
-      return { ...header, project_code: project?.code || "", project_name: project?.name || "", line_count: own.length, planned_amount: amount };
+      return hideMoneyFields(
+        { ...header, project_code: project?.code || "", project_name: project?.name || "", line_count: own.length, planned_amount: amount },
+        ["planned_amount"],
+        showRates,
+      );
     });
     return NextResponse.json({
       rows,
-      items: ((items.data || []) as { project_id: string }[]).filter((row) => !scope || scope.has(row.project_id)),
+      items: ((items.data || []) as { project_id: string; rate?: number }[])
+        .filter((row) => !scope || scope.has(row.project_id))
+        .map((row) => hideMoneyFields(row, ["rate"], showRates)),
       projects: projectRows,
+      ratesHidden: !showRates,
     });
   } catch (err) {
     return fail(err, "Không tải được dự toán.");

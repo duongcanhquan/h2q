@@ -6,6 +6,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { PERSON_PAPER_KINDS, paperKindLabel } from "@/lib/construction/papers";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { PaperCapture } from "@/components/manage/PaperCapture";
+import { fileOpenHref } from "@/lib/storage/href";
 
 type Person = {
   id: string;
@@ -191,7 +192,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                       <span>{paper.title}{paper.paperNo ? ` · ${paper.paperNo}` : ""}{paper.expiresOn ? ` · hết hạn ${paper.expiresOn}` : ""}{paper.fileUrl ? " · đã có ảnh" : " · chưa có ảnh"}</span>
                       {canEditSafety ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (window.confirm("Xóa giấy này?")) void send({ kind: "safety_remove", id: paper.id }); }}>Xóa giấy</button> : null}
                     </p>
-                    {canEditSafety ? <PaperCapture fileUrl={paper.fileUrl} disabled={busy} onUploaded={(url) => void send({ kind: "safety_file", id: paper.id, file_url: url })} /> : paper.fileUrl ? <a href={paper.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#9A3412]">Xem</a> : null}
+                    {canEditSafety ? <PaperCapture fileUrl={paper.fileUrl} disabled={busy} onUploaded={(url) => void send({ kind: "safety_file", id: paper.id, file_url: url })} /> : fileOpenHref(paper.fileUrl) ? <a href={fileOpenHref(paper.fileUrl)} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#9A3412]">Xem</a> : null}
                   </div>
                 ))}
                 {(person.safety || []).length === 0 ? <p className="mt-2 text-sm text-slate-600">Chưa có giấy khám, thẻ an toàn hoặc đào tạo.</p> : null}

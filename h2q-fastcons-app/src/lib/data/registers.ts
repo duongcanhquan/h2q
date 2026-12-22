@@ -1,4 +1,4 @@
-import { jsonError, requireUser, type Db } from "@/lib/data/field";
+import { jsonError, type Db } from "@/lib/data/field";
 import { assignedIds, requireAdmin, requireDuty } from "@/lib/data/people";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -15,7 +15,7 @@ export async function projectByCode(supabase: Db, code: string, userId: string) 
 }
 
 export async function officeRead() {
-  return requireUser();
+  return requireDuty("quan_ly");
 }
 
 export async function officeWrite() {

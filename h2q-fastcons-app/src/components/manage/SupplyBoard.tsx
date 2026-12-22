@@ -4,6 +4,7 @@ import { Children, cloneElement, FormEvent, isValidElement, useEffect, useState,
 import { ApiError } from "@/lib/api/errors";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { canSeeRates } from "@/lib/construction/rules";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
@@ -33,6 +34,7 @@ export function SupplyBoard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [error, setError] = useState("");
   const [supplier, setSupplier] = useState({ name: "", tax_code: "", phone: "", trade: "" });
   const [price, setPrice] = useState({ supplier_id: "", name: "", unit: "", price: "", effective_on: "" });
@@ -59,6 +61,7 @@ export function SupplyBoard() {
     setProjects(data.projects || []);
     setTasks(data.tasks || []);
     setAdmin(canManageOffice(who.app_role || "", who.duties || []));
+    setShowRates(canSeeRates(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {
@@ -151,7 +154,7 @@ export function SupplyBoard() {
             <tr key={row.id} className="border-b border-slate-100">
               <td className="px-3 py-3">{row.name} {row.unit ? `· ${row.unit}` : ""}</td>
               <td className="px-3 py-3">{row.supplier_name || "—"}</td>
-              <td className="px-3 py-3 text-right">{money(Number(row.price))}</td>
+              <td className="px-3 py-3 text-right">{showRates ? money(Number(row.price)) : "—"}</td>
               <td className="px-3 py-3">{String(row.effective_on).slice(0, 10)}</td>
             </tr>
           ))}

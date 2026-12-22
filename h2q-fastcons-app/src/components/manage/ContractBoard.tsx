@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { canSeeRates } from "@/lib/construction/rules";
 
 type Project = { id: string; code: string; name: string };
 type Party = { id: string; name: string; tax_code: string | null; phone: string | null };
@@ -31,6 +32,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   const [parties, setParties] = useState<Party[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [party, setParty] = useState({ name: "", tax_code: "", phone: "" });
@@ -48,6 +50,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
     setParties(data.parties || []);
     setProjects(data.projects || []);
     setAdmin(canManageOffice(who.app_role || "", who.duties || []));
+    setShowRates(canSeeRates(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {
@@ -168,9 +171,9 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
                 <td className="px-3 py-3" data-label="Hợp đồng">{row.code} · {row.title}</td>
                 <td className="px-3 py-3" data-label="Thầu phụ">{row.party_name}</td>
                 <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
-                <td className="px-3 py-3 text-right" data-label="Giá trị">{money(row.contract_value)}</td>
-                <td className="px-3 py-3 text-right" data-label="Giữ lại">{row.retention_percent}% · {money(row.retention_amount)}</td>
-                <td className="px-3 py-3 text-right" data-label="Được thanh toán">{money(row.payable)}</td>
+                <td className="px-3 py-3 text-right" data-label="Giá trị">{showRates ? money(row.contract_value) : "—"}</td>
+                <td className="px-3 py-3 text-right" data-label="Giữ lại">{row.retention_percent}% · {showRates ? money(row.retention_amount) : "—"}</td>
+                <td className="px-3 py-3 text-right" data-label="Được thanh toán">{showRates ? money(row.payable) : "—"}</td>
                 <td className="px-3 py-3" data-label="Trạng thái">
                   {ORDER_STATUS[row.status] || row.status}
                   {admin && row.status === "Draft" ? (

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assertWorkOrderMove } from "@/lib/construction/rules";
 import { assignedIds } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, SubcontractorRow, WorkOrderLineRow, WorkOrderRow } from "@/lib/supabase/database.types";
 
@@ -22,6 +24,7 @@ export async function GET() {
     }
     const parties = new Map((subs.data as SubcontractorRow[]).map((row) => [row.id, row.name]));
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
     const names = new Map(projectRows.map((row) => [row.id, row]));
     const sov = (lines.data || []) as Pick<WorkOrderLineRow, "work_order_id" | "qty" | "rate">[];
@@ -29,7 +32,7 @@ export async function GET() {
       const value = sov.filter((line) => line.work_order_id === order.id).reduce((sum, line) => sum + Number(line.qty) * Number(line.rate), 0);
       const project = names.get(order.project_id);
       const retention = value * (Number(order.retention_percent) || 0) / 100;
-      return {
+      return hideMoneyFields({
         ...order,
         party_name: parties.get(order.subcontractor_id) || "",
         project_code: project?.code || "",
@@ -37,9 +40,9 @@ export async function GET() {
         contract_value: value,
         retention_amount: retention,
         payable: value - retention,
-      };
+      }, ["contract_value", "retention_amount", "payable"], showRates);
     });
-    return NextResponse.json({ rows, parties: subs.data || [], projects: projectRows });
+    return NextResponse.json({ rows, parties: subs.data || [], projects: projectRows, ratesHidden: !showRates });
   } catch (err) {
     return fail(err, "Không tải được hợp đồng giao thầu.");
   }

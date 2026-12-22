@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds, seesProject } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite } from "@/lib/data/registers";
 import type { Json, StockItemRow, StockLocationRow, StockMoveLineRow, StockMoveRow } from "@/lib/supabase/database.types";
 
@@ -56,6 +58,7 @@ export async function GET() {
     }
     const supplierOf = new Map(((suppliers.data || []) as { id: string; name: string }[]).map((row) => [row.id, row.name]));
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = ((projects.data || []) as { id: string; code: string; name: string }[]).filter((row) => seesProject(scope, row.id));
     const projectOf = new Map(projectRows.map((row) => [row.id, row]));
     const taskRows = ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).filter((row) => seesProject(scope, row.project_id));
@@ -74,7 +77,7 @@ export async function GET() {
       .map((line) => {
         const move = moveOf.get(line.move_id)!;
         const amount = Number(line.qty) * Number(line.unit_cost);
-        return {
+        return hideMoneyFields({
           id: line.id,
           move_id: move.id,
           status: move.status || "posted",
@@ -92,7 +95,7 @@ export async function GET() {
           project: move.project_id ? projectOf.get(move.project_id)?.code || "" : "",
           task: move.task_id ? taskOf.get(move.task_id) || "" : "",
           receiver: move.receiver_worker_id ? workerOf.get(move.receiver_worker_id) || move.receiver_name || "" : move.receiver_name || "",
-        };
+        }, ["unit_cost", "amount"], showRates);
       });
     return NextResponse.json({
       locations: locations.data || [],
@@ -115,11 +118,12 @@ export async function GET() {
           item_kind: itemOf.get(itemId)?.kind || "",
           unit: itemOf.get(itemId)?.unit || "",
           qty: row.qty,
-          value: row.value,
+          value: showRates ? row.value : 0,
         };
       }).filter((row) => Math.abs(row.qty) > 0.0001),
       journal,
-      receipt_money: receiptMoney,
+      receipt_money: showRates ? receiptMoney : 0,
+      ratesHidden: !showRates,
       equipment: ((machines.error ? [] : machines.data) || []).map((row) => ({
         id: row.id,
         code: row.code,

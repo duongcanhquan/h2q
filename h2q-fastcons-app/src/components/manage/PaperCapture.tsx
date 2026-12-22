@@ -4,6 +4,7 @@ import { Camera, FileUp, ImagePlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { uploadPaperFile } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { fileOpenHref } from "@/lib/storage/href";
 
 export function PaperCapture({
   folder = "cong-nhan",
@@ -52,7 +53,7 @@ export function PaperCapture({
       <button type="button" disabled={disabled || busy} className="btn btn-secondary inline-flex min-h-11 items-center gap-2" onClick={() => fileRef.current?.click()}>
         <FileUp size={16} aria-hidden /> Tải file
       </button>
-      {fileUrl ? <a href={fileUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">Xem</a> : <span className="text-sm text-slate-600">Chưa có ảnh</span>}
+      {fileOpenHref(fileUrl) ? <a href={fileOpenHref(fileUrl)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">Xem</a> : <span className="text-sm text-slate-600">Chưa có ảnh</span>}
       {busy ? <span className="text-sm text-slate-600" role="status">Đang lưu…</span> : null}
       {error ? <span className="text-sm text-amber-900" role="alert">{error}</span> : null}
     </div>

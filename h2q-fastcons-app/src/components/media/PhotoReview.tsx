@@ -3,6 +3,7 @@
 import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/errors";
+import { fileOpenHref } from "@/lib/storage/href";
 
 export type ReviewPhoto = { id: string; url: string; note: string; caption?: string };
 
@@ -37,7 +38,7 @@ export function PhotoReview({
         {photos.map((photo, photoIndex) => (
           <li key={photo.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             <button type="button" className="block w-full text-left" onClick={() => setIndex(photoIndex)}>
-              <img src={photo.url} alt="" loading="lazy" decoding="async" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
+              <img src={fileOpenHref(photo.url) || photo.url} alt="" loading="lazy" decoding="async" className={compact ? "h-24 w-full object-cover" : "aspect-[4/3] w-full object-cover"} />
               <span className="block px-3 py-2 text-sm leading-snug text-slate-800">{photo.note || photo.caption || "Chưa có ghi chú"}</span>
             </button>
             {onDelete ? (
@@ -52,7 +53,7 @@ export function PhotoReview({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Xem ảnh và ghi chú">
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white lg:flex-row">
             <div className="relative flex min-h-56 flex-1 items-center justify-center bg-slate-900">
-              <img src={current.url} alt="" className="max-h-[58vh] w-full object-contain lg:max-h-[80vh]" />
+              <img src={fileOpenHref(current.url) || current.url} alt="" className="max-h-[58vh] w-full object-contain lg:max-h-[80vh]" />
               <button type="button" className="absolute top-3 left-3 flex size-11 items-center justify-center rounded-full bg-white text-slate-900" aria-label="Đóng" onClick={() => setIndex(null)}>
                 <X className="size-5" />
               </button>

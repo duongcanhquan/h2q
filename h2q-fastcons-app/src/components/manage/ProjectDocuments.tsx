@@ -6,6 +6,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { MediaStrip } from "@/components/media/MediaStrip";
 import { getJson } from "@/lib/api/cache";
 import { DOCUMENT_ACCEPT, isImageName, isPdfName, isSheetName, isVideoName } from "@/lib/media/kinds";
+import { fileOpenHref } from "@/lib/storage/href";
 import { prepareDocumentFile } from "@/lib/media/compress";
 
 type Doc = { id: string; title: string; file_url: string; taken_on: string; kind: string };
@@ -102,7 +103,7 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
                 <span className="text-xs text-slate-500">{String(row.taken_on || "").slice(0, 10)} · {row.kind === "hoa_don" ? "Hóa đơn" : "Tệp"}</span>
               </button>
               <span className="flex shrink-0 items-center">
-                <a href={row.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#9A3412]">Đọc</a>
+                <a href={fileOpenHref(row.file_url) || undefined} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#9A3412]">Đọc</a>
                 {admin ? <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-red-700" onClick={() => void fetch(`/api/documents?id=${encodeURIComponent(row.id)}`, { method: "DELETE", credentials: "include" }).then(() => load())}>Xóa</button> : null}
               </span>
             </div>
@@ -110,7 +111,7 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
           {rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có tệp. Thêm ảnh, video, PDF hoặc Excel của công trình này.</p> : null}
         </div>
         {reading && face(reading.file_url) === "pdf" ? (
-          <iframe title={reading.title} src={reading.file_url} className={`${stacked ? "h-80" : "h-[70vh]"} w-full rounded-2xl bg-white ring-1 ring-slate-200`} />
+          <iframe title={reading.title} src={fileOpenHref(reading.file_url) || reading.file_url} className={`${stacked ? "h-80" : "h-[70vh]"} w-full rounded-2xl bg-white ring-1 ring-slate-200`} />
         ) : reading && (face(reading.file_url) === "image" || face(reading.file_url) === "video") ? (
           <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <MediaStrip urls={[reading.file_url]} title={reading.title} />

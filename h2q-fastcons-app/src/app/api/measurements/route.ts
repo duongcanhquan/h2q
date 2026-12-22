@@ -154,8 +154,8 @@ async function writeMeasurement(
   if (fence.action === "block") return { error: `${fence.message} Không gửi được.`, status: 400, body: null };
 
   const approval = settings.auto_request_approval_default ? "Pending Approval" : "Draft";
-  const rate = num(body.rate) ?? (boq ? Number(boq.rate) || null : null);
-  const billed = num(body.billed_amount) ?? (rate != null ? rate * qty : null);
+  const rate = boq ? Number(boq.rate) || null : null;
+  const billed = rate != null ? rate * qty : null;
 
   const { data: inserted, error: insertError } = await supabase
     .from("measurements")

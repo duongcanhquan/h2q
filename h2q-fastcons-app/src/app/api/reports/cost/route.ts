@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { requireDuty } from "@/lib/data/people";
+import { ratesVisible } from "@/lib/data/site-access";
 import { scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { ProjectRecord } from "@/lib/supabase/database.types";
 
@@ -54,5 +55,9 @@ export async function GET(request: Request) {
   ).length;
   const confirmedNet = ((payments.data || []) as { net: number }[]).reduce((sum, row) => sum + Math.round(Number(row.net)), 0);
 
-  return NextResponse.json({ project, planned, executed, accepted, lateTasks, confirmedNet });
+  const showRates = await ratesVisible(gate.supabase, gate.user.id);
+  if (!showRates) {
+    return NextResponse.json({ project, planned: 0, executed: 0, accepted: 0, lateTasks, confirmedNet: 0, ratesHidden: true });
+  }
+  return NextResponse.json({ project, planned, executed, accepted, lateTasks, confirmedNet, ratesHidden: false });
 }

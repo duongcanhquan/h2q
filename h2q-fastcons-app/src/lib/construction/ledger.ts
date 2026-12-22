@@ -100,10 +100,15 @@ export type DebtRow = {
 const accountByCode = new Map(GL_ACCOUNTS.map((account) => [account.code, account]));
 
 export function glMoney(value: unknown) {
-  let text = String(value ?? "").trim().replace(/\s/g, "");
+  const text = String(value ?? "").trim().replace(/\s/g, "");
   if (!text) return 0;
-  if (text.includes(",") && text.includes(".")) text = text.replace(/\./g, "").replace(",", ".");
-  else if (text.includes(",")) text = text.replace(",", ".");
+  if (text.includes(",")) {
+    const normal = text.includes(".") ? text.replace(/\./g, "").replace(",", ".") : text.replace(",", ".");
+    const amount = Number(normal);
+    if (!Number.isFinite(amount)) return Number.NaN;
+    return Math.round(amount);
+  }
+  if (/^\d{1,3}(\.\d{3})+$/.test(text)) return Number(text.replace(/\./g, ""));
   const amount = Number(text);
   if (!Number.isFinite(amount)) return Number.NaN;
   return Math.round(amount);

@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { canSeeRates } from "@/lib/construction/rules";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; title: string; reason: string | null; decision_note: string | null; amount: number; status: string; project_code: string; project_name: string };
@@ -18,6 +19,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ project_code: projectCode, code: "", title: "", reason: "", amount: "" });
@@ -34,6 +36,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
     setRows(data.rows || []);
     setProjects(data.projects || []);
     setAdmin(canManageOffice(who.app_role || "", who.duties || []));
+    setShowRates(canSeeRates(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
                 <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
                 <td className="px-3 py-3" data-label="Phát sinh">{row.code} · {row.title}</td>
                 <td className="px-3 py-3" data-label="Lý do">{row.reason || "—"}{row.decision_note ? ` · Từ chối: ${row.decision_note}` : ""}</td>
-                <td className="px-3 py-3 text-right" data-label="Giá trị">{money(Number(row.amount))}</td>
+                <td className="px-3 py-3 text-right" data-label="Giá trị">{showRates ? money(Number(row.amount)) : "—"}</td>
                 <td className="px-3 py-3" data-label="Trạng thái">
                   {STATUS[row.status] || row.status}
                   {admin && row.status === "Draft" ? (

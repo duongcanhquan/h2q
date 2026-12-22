@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { canSeeRates } from "@/lib/construction/rules";
 
 type Row = { id: string; code: string; title: string; amount: number; status: string; score: number | null; review: string | null; supplier_name: string; project_code: string };
 type Rating = { supplier_id: string; supplier_name: string; average: number; count: number };
@@ -20,6 +21,7 @@ export function QuoteBoard() {
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ project_code: "", supplier_id: "", code: "", title: "", amount: "" });
@@ -39,6 +41,7 @@ export function QuoteBoard() {
     setSuppliers(data.suppliers || []);
     setProjects(data.projects || []);
     setAdmin(canManageOffice(who.app_role || "", who.duties || []));
+    setShowRates(canSeeRates(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {
@@ -116,7 +119,7 @@ export function QuoteBoard() {
                   <td className="px-3 py-3" data-label="Công trình">{row.project_code}</td>
                   <td className="px-3 py-3" data-label="Báo giá">{row.code} · {row.title}</td>
                   <td className="px-3 py-3" data-label="Nhà cung cấp">{row.supplier_name || "—"}</td>
-                  <td className="px-3 py-3 text-right" data-label="Giá trị">{money(Number(row.amount))}</td>
+                  <td className="px-3 py-3 text-right" data-label="Giá trị">{showRates ? money(Number(row.amount)) : "—"}</td>
                   <td className="px-3 py-3" data-label="Đánh giá">
                     {QUOTE_STATUS[row.status] || row.status}{row.score ? ` · ${row.score}/5` : ""}{row.review ? ` · ${row.review}` : ""}
                     {admin && row.status === "Draft" ? (

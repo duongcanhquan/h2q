@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assignedIds } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { MaterialPriceRow, MaterialUseRow, ProjectRecord, SupplierRow } from "@/lib/supabase/database.types";
 
@@ -20,6 +22,7 @@ export async function GET() {
     for (const result of [suppliers, prices, uses, projects, tasks]) {
       if (result.error) return jsonError(result.error.message, 400);
     }
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const parties = (suppliers.data || []) as SupplierRow[];
     const nameOf = new Map(parties.map((row) => [row.id, row.name]));
     const scope = await assignedIds(gate.supabase, gate.user.id);
@@ -33,7 +36,7 @@ export async function GET() {
       const planned = Number(row.planned_qty) || 0;
       const used = Number(row.used_qty) || 0;
       const rate = Number(price?.price) || 0;
-      return {
+      return hideMoneyFields({
         ...row,
         material: price?.name || "",
         unit: price?.unit || "",
@@ -43,17 +46,18 @@ export async function GET() {
         task_subject: row.task_id ? taskOf.get(row.task_id) || "" : "",
         variance_qty: used - planned,
         variance_amount: (used - planned) * rate,
-      };
+      }, ["price", "variance_amount"], showRates);
     });
     return NextResponse.json({
       suppliers: parties,
-      prices: ((prices.data || []) as MaterialPriceRow[]).map((row) => ({
+      prices: ((prices.data || []) as MaterialPriceRow[]).map((row) => hideMoneyFields({
         ...row,
         supplier_name: row.supplier_id ? nameOf.get(row.supplier_id) || "" : "",
-      })),
+      }, ["price"], showRates)),
       controls,
       projects: projectRows,
       tasks: taskRows.filter((row) => !scope || scope.has(row.project_id)).map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),
+      ratesHidden: !showRates,
     });
   } catch (err) {
     return fail(err, "Không tải được vật tư.");

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { jsonError } from "@/lib/data/field";
 import { requireDuty } from "@/lib/data/people";
+import { safeHttpUrl } from "@/lib/storage/href";
 import { assertLetterDue, isCalendarDay, letterIsOverdue, letterLabel, letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
 import type { Json, LetterRow, ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const gate = await requireUser();
+  const gate = await requireDuty("quan_ly");
   if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
   const direction = url.searchParams.get("direction") === "di" ? "di" : "den";
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     copyCount: row.copy_count,
     sentOn: row.sent_on,
     note: row.note,
-    fileUrl: row.file_url,
+    fileUrl: safeHttpUrl(row.file_url) || (String(row.file_url || "").startsWith("/api/files?") ? String(row.file_url) : ""),
     status: row.status,
     dueOn: row.due_on,
     assignee: row.assignee,
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
       copy_count: copies,
       sent_on: sentOn,
       note: String(body?.note || "").trim(),
-      file_url: String(body?.fileUrl || "").trim(),
+      file_url: safeHttpUrl(body?.fileUrl) || (String(body?.fileUrl || "").startsWith("/api/files?") ? String(body?.fileUrl).trim() : ""),
       project_id: projectId,
     } as Json,
   });

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
 import { assertChangeMove } from "@/lib/construction/rules";
 import { assignedIds } from "@/lib/data/people";
+import { hideMoneyFields } from "@/lib/construction/office-money";
+import { ratesVisible } from "@/lib/data/site-access";
 import { fail, officeRead, officeWrite, projectByCode } from "@/lib/data/registers";
 import type { ProjectRecord, ScopeChangeRow } from "@/lib/supabase/database.types";
 
@@ -18,13 +20,14 @@ export async function GET() {
     if (changes.error) return jsonError(changes.error.message, 400);
     if (projects.error) return jsonError(projects.error.message, 400);
     const scope = await assignedIds(gate.supabase, gate.user.id);
+    const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const projectRows = (projects.data as Pick<ProjectRecord, "id" | "code" | "name">[]).filter((row) => !scope || scope.has(row.id));
     const names = new Map(projectRows.map((row) => [row.id, row]));
     const rows = ((changes.data || []) as ScopeChangeRow[]).filter((row) => !scope || scope.has(row.project_id)).map((row) => {
       const project = names.get(row.project_id);
-      return { ...row, project_code: project?.code || "", project_name: project?.name || "" };
+      return hideMoneyFields({ ...row, project_code: project?.code || "", project_name: project?.name || "" }, ["amount"], showRates);
     });
-    return NextResponse.json({ rows, projects: projectRows });
+    return NextResponse.json({ rows, projects: projectRows, ratesHidden: !showRates });
   } catch (err) {
     return fail(err, "Không tải được phát sinh.");
   }

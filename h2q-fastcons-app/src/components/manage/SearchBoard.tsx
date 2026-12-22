@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { fileOpenHref } from "@/lib/storage/href";
 
 type Hit = {
   projects: { code: string; name: string }[];
@@ -41,11 +42,11 @@ export function SearchBoard() {
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         {(hit.projects || []).length ? <Group title="Công trình">{(hit.projects || []).map((row) => <Link key={row.code} href={`/manage/${row.code}`} className="block rounded-xl bg-slate-50 px-3 py-2">{row.code} · {row.name}</Link>)}</Group> : null}
-        {(hit.materials || []).length ? <Group title="Vật tư">{(hit.materials || []).map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.name} · {new Intl.NumberFormat("vi-VN").format(row.price || 0)} / {row.unit || "đv"}</p>)}</Group> : null}
+        {(hit.materials || []).length ? <Group title="Vật tư">{(hit.materials || []).map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.name}{row.price ? ` · ${new Intl.NumberFormat("vi-VN").format(row.price)} / ${row.unit || "đv"}` : row.unit ? ` · ${row.unit}` : ""}</p>)}</Group> : null}
         {(hit.suppliers || []).length ? <Group title="Nhà cung cấp">{(hit.suppliers || []).map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.name}{row.trade ? ` · ${row.trade}` : ""}</p>)}</Group> : null}
         {(hit.equipment || []).length ? <Group title="Thiết bị">{(hit.equipment || []).map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.code} · {row.name} · {row.status}</p>)}</Group> : null}
         {(hit.workers || []).length ? <Group title="Nhân sự">{(hit.workers || []).map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.full_name}{row.role_title ? ` · ${row.role_title}` : ""}</p>)}</Group> : null}
-        {(hit.documents || []).length ? <Group title="Hồ sơ">{(hit.documents || []).map((row) => <a key={row.id} href={row.file_url} target="_blank" rel="noreferrer" className="block rounded-xl bg-slate-50 px-3 py-2">{row.taken_on} · {row.title}</a>)}</Group> : null}
+        {(hit.documents || []).length ? <Group title="Hồ sơ">{(hit.documents || []).map((row) => <a key={row.id} href={fileOpenHref(row.file_url) || undefined} target="_blank" rel="noreferrer" className="block rounded-xl bg-slate-50 px-3 py-2">{row.taken_on} · {row.title}</a>)}</Group> : null}
         {hit.stock?.length ? <Group title="Kho">{hit.stock.map((row) => <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2">{row.code} · {row.name} · {row.unit} · {row.kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</p>)}</Group> : null}
       </div>
       {q.trim().length >= 2 && !message && Object.values(hit).every((rows) => !rows?.length) ? <p className="text-sm text-slate-600">Không thấy kết quả.</p> : null}

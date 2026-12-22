@@ -53,6 +53,7 @@ export function StockBoard() {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [journal, setJournal] = useState<Slip[]>([]);
   const [receiptMoney, setReceiptMoney] = useState(0);
+  const [ratesHidden, setRatesHidden] = useState(false);
   const [moveKind, setMoveKind] = useState<"nhap" | "xuat" | "chuyen" | "tra">("nhap");
   const [projectId, setProjectId] = useState("");
   const [lines, setLines] = useState<Line[]>([{ item_id: "", qty: "", unit_cost: "" }]);
@@ -74,6 +75,7 @@ export function StockBoard() {
       balances?: Balance[];
       journal?: Slip[];
       receipt_money?: number;
+      ratesHidden?: boolean;
       equipment?: Machine[];
     };
     if (!entry.ok) {
@@ -89,6 +91,7 @@ export function StockBoard() {
     setBalances(body.balances || []);
     setJournal(body.journal || []);
     setReceiptMoney(Number(body.receipt_money) || 0);
+    setRatesHidden(Boolean(body.ratesHidden));
     setMachines(body.equipment || []);
     setMessage("");
   }
@@ -150,7 +153,7 @@ export function StockBoard() {
   return (
     <div className="space-y-4">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <p className="rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">Tổng tiền đã nhập hàng: <b>{money(receiptMoney)} đ</b></p>
+      <p className="rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">Tổng tiền đã nhập hàng: <b>{ratesHidden ? "—" : `${money(receiptMoney)} đ`}</b></p>
       <DeskTabs tabs={["Địa điểm và hàng", "Nhập xuất", "Tồn", "Sổ phiếu", "Thiết bị"]}>
       {[
       <div key="places" className="grid gap-3 lg:grid-cols-2">
@@ -247,7 +250,7 @@ export function StockBoard() {
                   <td data-label="Hàng">{row.item}</td>
                   <td data-label="Loại">{row.item_kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</td>
                   <td className="text-right" data-label="Số lượng">{row.qty} {row.unit}</td>
-                  <td className="text-right" data-label="Giá trị còn">{money(row.value)}</td>
+                  <td className="text-right" data-label="Giá trị còn">{ratesHidden ? "—" : money(row.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -281,7 +284,7 @@ export function StockBoard() {
                   <td data-label="Việc">{KINDS.find(([value]) => value === row.kind)?.[1]}</td>
                   <td data-label="Hàng">{row.item}</td>
                   <td className="text-right" data-label="SL">{row.qty} {row.unit}</td>
-                  <td className="text-right" data-label="Tiền">{row.kind === "nhap" ? money(row.amount) : ""}</td>
+                  <td className="text-right" data-label="Tiền">{row.kind === "nhap" ? (ratesHidden ? "—" : money(row.amount)) : ""}</td>
                   <td data-label="Từ">{row.place}{row.supplier ? ` · ${row.supplier}` : ""}</td>
                   <td data-label="Đến">{row.destination || row.project}{row.task ? ` · ${row.task}` : ""}</td>
                   <td data-label="Ai nhận">{row.receiver}</td>

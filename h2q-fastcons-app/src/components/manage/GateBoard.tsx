@@ -12,6 +12,7 @@ import {
 } from "@/lib/construction/papers";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { PaperCapture } from "@/components/manage/PaperCapture";
+import { fileOpenHref } from "@/lib/storage/href";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Spinner } from "@/components/ui/Spinner";
 
@@ -356,7 +357,7 @@ export function GateBoard() {
                 {papersOf(person.id).map((paper) => (
                   <p key={paper.id} className="mt-1 text-sm text-slate-700">
                     {paper.title}{paper.fileUrl ? " · đã có ảnh" : " · chưa có ảnh"}
-                    {paper.fileUrl ? <> · <a href={paper.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#9A3412]">Xem</a></> : null}
+                    {fileOpenHref(paper.fileUrl) ? <> · <a href={fileOpenHref(paper.fileUrl)} target="_blank" rel="noreferrer" className="font-semibold text-[#9A3412]">Xem</a></> : null}
                   </p>
                 ))}
               </div>
@@ -415,7 +416,7 @@ function PaperRow({
         </p>
         {canEdit ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={onRemove}>Xóa giấy</button> : null}
       </div>
-      {canEdit ? <PaperCapture folder={folder} fileUrl={paper.fileUrl} disabled={busy} onUploaded={onFile} /> : paper.fileUrl ? <a href={paper.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">Xem</a> : null}
+      {canEdit ? <PaperCapture folder={folder} fileUrl={paper.fileUrl} disabled={busy} onUploaded={onFile} /> : fileOpenHref(paper.fileUrl) ? <a href={fileOpenHref(paper.fileUrl)} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]">Xem</a> : null}
     </div>
   );
 }

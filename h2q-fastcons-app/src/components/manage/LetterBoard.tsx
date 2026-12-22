@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { fileOpenHref } from "@/lib/storage/href";
 import { letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
 
 type Project = { name: string; project_name?: string };
@@ -280,8 +281,8 @@ export function LetterBoard() {
                 ? `${row.arrivedOn || ""} · ${row.sender || ""} → ${row.recipient || ""}`
                 : `${row.issuedOn || ""} · ${row.signer || ""} → ${row.recipient || ""} · ${row.copyCount || 0} bản`}
             </p>
-            {row.fileUrl ? (
-              <a className="mt-2 inline-block text-sm font-medium text-blue-700" href={row.fileUrl}>
+            {fileOpenHref(row.fileUrl) ? (
+              <a className="mt-2 inline-block text-sm font-medium text-blue-700" href={fileOpenHref(row.fileUrl)} target="_blank" rel="noreferrer">
                 Mở tệp
               </a>
             ) : null}

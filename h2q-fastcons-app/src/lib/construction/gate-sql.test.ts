@@ -17,6 +17,21 @@ test("file hồ sơ vào cổng tạo project_staff trước khi gắn quyền �
   assert.ok(policyAt > createAt, "phải tạo project_staff trước policy");
 });
 
+test("file khóa quyền xóa policy đọc mở và đóng bucket ảnh", () => {
+  const text = sql("20261222120000_lock_access.sql");
+  assert.match(text, /drop policy if exists prices_read/);
+  assert.match(text, /drop policy if exists letters_select/);
+  assert.match(text, /drop policy if exists moves_read/);
+  assert.match(text, /drop policy if exists move_lines_read/);
+  assert.match(text, /drop policy if exists items_read/);
+  assert.match(text, /drop policy if exists locations_read/);
+  assert.match(text, /drop policy if exists workers_read/);
+  assert.match(text, /site-photos/);
+  assert.match(text, /public = false/);
+  assert.match(text, /measurements_insert/);
+  assert.match(text, /has_duty\('thi_cong'\)/);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

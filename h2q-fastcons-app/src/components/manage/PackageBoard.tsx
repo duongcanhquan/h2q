@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
+import { canSeeRates } from "@/lib/construction/rules";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; name: string; budget: number; project_code: string; project_name: string; planned_amount: number };
@@ -19,6 +20,7 @@ export function PackageBoard() {
   const [attach, setAttach] = useState({ package_id: "", item_id: "" });
   const [projects, setProjects] = useState<Project[]>([]);
   const [admin, setAdmin] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ project_code: "", code: "", name: "", budget: "" });
@@ -35,6 +37,7 @@ export function PackageBoard() {
     setItems(data.items || []);
     setProjects(data.projects || []);
     setAdmin(canManageOffice(who.app_role || "", who.duties || []));
+    setShowRates(canSeeRates(who.app_role || "", who.duties || []));
   }
 
   useEffect(() => {
@@ -121,9 +124,9 @@ export function PackageBoard() {
               <tr key={row.id} className="border-b border-slate-100">
                 <td className="px-3 py-3" data-label="Công trình">{row.project_code} · {row.project_name}</td>
                 <td className="px-3 py-3" data-label="Gói">{row.code} · {row.name}</td>
-                <td className="px-3 py-3 text-right" data-label="Ngân sách">{money(Number(row.budget))}</td>
-                <td className="px-3 py-3 text-right" data-label="Kế hoạch">{money(row.planned_amount)}</td>
-                <td className="px-3 py-3 text-right" data-label="Lệch">{money(Number(row.budget) - row.planned_amount)}</td>
+                <td className="px-3 py-3 text-right" data-label="Ngân sách">{showRates ? money(Number(row.budget)) : "—"}</td>
+                <td className="px-3 py-3 text-right" data-label="Kế hoạch">{showRates ? money(row.planned_amount) : "—"}</td>
+                <td className="px-3 py-3 text-right" data-label="Lệch">{showRates ? money(Number(row.budget) - row.planned_amount) : "—"}</td>
               </tr>
             ))}
             {rows.length === 0 ? <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500" data-label="">Chưa có gói việc.</td></tr> : null}

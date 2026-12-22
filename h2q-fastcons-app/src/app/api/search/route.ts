@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/data/field";
+import { hideMoneyFields } from "@/lib/construction/office-money";
 import { assignedIds, requireDuty, seesProject } from "@/lib/data/people";
+import { ratesVisible } from "@/lib/data/site-access";
 
 export const runtime = "nodejs";
 
@@ -25,6 +27,7 @@ export async function GET(request: Request) {
   const failed = results.find((row) => row.error && !/does not exist|schema cache/i.test(row.error.message));
   if (failed?.error) return jsonError(failed.error.message, 400);
   const scope = await assignedIds(gate.supabase, gate.user.id);
+  const showRates = await ratesVisible(gate.supabase, gate.user.id);
   const projects = [...(projectsByCode.data || []), ...(projectsByName.data || [])].filter(
     (row, index, list) => seesProject(scope, row.id) && list.findIndex((item) => item.code === row.code) === index,
   ).map(({ code, name }) => ({ code, name }));
@@ -33,7 +36,7 @@ export async function GET(request: Request) {
   );
   return NextResponse.json({
     projects,
-    materials: materials.data || [],
+    materials: ((materials.data || []) as { id: string; name: string; unit: string | null; price: number }[]).map((row) => hideMoneyFields(row, ["price"], showRates)),
     suppliers: suppliers.data || [],
     workers: workers.data || [],
     equipment,
