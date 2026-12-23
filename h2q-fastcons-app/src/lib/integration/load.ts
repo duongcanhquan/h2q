@@ -1,6 +1,9 @@
 import { buildWeeklyBook, type WeeklySource } from "@/lib/construction/weekly-report";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import type { DiaryRecord } from "@/lib/supabase/database.types";
 import { countsTowardProgress, fileTypeOf, hoChiMinhStamp, progressPercent } from "@/lib/integration/read";
+import { integrationFileHref, storedDiaryUrl, type DiaryPatch, type DiaryWrite } from "@/lib/integration/write";
+import { shrinkImage } from "@/lib/media/shrink";
 
 type Db = ReturnType<typeof createSupabaseAdmin>;
 
@@ -47,6 +50,12 @@ export type IntegrationReport = {
   work_done: string;
   issues: string;
   next_plan: string;
+  remedy: string;
+  weather: string;
+  site_condition: string;
+  safety_status: string;
+  quantity: number | null;
+  task_id: string | null;
   manpower: number | null;
   status: string;
   created_at: string | null;
@@ -164,15 +173,23 @@ type DiaryRaw = {
   work_note: string | null;
   incident_note: string | null;
   instruction_note: string | null;
+  remedy_note: string | null;
+  weather: string | null;
+  site_condition: string | null;
+  safety_status: string | null;
+  quantity: number | null;
+  task_id: string | null;
   labour_count: number | null;
   image_urls: string[] | null;
   created_at: string;
   updated_at: string;
 };
 
+const DIARY_COLUMNS = "id, project_id, created_by, diary_date, work_note, incident_note, instruction_note, remedy_note, weather, site_condition, safety_status, quantity, task_id, labour_count, image_urls, created_at, updated_at";
+
 function reportJson(row: DiaryRaw, projectName: string, author: string): IntegrationReport {
   const photos = (row.image_urls || []).filter(Boolean).map((url) => ({
-    url,
+    url: integrationFileHref(url) || url,
     caption: "",
     taken_at: String(row.diary_date).slice(0, 10),
   }));
@@ -185,6 +202,12 @@ function reportJson(row: DiaryRaw, projectName: string, author: string): Integra
     work_done: row.work_note || "",
     issues: row.incident_note || "",
     next_plan: row.instruction_note || "",
+    remedy: row.remedy_note || "",
+    weather: row.weather || "",
+    site_condition: row.site_condition || "",
+    safety_status: row.safety_status || "",
+    quantity: row.quantity === null || row.quantity === undefined ? null : Number(row.quantity),
+    task_id: row.task_id,
     manpower: row.labour_count === null || row.labour_count === undefined ? null : Number(row.labour_count),
     status: "recorded",
     created_at: hoChiMinhStamp(row.created_at),
@@ -200,7 +223,7 @@ export async function listReports(db: Db, input: { projectId: string; from: stri
     if (!project) return { total: 0, missing: true, data: [] as IntegrationReport[] };
     projectIds = [project.id];
   }
-  let query = db.from("diaries").select("id, project_id, created_by, diary_date, work_note, incident_note, instruction_note, labour_count, image_urls, created_at, updated_at", { count: "exact" }).order("diary_date", { ascending: false });
+  let query = db.from("diaries").select(DIARY_COLUMNS, { count: "exact" }).order("diary_date", { ascending: false });
   if (projectIds) query = query.in("project_id", projectIds);
   if (input.from) query = query.gte("diary_date", input.from);
   if (input.to) query = query.lte("diary_date", input.to);
@@ -221,7 +244,7 @@ export async function listReports(db: Db, input: { projectId: string; from: stri
 }
 
 export async function oneReport(db: Db, id: string) {
-  const listed = await db.from("diaries").select("id, project_id, created_by, diary_date, work_note, incident_note, instruction_note, labour_count, image_urls, created_at, updated_at").eq("id", id).maybeSingle();
+  const listed = await db.from("diaries").select(DIARY_COLUMNS).eq("id", id).maybeSingle();
   if (listed.error) throw new Error(listed.error.message);
   const row = listed.data as DiaryRaw | null;
   if (!row) return null;
@@ -250,7 +273,7 @@ export async function listDocuments(db: Db, ref: string, input: { category: stri
     file_size: null,
     uploaded_by: authors.get(row.created_by || "") || "",
     uploaded_at: hoChiMinhStamp(row.created_at),
-    download_url: row.file_url,
+    download_url: integrationFileHref(row.file_url) || row.file_url,
   }));
   return { total: listed.count || 0, data };
 }
@@ -320,4 +343,163 @@ export async function exportSource(db: Db, ref: string, from: string, to: string
     })),
   };
   return { project, book: buildWeeklyBook(source) };
+}
+
+async function diaryActor(db: Db) {
+  const configured = process.env.INTEGRATION_ACTOR_ID?.trim() || "";
+  if (configured) return configured;
+  const admin = await db.from("profiles").select("id").eq("app_role", "admin").limit(1).maybeSingle();
+  if (admin.error) throw new Error(admin.error.message);
+  const id = (admin.data as { id?: string } | null)?.id || "";
+  if (!id) throw new Error("Chưa có tài khoản admin để ghi nhật ký tích hợp.");
+  return id;
+}
+
+async function diaryOpen(db: Db) {
+  const settings = await db.from("app_settings").select("enable_site_diary").eq("id", 1).maybeSingle();
+  if (settings.error) throw new Error(settings.error.message);
+  const enabled = (settings.data as { enable_site_diary?: number } | null)?.enable_site_diary;
+  return enabled !== 0;
+}
+
+function diaryFields(input: DiaryWrite | (DiaryPatch & { workDone?: string })) {
+  const fields: Partial<DiaryRecord> = {};
+  if ("workDone" in input && input.workDone !== undefined) fields.work_note = input.workDone;
+  if ("issues" in input && input.issues !== undefined) fields.incident_note = input.issues || null;
+  if ("nextPlan" in input && input.nextPlan !== undefined) fields.instruction_note = input.nextPlan || null;
+  if ("remedy" in input && input.remedy !== undefined) fields.remedy_note = input.remedy || null;
+  if ("weather" in input && input.weather !== undefined) fields.weather = input.weather || null;
+  if ("siteCondition" in input && input.siteCondition !== undefined) fields.site_condition = input.siteCondition || null;
+  if ("safetyStatus" in input && input.safetyStatus !== undefined) fields.safety_status = input.safetyStatus || null;
+  if ("manpower" in input && input.manpower !== undefined) fields.labour_count = input.manpower;
+  if ("quantity" in input && input.quantity !== undefined) fields.quantity = input.quantity;
+  if ("taskId" in input && input.taskId !== undefined) fields.task_id = input.taskId || null;
+  if ("imageUrls" in input && input.imageUrls !== undefined) fields.image_urls = input.imageUrls.map(storedDiaryUrl).filter(Boolean);
+  if ("reportDate" in input && input.reportDate !== undefined) fields.diary_date = input.reportDate;
+  return fields;
+}
+
+export async function saveDiary(db: Db, input: DiaryWrite) {
+  if (!(await diaryOpen(db))) return { error: "Nhật ký đang tắt.", status: 400 as const, report: null };
+  const project = await projectByRef(db, input.projectId);
+  if (!project) return { error: "Không tìm thấy dự án.", status: 404 as const, report: null };
+  if (input.taskId) {
+    const task = await db.from("tasks").select("id").eq("id", input.taskId).eq("project_id", project.id).maybeSingle();
+    if (task.error) throw new Error(task.error.message);
+    if (!task.data) return { error: "Hạng mục không thuộc công trình này.", status: 400 as const, report: null };
+  }
+  if (input.clientRequestId) {
+    const existing = await db.from("diaries").select("id").eq("client_request_id", input.clientRequestId).maybeSingle();
+    if (existing.error) throw new Error(existing.error.message);
+    if (existing.data) {
+      const report = await oneReport(db, (existing.data as { id: string }).id);
+      return { error: "", status: 200 as const, report };
+    }
+  }
+  const actor = await diaryActor(db);
+  let lookup = db.from("diaries").select("id").eq("project_id", project.id).eq("diary_date", input.reportDate).eq("created_by", actor);
+  lookup = input.taskId ? lookup.eq("task_id", input.taskId) : lookup.is("task_id", null);
+  const prior = await lookup.maybeSingle();
+  if (prior.error) throw new Error(prior.error.message);
+  const fields: Partial<DiaryRecord> = {
+    ...diaryFields(input),
+    project_id: project.id,
+    created_by: actor,
+    diary_date: input.reportDate,
+    client_request_id: input.clientRequestId || null,
+  };
+  if (prior.data) {
+    const updated = await db.from("diaries").update(fields).eq("id", (prior.data as { id: string }).id).select("id").single();
+    if (updated.error) throw new Error(updated.error.message);
+    return { error: "", status: 200 as const, report: await oneReport(db, (updated.data as { id: string }).id) };
+  }
+  const inserted = await db.from("diaries").insert(fields).select("id").single();
+  if (inserted.error) throw new Error(inserted.error.message);
+  return { error: "", status: 201 as const, report: await oneReport(db, (inserted.data as { id: string }).id) };
+}
+
+export async function patchDiary(db: Db, id: string, input: DiaryPatch) {
+  if (!(await diaryOpen(db))) return { error: "Nhật ký đang tắt.", status: 400 as const, report: null };
+  const current = await db.from("diaries").select("id, project_id").eq("id", id).maybeSingle();
+  if (current.error) throw new Error(current.error.message);
+  if (!current.data) return { error: "Không tìm thấy báo cáo.", status: 404 as const, report: null };
+  if (input.taskId) {
+    const task = await db.from("tasks").select("id").eq("id", input.taskId).eq("project_id", (current.data as { project_id: string }).project_id).maybeSingle();
+    if (task.error) throw new Error(task.error.message);
+    if (!task.data) return { error: "Hạng mục không thuộc công trình này.", status: 400 as const, report: null };
+  }
+  const updated = await db.from("diaries").update(diaryFields(input)).eq("id", id).select("id").single();
+  if (updated.error) throw new Error(updated.error.message);
+  return { error: "", status: 200 as const, report: await oneReport(db, id) };
+}
+
+export async function listAttendance(db: Db, ref: string, input: { from: string; to: string; rangeFrom: number; rangeTo: number }) {
+  const project = await projectByRef(db, ref);
+  if (!project) return null;
+  let query = db.from("attendance").select("id, worker_id, work_date, status, start_time, end_time, note", { count: "exact" }).eq("project_id", project.id).order("work_date", { ascending: false });
+  if (input.from) query = query.gte("work_date", input.from);
+  if (input.to) query = query.lte("work_date", input.to);
+  const listed = await query.range(input.rangeFrom, input.rangeTo);
+  if (listed.error) throw new Error(listed.error.message);
+  const rows = (listed.data || []) as { id: string; worker_id: string; work_date: string; status: string | null; start_time: string | null; end_time: string | null; note: string | null }[];
+  const workerIds = [...new Set(rows.map((row) => row.worker_id))];
+  const workers = workerIds.length ? await db.from("workers").select("id, full_name").in("id", workerIds) : { data: [], error: null };
+  if (workers.error) throw new Error(workers.error.message);
+  const names = new Map(((workers.data || []) as { id: string; full_name: string }[]).map((row) => [row.id, row.full_name]));
+  return {
+    total: listed.count || 0,
+    data: rows.map((row) => ({
+      id: row.id,
+      worker_id: row.worker_id,
+      worker_name: names.get(row.worker_id) || "",
+      work_date: String(row.work_date).slice(0, 10),
+      status: row.status || "",
+      start_time: row.start_time ? String(row.start_time).slice(0, 5) : "",
+      end_time: row.end_time ? String(row.end_time).slice(0, 5) : "",
+      note: row.note || "",
+    })),
+  };
+}
+
+export async function listTasks(db: Db, ref: string) {
+  const project = await projectByRef(db, ref);
+  if (!project) return null;
+  const listed = await db.from("tasks").select("id, code, subject, parent_id, is_group, status, planned_end, actual_end").eq("project_id", project.id).order("code");
+  if (listed.error) throw new Error(listed.error.message);
+  return {
+    project_id: project.id,
+    data: ((listed.data || []) as { id: string; code: string | null; subject: string | null; parent_id: string | null; is_group: boolean | null; status: string | null; planned_end: string | null; actual_end: string | null }[]).map((row) => ({
+      id: row.id,
+      code: row.code || "",
+      name: row.subject || "",
+      parent_id: row.parent_id,
+      is_group: Boolean(row.is_group),
+      status: row.status || "",
+      planned_end: row.planned_end,
+      actual_end: row.actual_end,
+    })),
+  };
+}
+
+export async function downloadIntegrationFile(db: Db, key: string) {
+  const downloaded = await db.storage.from("site-photos").download(key);
+  if (downloaded.error || !downloaded.data) return null;
+  return {
+    bytes: new Uint8Array(await downloaded.data.arrayBuffer()),
+    type: downloaded.data.type || "application/octet-stream",
+  };
+}
+
+export async function storeIntegrationFile(db: Db, fileName: string, bytes: Uint8Array, contentType: string) {
+  const slim = await shrinkImage(bytes, fileName, contentType || "application/octet-stream");
+  const safe = slim.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "tep";
+  const actor = await diaryActor(db);
+  const key = `${actor}/tien-do/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${safe}`;
+  const uploaded = await db.storage.from("site-photos").upload(key, slim.bytes, {
+    contentType: slim.type,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (uploaded.error) throw new Error(uploaded.error.message);
+  return { key, url: `/api/integration/files?key=${encodeURIComponent(key)}`, stored_url: `/api/files?key=${encodeURIComponent(key)}` };
 }

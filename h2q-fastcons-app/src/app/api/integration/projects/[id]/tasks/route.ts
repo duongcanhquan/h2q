@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import { integrationDenied } from "@/lib/integration/gate";
+import { listTasks } from "@/lib/integration/load";
+import { createSupabaseAdmin } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, { params }: Params) {
+  const denied = integrationDenied(request);
+  if (denied) return denied;
+  try {
+    const listed = await listTasks(createSupabaseAdmin(), decodeURIComponent((await params).id));
+    if (!listed) return NextResponse.json({ error: "not_found", message: "Không tìm thấy dự án." }, { status: 404 });
+    return NextResponse.json(listed);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Lỗi hệ thống.";
+    return NextResponse.json({ error: "server_error", message }, { status: 500 });
+  }
+}

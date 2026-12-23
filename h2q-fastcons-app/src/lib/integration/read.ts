@@ -62,7 +62,15 @@ export function hoChiMinhStamp(value: string | null | undefined) {
 }
 
 export function fileTypeOf(url: string) {
-  const clean = url.split("?")[0].split("#")[0];
+  let source = url;
+  try {
+    const parsed = new URL(url, "https://h2q.local");
+    const key = parsed.searchParams.get("key");
+    if (key) source = key;
+  } catch {
+    source = url;
+  }
+  const clean = source.split("?")[0].split("#")[0];
   const name = clean.slice(clean.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";

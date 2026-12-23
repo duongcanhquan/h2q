@@ -29,4 +29,6 @@ test("tiến độ theo giá trị dự toán, không cộng lẫn đơn vị", 
 
 test("đuôi file lấy từ link", () => {
   assert.equal(fileTypeOf("https://files.example/a/ho-so.PDF?token=1"), "pdf");
+  assert.equal(fileTypeOf("/api/files?key=user%2Fhien-truong%2Fa.jpg"), "jpg");
+  assert.equal(fileTypeOf("/api/integration/files?key=user%2Fhien-truong%2Fa.jpg"), "jpg");
 });
