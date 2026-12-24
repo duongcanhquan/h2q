@@ -73,6 +73,9 @@ test("mỗi cửa menu chỉ mở khi có đúng chức năng", () => {
   assert.equal(canOpenPath("engineer", ["nhan_su"], "/gate"), true);
   assert.equal(canOpenPath("engineer", ["quan_ly"], "/gate"), true);
   assert.equal(canOpenPath("engineer", ["thi_cong"], "/gate"), false);
+  assert.equal(canOpenPath("engineer", ["an_toan"], "/attendance"), true);
+  assert.equal(canOpenPath("engineer", ["nhan_su"], "/attendance"), true);
+  assert.equal(canOpenPath("engineer", ["ke_toan"], "/attendance"), true);
   assert.equal(canOpenPath("engineer", ["an_toan"], "/people"), false);
   assert.equal(canOpenPath("engineer", ["an_toan"], "/cash"), false);
   assert.equal(canOpenPath("engineer", ["ke_toan"], "/gate"), false);

@@ -501,6 +501,39 @@ export type AttendanceRow = {
   checked_at: string | null;
   created_by: string | null;
   created_at: string;
+  review_status?: string | null;
+  source?: string | null;
+  shift_kind?: string | null;
+};
+
+export type StaffPunchRow = {
+  id: string;
+  worker_id: string;
+  project_id: string;
+  work_date: string;
+  kind: string;
+  punched_at: string;
+  clock_hm: string;
+  review_status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_by: string | null;
+};
+
+export type StaffPunchGpsRow = {
+  punch_id: string;
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
+  meters: number | null;
+  flag: string;
+  label: string;
+};
+
+export type AttendanceCloseRow = {
+  period: string;
+  closed_by: string | null;
+  closed_at: string;
 };
 
 export type AuditLogRow = {
@@ -780,6 +813,9 @@ export type Database = {
       project_staff: Table<ProjectStaffRow>;
       documents: Table<DocumentRow>;
       attendance: Table<AttendanceRow>;
+      staff_punches: Table<StaffPunchRow>;
+      staff_punch_gps: Table<StaffPunchGpsRow>;
+      attendance_closes: Table<AttendanceCloseRow>;
       stock_locations: Table<StockLocationRow>;
       stock_items: Table<StockItemRow>;
       stock_moves: Table<StockMoveRow>;

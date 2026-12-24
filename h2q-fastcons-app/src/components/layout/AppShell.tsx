@@ -151,6 +151,7 @@ function sectionFor(pathname: string) {
 
 const PHONE_TABS: NavItem[] = [
   { href: "/day", label: "Báo cáo ngày", icon: BookOpen },
+  { href: "/attendance", label: "Chấm công", icon: Clock },
   { href: "/overview", label: "Tổng quan", icon: BarChart3 },
   { href: "/dashboard", label: "Quản lý công trình", icon: Home },
   { href: "/account", label: "Tài khoản", icon: User },
@@ -606,7 +607,7 @@ export function AppShell({
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);
-              const short = item.href === "/dashboard" ? "Quản lý" : item.href === "/day" ? "Ngày" : item.href === "/overview" ? "Tổng" : item.label;
+              const short = item.href === "/dashboard" ? "Quản lý" : item.href === "/day" ? "Ngày" : item.href === "/overview" ? "Tổng" : item.href === "/attendance" ? "Chấm" : item.label;
               return (
                 <Link
                   key={item.href}

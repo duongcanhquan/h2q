@@ -57,6 +57,36 @@ export function evaluateGeofence(
   };
 }
 
+export function metersBetween(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function metersFromRing(lat: number, lng: number, ring: Array<[number, number]>) {
+  if (ring.length < 3) return null;
+  if (pointInRing(lat, lng, ring)) return 0;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [latA, lngA] = ring[i]!;
+    const [latB, lngB] = ring[(i + 1) % ring.length]!;
+    nearest = Math.min(nearest, metersToSegment(lat, lng, latA, lngA, latB, lngB));
+  }
+  return Math.round(nearest);
+}
+
+function metersToSegment(lat: number, lng: number, latA: number, lngA: number, latB: number, lngB: number) {
+  const x = (lng - lngA) * Math.cos(((latA + latB) / 2) * Math.PI / 180);
+  const y = lat - latA;
+  const dx = (lngB - lngA) * Math.cos(((latA + latB) / 2) * Math.PI / 180);
+  const dy = latB - latA;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, (x * dx + y * dy) / length));
+  return metersBetween(lat, lng, latA + t * (latB - latA), lngA + t * (lngB - lngA));
+}
+
 function onBoundary(lat: number, lng: number, ring: Array<[number, number]>): boolean {
   const n = ring.length;
   for (let i = 0; i < n; i += 1) {

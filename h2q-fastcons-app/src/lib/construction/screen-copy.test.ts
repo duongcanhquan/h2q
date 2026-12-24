@@ -34,6 +34,17 @@ test("màn hình không còn tiêu đề và mô tả lặp lại tên menu", ()
   assert.equal(gate.includes("Thiếu giấy không chặn"), false);
 });
 
+test("thanh điện thoại có nút chấm công", () => {
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /PHONE_TABS[\s\S]*href: "\/attendance"/);
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /clockAction/);
+  assert.equal(mine.includes("Tăng ca vào"), true);
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /pack\?\.closed/);
+  assert.match(month, /canVeto=\{Boolean\(pack\?\.canVeto\) && !pack\?\.closed\}/);
+});
+
 test("nhãn ô và đề mục dùng màu cam đậm", () => {
   const css = read("app/globals.css");
   assert.match(css, /\.field-label/);

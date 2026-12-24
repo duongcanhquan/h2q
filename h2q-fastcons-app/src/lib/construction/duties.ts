@@ -8,7 +8,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "thi_cong",
       label: "Thi công hiện trường",
       detail: "Làm việc trên công trình được phân công.",
-      opens: "Báo cáo ngày, quản lý công trình, sổ công trình, chấm công, tiến độ, và thực địa khi được giao.",
+      opens: "Báo cáo ngày, quản lý công trình, sổ công trình, chấm công công nhân, tự chấm công, tiến độ, và thực địa khi được giao.",
       closed: "Không xác nhận số, không thấy đơn giá, không vào sổ quỹ, không điều hành đội.",
     }],
   },
@@ -66,7 +66,7 @@ export const DUTY_GROUPS: { group: string; items: { id: Duty; label: string; det
       id: "nhan_su",
       label: "Nhân sự",
       detail: "Cấp tài khoản và giao việc, không tự nâng quyền.",
-        opens: "Người dùng, Điều hành đội, hồ sơ lương và thưởng. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
+        opens: "Người dùng, Điều hành đội, hồ sơ lương và thưởng, tổng kết chấm công tháng. Tạo tài khoản thường, giao công trình, tích ô cho người khác.",
       closed: "Không sửa admin, không tự sửa quyền của mình, không xóa tài khoản, không tạo admin.",
     }, {
       id: "an_toan",
@@ -140,7 +140,7 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (pathname.startsWith("/dashboard")) return ["thi_cong", "quan_ly"];
   if (pathname.startsWith("/project")) return ["thi_cong"];
   if (pathname.startsWith("/schedule")) return ["thi_cong", "quan_ly"];
-  if (pathname.startsWith("/attendance")) return ["thi_cong", "kiem_soat", "quan_ly"];
+  if (pathname.startsWith("/attendance")) return null;
   if (pathname === "/manage" || pathname.startsWith("/manage/")) return ["thi_cong", "quan_ly"];
   const office = ["/cost", "/changes", "/contracts", "/packages", "/stock", "/supply", "/quotes", "/letters", "/archive", "/search"];
   if (office.some((href) => pathname === href || pathname.startsWith(`${href}/`))) return ["quan_ly"];

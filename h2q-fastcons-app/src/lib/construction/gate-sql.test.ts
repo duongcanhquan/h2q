@@ -32,6 +32,19 @@ test("file khóa quyền xóa policy đọc mở và đóng bucket ảnh", () =>
   assert.match(text, /has_duty\('thi_cong'\)/);
 });
 
+test("file chấm nhân viên tạo bảng lần chấm trước quyền đọc GPS", () => {
+  const text = sql("20261224100000_staff_clock.sql");
+  const punchAt = text.indexOf("create table if not exists public.staff_punches");
+  const gpsAt = text.indexOf("create table if not exists public.staff_punch_gps");
+  const gpsPolicy = text.indexOf("staff_punch_gps_admin");
+  assert.ok(punchAt >= 0, "thiếu bảng staff_punches");
+  assert.ok(gpsAt > punchAt, "phải tạo lần chấm trước bảng GPS");
+  assert.ok(gpsPolicy > gpsAt, "phải tạo bảng GPS trước policy admin");
+  assert.match(text, /review_status/);
+  assert.match(text, /attendance_closes/);
+  assert.match(text, /workers_read_own/);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

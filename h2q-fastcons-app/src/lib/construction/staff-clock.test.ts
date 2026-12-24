@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  clockAction,
+  clockNowHoChiMinh,
+  gpsMark,
+  hideGps,
+  monthSummary,
+  nextPunch,
+  otAction,
+  reviewCounts,
+  shiftClosed,
+  staffDayFromPunches,
+  payDaysFromAttendance,
+  staffOvertimeMinutes,
+} from "./staff-clock.ts";
+
+test("thứ tự tự chấm là vào ca, tan ca, tăng ca vào, kết thúc tăng ca", () => {
+  assert.equal(nextPunch([]), "vao");
+  assert.equal(nextPunch(["vao"]), "tan");
+  assert.equal(nextPunch(["vao", "tan"]), "tang_ca_vao");
+  assert.equal(nextPunch(["vao", "tan", "tang_ca_vao"]), "tang_ca_ra");
+  assert.equal(nextPunch(["vao", "tan", "tang_ca_vao", "tang_ca_ra"]), null);
+});
+
+test("tan ca rồi thì ca chính đã xong, tăng ca là bước thêm", () => {
+  assert.equal(shiftClosed([]), false);
+  assert.equal(shiftClosed(["vao"]), false);
+  assert.equal(shiftClosed(["vao", "tan"]), true);
+  assert.equal(clockAction([]), "vao");
+  assert.equal(clockAction(["vao"]), "tan");
+  assert.equal(clockAction(["vao", "tan"]), null);
+  assert.equal(otAction(["vao", "tan"]), "tang_ca_vao");
+  assert.equal(otAction(["vao", "tan", "tang_ca_vao"]), "tang_ca_ra");
+  assert.equal(otAction(["vao", "tan", "tang_ca_vao", "tang_ca_ra"]), null);
+});
+
+test("giờ chấm luôn dạng 07:30", () => {
+  assert.match(clockNowHoChiMinh(new Date("2026-12-24T00:05:00Z")), /^\d{2}:\d{2}$/);
+});
+
+test("dòng để nguyên thì tính, phủ quyết thì không tính", () => {
+  assert.equal(reviewCounts(null), true);
+  assert.equal(reviewCounts("dong_y"), true);
+  assert.equal(reviewCounts("phu_quyet"), false);
+});
+
+test("tăng ca tự chấm lấy từ hai lần bấm, không thành ngày công thứ hai", () => {
+  const day = staffDayFromPunches([
+    { kind: "vao", at: "07:28", review: "dong_y" },
+    { kind: "tan", at: "17:05", review: "dong_y" },
+    { kind: "tang_ca_vao", at: "17:30", review: "dong_y" },
+    { kind: "tang_ca_ra", at: "19:00", review: "dong_y" },
+  ]);
+  assert.equal(day.start, "07:28");
+  assert.equal(day.end, "17:05");
+  assert.equal(day.otStart, "17:30");
+  assert.equal(day.otEnd, "19:00");
+  assert.equal(day.missing, false);
+  assert.equal(staffOvertimeMinutes(day), 90);
+});
+
+test("phủ quyết tăng ca thì giờ tăng ca không cộng", () => {
+  const day = staffDayFromPunches([
+    { kind: "vao", at: "07:30", review: "dong_y" },
+    { kind: "tan", at: "17:00", review: "dong_y" },
+    { kind: "tang_ca_vao", at: "17:30", review: "phu_quyet" },
+    { kind: "tang_ca_ra", at: "19:00", review: "dong_y" },
+  ]);
+  assert.equal(staffOvertimeMinutes(day), 0);
+});
+
+test("tổng kết tháng bỏ dòng phủ quyết", () => {
+  const sum = monthSummary([
+    { workerId: "a", workDate: "2026-12-01", group: "nhan_vien", present: true, missing: false, otMinutes: 90, review: "dong_y" },
+    { workerId: "a", workDate: "2026-12-02", group: "nhan_vien", present: true, missing: false, otMinutes: 60, review: "phu_quyet" },
+    { workerId: "b", workDate: "2026-12-01", group: "cong_nhan", present: true, missing: true, otMinutes: 0, review: "dong_y" },
+  ]);
+  assert.equal(sum.people, 2);
+  assert.equal(sum.days, 2);
+  assert.equal(sum.missing, 1);
+  assert.equal(sum.otHours, 1.5);
+  assert.equal(sum.vetoed, 1);
+});
+
+test("định vị trong vùng là khớp, ngoài vùng ghi số mét lệch", () => {
+  const ring: Array<[number, number]> = [
+    [10.0, 106.0],
+    [10.0, 106.01],
+    [10.01, 106.01],
+    [10.01, 106.0],
+  ];
+  const inside = gpsMark({ lat: 10.005, lng: 106.005, accuracy: 12, ring });
+  assert.equal(inside.flag, "khop");
+  assert.equal(inside.meters, 0);
+  const outside = gpsMark({ lat: 10.02, lng: 106.005, accuracy: 12, ring });
+  assert.equal(outside.flag, "lech");
+  assert.ok(outside.meters > 500);
+});
+
+test("không có vị trí hoặc độ chính xác bằng không thì nghi thiếu hoặc ảo", () => {
+  const ring: Array<[number, number]> = [
+    [10.0, 106.0],
+    [10.0, 106.01],
+    [10.01, 106.01],
+    [10.01, 106.0],
+  ];
+  assert.equal(gpsMark({ lat: null, lng: null, accuracy: null, ring }).flag, "thieu");
+  assert.equal(gpsMark({ lat: 10.005, lng: 106.005, accuracy: 0, ring }).flag, "nghi_ao");
+});
+
+test("nhảy vị trí quá nhanh giữa hai lần chấm thì nghi ảo", () => {
+  const ring: Array<[number, number]> = [
+    [10.0, 106.0],
+    [10.0, 106.01],
+    [10.01, 106.01],
+    [10.01, 106.0],
+  ];
+  const jump = gpsMark({
+    lat: 10.005,
+    lng: 106.005,
+    accuracy: 10,
+    ring,
+    previous: { lat: 21.03, lng: 105.85, at: 1_000 },
+    at: 1_000 + 120_000,
+  });
+  assert.equal(jump.flag, "nghi_ao");
+});
+
+test("lương bỏ dòng phủ quyết và không cộng ngày công từ ca tăng ca", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "07:28", end_time: "17:05", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "17:30", end_time: "19:00", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+    { work_date: "2026-12-25", status: "Có mặt", start_time: "07:30", end_time: "17:00", review_status: "phu_quyet", shift_kind: "ca", source: "tu_cham" },
+  ]);
+  assert.equal(days.length, 1);
+  assert.equal(days[0]?.status, "Có mặt");
+  assert.equal(days[0]?.overtimeMinutes, 90);
+});
+
+test("chỉ admin hệ thống nhận số mét lệch trên dòng nhân viên", () => {
+  const row = { id: "1", gpsFlag: "lech", gpsMeters: 820, gpsAccuracy: 15 };
+  assert.deepEqual(hideGps(row, false), { id: "1" });
+  assert.deepEqual(hideGps(row, true), row);
+});
+
+test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {
+  const { workerBoardStamp } = await import("./staff-clock.ts");
+  assert.equal(workerBoardStamp({ source: "tu_cham", shift_kind: "ca" }), false);
+  assert.equal(workerBoardStamp({ source: "ky_su", shift_kind: "tang_ca" }), false);
+  assert.equal(workerBoardStamp({ source: "ky_su", shift_kind: "ca" }), true);
+  assert.equal(workerBoardStamp({}), true);
+});

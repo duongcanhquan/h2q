@@ -1,0 +1,202 @@
+import { metersBetween, metersFromRing } from "../geo/geofence.ts";
+
+export const PUNCH_KINDS = ["vao", "tan", "tang_ca_vao", "tang_ca_ra"] as const;
+export type PunchKind = (typeof PUNCH_KINDS)[number];
+export type ReviewStatus = "dong_y" | "phu_quyet";
+export type GpsFlag = "khop" | "lech" | "thieu" | "nghi_ao" | "yeu";
+
+export type PunchIn = {
+  kind: PunchKind;
+  at: string;
+  review?: string | null;
+};
+
+export type StaffDay = {
+  start: string;
+  end: string;
+  otStart: string;
+  otEnd: string;
+  missing: boolean;
+  present: boolean;
+};
+
+export type MonthRow = {
+  workerId: string;
+  workDate: string;
+  group: "nhan_vien" | "cong_nhan";
+  present: boolean;
+  missing: boolean;
+  otMinutes: number;
+  review?: string | null;
+};
+
+const GPS_KEYS = ["gpsFlag", "gpsMeters", "gpsAccuracy", "gpsLat", "gpsLng", "gpsLabel"] as const;
+
+export function isPunchKind(value: string): value is PunchKind {
+  return (PUNCH_KINDS as readonly string[]).includes(value);
+}
+
+export function nextPunch(done: readonly string[]): PunchKind | null {
+  for (const kind of PUNCH_KINDS) {
+    if (!done.includes(kind)) return kind;
+  }
+  return null;
+}
+
+export function shiftClosed(done: readonly string[]) {
+  return done.includes("vao") && done.includes("tan");
+}
+
+export function clockAction(done: readonly string[]): "vao" | "tan" | null {
+  if (!done.includes("vao")) return "vao";
+  if (!done.includes("tan")) return "tan";
+  return null;
+}
+
+export function otAction(done: readonly string[]): "tang_ca_vao" | "tang_ca_ra" | null {
+  if (!shiftClosed(done)) return null;
+  if (!done.includes("tang_ca_vao")) return "tang_ca_vao";
+  if (!done.includes("tang_ca_ra")) return "tang_ca_ra";
+  return null;
+}
+
+export function reviewCounts(status: string | null | undefined) {
+  return status !== "phu_quyet";
+}
+
+export function staffDayFromPunches(punches: PunchIn[]): StaffDay {
+  const kept = punches.filter((punch) => reviewCounts(punch.review));
+  const at = (kind: PunchKind) => kept.find((punch) => punch.kind === kind)?.at || "";
+  const start = at("vao");
+  const end = at("tan");
+  const otStart = at("tang_ca_vao");
+  const otEnd = at("tang_ca_ra");
+  return {
+    start,
+    end,
+    otStart,
+    otEnd,
+    present: Boolean(start),
+    missing: Boolean(start) !== Boolean(end) || Boolean(otStart) !== Boolean(otEnd),
+  };
+}
+
+export function staffOvertimeMinutes(day: StaffDay) {
+  if (!day.otStart || !day.otEnd) return 0;
+  const start = clockMinutes(day.otStart);
+  const end = clockMinutes(day.otEnd);
+  if (start == null || end == null || end <= start) return 0;
+  return end - start;
+}
+
+export function monthSummary(rows: MonthRow[]) {
+  const kept = rows.filter((row) => reviewCounts(row.review));
+  const people = new Set(kept.map((row) => row.workerId)).size;
+  const days = kept.filter((row) => row.present).length;
+  const missing = kept.filter((row) => row.missing).length;
+  const otMinutes = kept.reduce((sum, row) => sum + (row.present ? row.otMinutes : 0), 0);
+  return {
+    people,
+    days,
+    missing,
+    otHours: Math.round((otMinutes / 60) * 10) / 10,
+    vetoed: rows.filter((row) => row.review === "phu_quyet").length,
+  };
+}
+
+export function gpsMark(input: {
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
+  ring: Array<[number, number]> | null;
+  previous?: { lat: number; lng: number; at: number } | null;
+  at?: number;
+}) {
+  if (input.lat == null || input.lng == null || Number.isNaN(input.lat) || Number.isNaN(input.lng)) {
+    return { flag: "thieu" as GpsFlag, meters: null, label: "Thiếu vị trí" };
+  }
+  if (input.accuracy == null || input.accuracy <= 0) {
+    return { flag: "nghi_ao" as GpsFlag, meters: null, label: "Nghi ảo" };
+  }
+  if (input.previous && input.at != null) {
+    const gap = input.at - input.previous.at;
+    const jumped = metersBetween(input.previous.lat, input.previous.lng, input.lat, input.lng);
+    if (gap > 0 && gap <= 10 * 60_000 && jumped > 50_000) {
+      return { flag: "nghi_ao" as GpsFlag, meters: Math.round(jumped), label: "Nghi ảo" };
+    }
+  }
+  const meters = input.ring && input.ring.length >= 3 ? metersFromRing(input.lat, input.lng, input.ring) : null;
+  if (meters == null) {
+    return {
+      flag: input.accuracy > 200 ? "yeu" as GpsFlag : "khop" as GpsFlag,
+      meters: null,
+      label: input.accuracy > 200 ? "GPS yếu" : "Đã lấy vị trí",
+    };
+  }
+  if (meters > 0) return { flag: "lech" as GpsFlag, meters, label: `Lệch ${meters} m` };
+  if (input.accuracy > 200) return { flag: "yeu" as GpsFlag, meters: 0, label: "GPS yếu" };
+  return { flag: "khop" as GpsFlag, meters: 0, label: "Khớp vùng" };
+}
+
+export function workerBoardStamp(row: { source?: string | null; shift_kind?: string | null }) {
+  return row.source !== "tu_cham" && row.shift_kind !== "tang_ca";
+}
+
+export function hideGps<T extends Record<string, unknown>>(row: T, seeGps: boolean) {
+  if (seeGps) return row;
+  const next = { ...row };
+  for (const key of GPS_KEYS) delete next[key];
+  return next;
+}
+
+export function payDaysFromAttendance(rows: {
+  work_date: string;
+  status: string;
+  start_time: string | null;
+  end_time: string | null;
+  review_status?: string | null;
+  shift_kind?: string | null;
+  source?: string | null;
+}[]) {
+  const byDate = new Map<string, { date: string; status: string; overtimeMinutes: number }>();
+  for (const row of rows) {
+    if (!reviewCounts(row.review_status)) continue;
+    const date = String(row.work_date).slice(0, 10);
+    const current = byDate.get(date) || { date, status: "Vắng", overtimeMinutes: 0 };
+    if (row.shift_kind === "tang_ca") {
+      current.overtimeMinutes += spanMinutes(row.start_time, row.end_time);
+      byDate.set(date, current);
+      continue;
+    }
+    current.status = row.status;
+    if (row.status !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
+      current.overtimeMinutes += spanOvertime(row.start_time, row.end_time);
+    }
+    byDate.set(date, current);
+  }
+  return [...byDate.values()];
+}
+
+function spanMinutes(start: string | null, end: string | null) {
+  if (!start || !end) return 0;
+  const from = clockMinutes(String(start).slice(0, 5));
+  const to = clockMinutes(String(end).slice(0, 5));
+  if (from == null || to == null || to <= from) return 0;
+  return to - from;
+}
+
+function spanOvertime(start: string, end: string) {
+  const worked = spanMinutes(start, end);
+  const breakCut = Math.max(0, Math.min(clockMinutes(String(end).slice(0, 5)) || 0, 13 * 60 + 30) - Math.max(clockMinutes(String(start).slice(0, 5)) || 0, 12 * 60));
+  return Math.max(0, worked - breakCut - 480);
+}
+
+export function clockNowHoChiMinh(now = new Date()) {
+  return now.toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function clockMinutes(value: string) {
+  const match = /^(\d{2}):(\d{2})$/.exec(value.slice(0, 5));
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}

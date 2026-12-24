@@ -144,11 +144,12 @@ export function UserGuide() {
 
         <article id="gio" className="guide-section">
           <h2>7. Chấm công</h2>
-          <p>Chấm công ghi giờ của từng người. Không ghi việc trong ngày. Có mặt cả ca thì bật tên ngay trên báo cáo ngày. Giờ lẻ hoặc xem cả tháng thì mở <b>Chấm công</b>.</p>
+          <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
-            <li>Chọn khách, rồi chọn công trình. Gõ tên để lọc người.</li>
-            <li>Bấm <b>Có mặt</b> hoặc <b>Vắng</b> ngay trên dòng. Không cần nút lưu riêng.</li>
-            <li>Kỹ sư phụ trách công trình, hoặc người được chốt số, bấm <b>Xác nhận</b> để khóa giờ. Người thi công không khóa hộ.</li>
+            <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Chọn nhà máy. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
+            <li>Nếu làm thêm, bấm <b>Tăng ca vào</b> rồi <b>Kết thúc tăng ca</b>.</li>
+            <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
+            <li>Nhân sự và admin mở <b>Tổng kết tháng</b> để lọc, xem tổng, phủ quyết dòng sai, rồi chốt tháng.</li>
           </ol>
         </article>
 

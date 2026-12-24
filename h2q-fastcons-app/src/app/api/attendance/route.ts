@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { shiftsOverlap, workShift } from "@/lib/construction/rules";
+import { workerBoardStamp } from "@/lib/construction/staff-clock";
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
 import { loadAccess, requireAnyDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
@@ -17,6 +18,8 @@ type Row = {
   note: string | null;
   checked_by: string | null;
   checked_at: string | null;
+  source?: string | null;
+  shift_kind?: string | null;
 };
 
 function hours(minutes: number) {
@@ -56,7 +59,7 @@ export async function GET(request: Request) {
   try {
     const project = code ? await projectByCode(gate.supabase, code, gate.user.id) : null;
     if (code && !project) return jsonError("Không tìm thấy công trình.", 404);
-    let query = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at").order("work_date", { ascending: false }).limit(400);
+    let query = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at, source, shift_kind").order("work_date", { ascending: false }).limit(400);
     if (project) query = query.eq("project_id", project.id);
     if (/^\d{4}-\d{2}$/.test(month)) {
       query = query.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
@@ -69,13 +72,22 @@ export async function GET(request: Request) {
         ? gate.supabase.from("project_members").select("member_role").eq("project_id", project.id).eq("user_id", gate.user.id).maybeSingle()
         : Promise.resolve({ data: { member_role: "admin" }, error: null }),
     ]);
-    if (rows.error) return jsonError(rows.error.message, 400);
+    const stampRows = rows.error && /source|shift_kind|schema cache|column/i.test(rows.error.message)
+      ? await (() => {
+          let fallback = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at").order("work_date", { ascending: false }).limit(400);
+          if (project) fallback = fallback.eq("project_id", project.id);
+          if (/^\d{4}-\d{2}$/.test(month)) fallback = fallback.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
+          return fallback;
+        })()
+      : rows;
+    if (stampRows.error) return jsonError(stampRows.error.message, 400);
     if (member.error) return jsonError(member.error.message, 400);
     if (project && !member.data) return jsonError("Bạn không được xem chấm công công trình này.", 403);
     const staffMissing = Boolean(staff.error && /project_staff|schema cache|does not exist/i.test(staff.error.message));
     if (staff.error && !staffMissing) return jsonError(staff.error.message, 400);
     const staffRows = staffMissing ? [] : ((staff.data || []) as { worker_id: string; role: string }[]);
-    const markedIds = ((rows.data || []) as { worker_id: string }[]).map((row) => row.worker_id);
+    const boardRows = ((stampRows.data || []) as Row[]).filter((row) => workerBoardStamp(row));
+    const markedIds = boardRows.map((row) => row.worker_id);
     const wanted = [...new Set([...staffRows.map((row) => row.worker_id), ...markedIds])];
     const workerQuery = !project || staffMissing
       ? gate.supabase.from("workers").select("id, full_name, role_title, crew_id, kind").order("full_name")
@@ -95,7 +107,7 @@ export async function GET(request: Request) {
     const assigned = Boolean(project) && !staff.error;
     const assignedRole = new Map(staffRows.map((row) => [row.worker_id, row.role]));
     const names = new Map(people.map((row) => [row.id, row]));
-    const lines = ((rows.data || []) as Row[]).map((row) => ({
+    const lines = boardRows.map((row) => ({
       ...row,
       start_time: row.start_time ? String(row.start_time).slice(0, 5) : "",
       end_time: row.end_time ? String(row.end_time).slice(0, 5) : "",
@@ -187,11 +199,18 @@ async function applyMark(supabase: Db, userId: string, projectId: string, body: 
   const workerId = String(body.worker_id);
   const prior = await supabase
     .from("attendance")
-    .select("id, project_id, start_time, end_time, status")
+    .select("id, project_id, start_time, end_time, status, source, shift_kind")
     .eq("worker_id", workerId)
     .eq("work_date", workDate);
-  if (prior.error) return prior.error.message;
-  const existing = (prior.data || []) as { id: string; project_id: string; start_time: string | null; end_time: string | null; status: string }[];
+  const priorRows = prior.error && /source|shift_kind|schema cache|column/i.test(prior.error.message)
+    ? await supabase
+      .from("attendance")
+      .select("id, project_id, start_time, end_time, status")
+      .eq("worker_id", workerId)
+      .eq("work_date", workDate)
+    : prior;
+  if (priorRows.error) return priorRows.error.message;
+  const existing = ((priorRows.data || []) as { id: string; project_id: string; start_time: string | null; end_time: string | null; status: string; source?: string | null; shift_kind?: string | null }[]).filter((row) => workerBoardStamp(row));
   const clock = (value: string | null) => (value ? String(value).slice(0, 5) : "");
   const patch = {
     status: absent ? "Vắng" : "Có mặt",

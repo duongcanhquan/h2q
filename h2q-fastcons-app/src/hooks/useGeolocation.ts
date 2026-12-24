@@ -14,29 +14,36 @@ export function useGeolocation() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const capture = useCallback(() => {
+  const capture = useCallback((precise = false) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setError("Thiết bị không hỗ trợ GPS");
-      return;
+      return Promise.resolve(null);
     }
     setLoading(true);
     setError("");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setFix({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-          at: Date.now(),
-        });
-        setLoading(false);
-      },
-      (err) => {
-        setError(err.message || "Không lấy được GPS");
-        setLoading(false);
-      },
-      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 30_000 },
-    );
+    return new Promise<GeoFix | null>((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const next = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            at: Date.now(),
+          };
+          setFix(next);
+          setLoading(false);
+          resolve(next);
+        },
+        (err) => {
+          setError(err.message || "Không lấy được GPS");
+          setLoading(false);
+          resolve(null);
+        },
+        precise
+          ? { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 }
+          : { enableHighAccuracy: false, timeout: 8_000, maximumAge: 30_000 },
+      );
+    });
   }, []);
 
   return { fix, loading, error, capture, setFix };
