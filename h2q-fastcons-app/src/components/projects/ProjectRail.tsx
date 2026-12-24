@@ -8,6 +8,7 @@ import { getJson, peek } from "@/lib/api/cache";
 import { screenHref } from "@/lib/construction/screens";
 import { projectShelfRank } from "@/lib/construction/rules";
 import { folderTone, rowWash } from "@/lib/construction/list-tone";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
 
 const PROJECTS_URL = "/api/projects?all=1&lite=1";
 
@@ -97,11 +98,9 @@ export function ProjectRail({ code }: { code: string }) {
   }, []);
 
   const visible = useMemo(() => {
-    const text = query.trim().toLowerCase();
+    const text = foldSearch(query);
     if (!text) return projects;
-    return projects.filter((project) => (
-      `${project.project_name || ""} ${project.name} ${project.customer || ""}`.toLowerCase().includes(text)
-    ));
+    return projects.filter((project) => foldSearch(`${project.project_name || ""} ${project.name} ${project.customer || ""}`).includes(text));
   }, [projects, query]);
 
   const current = projects.find((project) => project.name === code);
@@ -193,7 +192,7 @@ export function ProjectRail({ code }: { code: string }) {
                                   type="button"
                                   aria-pressed={on}
                                   onClick={() => choose(project.name)}
-                                  className={`w-full rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-[#EA580C] text-[#111111]" : `${rowWash(rowIndex)} text-slate-900`}`}
+                                  className={`min-h-12 w-full rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-[#EA580C] text-[#111111]" : `${rowWash(rowIndex)} text-slate-900`}`}
                                 >
                                   <span className="block text-sm leading-5 font-bold break-words">{project.project_name || project.name}</span>
                                   <span className={`mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs leading-5 ${on ? "text-[#431407]" : "text-slate-600"}`}>

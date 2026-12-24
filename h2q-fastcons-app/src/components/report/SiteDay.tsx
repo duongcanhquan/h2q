@@ -90,7 +90,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
   const [remedy, setRemedy] = useState("");
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
-  const [ask, setAsk] = useState<{ id: string; mode: Mode } | null>(null);
   const [loading, setLoading] = useState(true);
   const loadToken = useRef(0);
   const [saving, setSaving] = useState(false);
@@ -221,6 +220,16 @@ export function SiteDay({ projectId }: { projectId: string }) {
         });
       }
       setJobs(listed);
+      const nextOpen: Record<string, boolean> = {};
+      for (const block of jobBlocks(listed)) {
+        const key = block.head?.id || block.rows[0]?.id || "";
+        const unfinished = block.rows.some((job) => job.mode !== "xong");
+        if (unfinished && key) nextOpen[key] = true;
+        for (const job of block.rows) {
+          if (job.mode !== "xong") nextOpen[job.id] = true;
+        }
+      }
+      setOpenIds(nextOpen);
       const people = attendance.workers || [];
       setWorkers(people);
       const on: Record<string, boolean> = {};
@@ -274,11 +283,6 @@ export function SiteDay({ projectId }: { projectId: string }) {
       setSaving(false);
       return;
     }
-    if (!window.confirm("Lưu ngày công trường này?")) {
-      setSaving(false);
-      return;
-    }
-
     const taskIds = new Map<string, string>();
     for (const job of jobs) {
       let taskId = job.id;
@@ -458,25 +462,13 @@ export function SiteDay({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 md:grid-cols-4">
-        <label className="text-xs text-slate-500">Ngày
-          <input className="field" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+      <div className="space-y-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+        <label className="block text-xs text-slate-500">Ngày
+          <input className="field mt-1 min-h-12" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
-        <label className="text-xs text-slate-500">Thời tiết
-          <select className="field" value={weather} onChange={(event) => setWeather(event.target.value)}>
-            {WEATHER.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-slate-500">Hiện trường
-          <select className="field" value={siteCondition} onChange={(event) => setSiteCondition(event.target.value)}>
-            {CONDITION.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-slate-500">An toàn
-          <select className="field" value={safety} onChange={(event) => setSafety(event.target.value)}>
-            {CONDITION.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
+        <TapRow label="Thời tiết" value={weather} options={WEATHER} onChange={setWeather} />
+        <TapRow label="Hiện trường" value={siteCondition} options={CONDITION} onChange={setSiteCondition} />
+        <TapRow label="An toàn" value={safety} options={CONDITION} onChange={setSafety} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_18rem]">
@@ -502,7 +494,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
                           <span className="text-slate-500">{modeLabel(job.mode)}</span>
                         </button>
                       ) : null}
-                      {childOpen ? <JobEditor job={job} date={date} lines={job.lines || []} ask={ask} onAsk={setAsk} onPatch={patchJob} onError={setError} /> : null}
+                      {childOpen ? <JobEditor job={job} date={date} lines={job.lines || []} onPatch={patchJob} onError={setError} /> : null}
                     </div>
                   );
                 }) : null}
@@ -584,25 +576,33 @@ function jobBlocks(rows: Job[]) {
   return blocks.filter((block) => block.rows.length || block.head);
 }
 
+function TapRow({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (next: string) => void }) {
+  return (
+    <div>
+      <p className="field-label">{label}</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {options.map((item) => (
+          <button key={item} type="button" className={`btn min-h-12 ${value === item ? "btn-primary" : "btn-secondary"}`} onClick={() => onChange(item)}>{item}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function JobEditor({
   job,
   date,
   lines,
-  ask,
-  onAsk,
   onPatch,
   onError,
 }: {
   job: Job;
   date: string;
   lines: { name: string; code?: string; description?: string }[];
-  ask: { id: string; mode: Mode } | null;
-  onAsk: (next: { id: string; mode: Mode } | null) => void;
   onPatch: (id: string, next: Partial<Job>) => void;
   onError: (message: string) => void;
 }) {
   const late = Boolean(job.plannedEnd && job.plannedEnd < date && job.mode !== "xong");
-  const pending = ask?.id === job.id ? ask.mode : null;
   const [sending, setSending] = useState(false);
   return (
     <div className="space-y-2">
@@ -613,25 +613,13 @@ function JobEditor({
             key={mode}
             type="button"
             data-quiet
-            className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
-            onClick={() => onAsk(job.mode === mode ? null : { id: job.id, mode })}
+            className={`min-h-12 rounded-xl px-1 text-sm font-semibold leading-tight ${job.mode === mode ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}
+            onClick={() => onPatch(job.id, { mode })}
           >
             {modeLabel(mode)}
           </button>
         ))}
       </div>
-      {pending ? (
-        <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
-          <p className="font-semibold">Chuyển {job.subject} sang {modeLabel(pending)}?</p>
-          <p className="mt-1">{job.code || "Chưa có mã"}{job.plannedEnd ? ` · hạn ${job.plannedEnd}` : ""}</p>
-          <p>Ghi chú: {job.note || "chưa có"}</p>
-          <p>Khối lượng: {job.qty || "chưa gõ"}{job.accept ? " · nghiệm thu" : ""}</p>
-          <div className="mt-2 flex gap-2">
-            <button type="button" data-quiet className="btn btn-primary text-sm" onClick={() => { onPatch(job.id, { mode: pending }); onAsk(null); }}>Xác nhận</button>
-            <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => onAsk(null)}>Huỷ</button>
-          </div>
-        </div>
-      ) : null}
       <div className="grid gap-2 md:grid-cols-[minmax(0,1.4fr)_8rem_auto]">
         <input className="field" placeholder="Hôm nay đã làm gì, vướng gì" value={job.note} onChange={(event) => onPatch(job.id, { note: event.target.value })} />
         <input className="field" inputMode="decimal" placeholder="Khối lượng" value={job.qty} onChange={(event) => onPatch(job.id, { qty: event.target.value })} />
@@ -641,10 +629,12 @@ function JobEditor({
         </label>
       </div>
       {lines.length > 1 ? (
-        <select className="field" value={job.boqId} onChange={(event) => onPatch(job.id, { boqId: event.target.value })}>
-          <option value="">Dòng định mức, nếu có số</option>
-          {lines.map((line) => <option key={line.name} value={line.name}>{line.code} · {line.description}</option>)}
-        </select>
+        <div className="grid gap-2">
+          <button type="button" className={`btn min-h-12 ${!job.boqId ? "btn-primary" : "btn-secondary"}`} onClick={() => onPatch(job.id, { boqId: "" })}>Không gắn định mức</button>
+          {lines.map((line) => (
+            <button key={line.name} type="button" className={`btn min-h-12 ${job.boqId === line.name ? "btn-primary" : "btn-secondary"}`} onClick={() => onPatch(job.id, { boqId: line.name })}>{line.code} · {line.description}</button>
+          ))}
+        </div>
       ) : null}
       {late ? (
         <div className="grid gap-2 md:grid-cols-2">

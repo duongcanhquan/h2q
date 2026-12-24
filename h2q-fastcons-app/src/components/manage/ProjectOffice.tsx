@@ -10,6 +10,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import type { ProjectRow } from "@/lib/domain/types";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { rowWash } from "@/lib/construction/list-tone";
 
 const fieldClass = "field text-sm";
@@ -151,10 +152,10 @@ export function ProjectOffice() {
             options={accounts.map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
             onPick={(option) => { setLeadName(option.label); setForm({ ...form, lead_id: option.id }); }}
           />
-          <select className={fieldClass} value={mode} onChange={(event) => setMode(event.target.value === "thuc_dia" ? "thuc_dia" : "truc_tiep")}>
-            <option value="truc_tiep">Tạo chi tiết dự án</option>
-            <option value="thuc_dia">Gửi kỹ sư đánh giá thực địa</option>
-          </select>
+          <div className="grid grid-cols-2 gap-2 md:col-span-4">
+            <button type="button" className={`btn min-h-12 ${mode === "truc_tiep" ? "btn-primary" : "btn-secondary"}`} onClick={() => setMode("truc_tiep")}>Tạo chi tiết dự án</button>
+            <button type="button" className={`btn min-h-12 ${mode === "thuc_dia" ? "btn-primary" : "btn-secondary"}`} onClick={() => setMode("thuc_dia")}>Gửi kỹ sư đánh giá thực địa</button>
+          </div>
           {mode === "thuc_dia" ? (
             <LookupField
               label="Kỹ sư thực địa"
@@ -211,11 +212,11 @@ export function ProjectOffice() {
 
 function ProjectList({ projects }: { projects: ProjectRow[] }) {
   const [query, setQuery] = useState("");
-  const [customer, setCustomer] = useState("");
+  const [customer, setCustomer] = useState<string | null>(null);
   const visible = useMemo(() => {
-    const text = query.trim().toLowerCase();
+    const text = foldSearch(query);
     if (!text) return projects;
-    return projects.filter((project) => `${project.project_name || ""} ${project.name} ${project.customer || ""}`.toLowerCase().includes(text));
+    return projects.filter((project) => foldSearch(`${project.project_name || ""} ${project.name} ${project.customer || ""}`).includes(text));
   }, [projects, query]);
   const customers = useMemo(() => {
     const map = new Map<string, ProjectRow[]>();
@@ -226,22 +227,29 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], "vi"));
   }, [visible]);
   const sites = visible
-    .filter((project) => !customer || (project.customer?.trim() || "Chưa gắn khách hàng") === customer)
+    .filter((project) => customer == null || customer === "" || (project.customer?.trim() || "Chưa gắn khách hàng") === customer)
     .sort((a, b) => (a.project_name || a.name).localeCompare(b.project_name || b.name, "vi"));
 
   return (
     <div className="space-y-3">
-      <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
-        <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
-        <input className="min-h-11 w-full bg-transparent text-sm outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm khách hoặc công trình" aria-label="Tìm công trình" />
-      </label>
+      {customer != null ? (
+        <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-white px-4 text-left ring-1 ring-slate-200 lg:hidden" onClick={() => setCustomer(null)}>
+          <span className="text-sm font-semibold text-slate-950">{customer || "Tất cả khách"}</span>
+          <span className="text-sm font-semibold text-[#9A3412]">Đổi khách</span>
+        </button>
+      ) : (
+        <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+          <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
+          <input className="min-h-12 w-full bg-transparent text-base outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm khách hoặc công trình" aria-label="Tìm công trình" />
+        </label>
+      )}
       <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch">
-        <section className="glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] lg:w-[16rem] lg:shrink-0">
+        <section className={`glass-card flex w-full min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] lg:w-[16rem] lg:shrink-0 ${customer != null ? "max-lg:hidden" : ""}`}>
           <h2 className="section-title border-b border-white/70 px-3 py-2">Khách hàng</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <button type="button" data-quiet aria-pressed={customer === ""} onClick={() => setCustomer("")} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-center rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === "" ? "bg-[#EA580C] font-semibold text-[#111111]" : "bg-white text-slate-900"}`}>Tất cả</button>
+            <button type="button" data-quiet aria-pressed={customer === ""} onClick={() => setCustomer("")} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-center rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === "" ? "bg-[#EA580C] font-semibold text-[#111111]" : "bg-white text-slate-900"}`}>Tất cả</button>
             {customers.map(([name, list], index) => (
-              <button key={name} type="button" data-quiet aria-pressed={customer === name} onClick={() => setCustomer(name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
+              <button key={name} type="button" data-quiet aria-pressed={customer === name} onClick={() => setCustomer(name)} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
                 <span className="min-w-0 flex-1 break-words">{name}</span>
                 <span className={`shrink-0 text-xs ${customer === name ? "text-[#111111]" : "text-slate-500"}`}>{list.length}</span>
               </button>
@@ -249,7 +257,7 @@ function ProjectList({ projects }: { projects: ProjectRow[] }) {
             {customers.length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
           </div>
         </section>
-        <section className="glass-card flex w-full min-w-0 flex-1 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)]">
+        <section className={`glass-card flex w-full min-w-0 flex-1 flex-col overflow-hidden lg:max-h-[calc(100dvh-13rem)] ${customer != null ? "" : "max-lg:hidden"}`}>
           <h2 className="section-title border-b border-white/70 px-3 py-2">Công trình</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {sites.map((project, index) => (

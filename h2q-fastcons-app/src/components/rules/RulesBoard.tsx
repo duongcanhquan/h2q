@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 import {
   AlertTriangle,
   BookMarked,
-  ChevronDown,
   Download,
   Flame,
   HardHat,
@@ -197,24 +197,9 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
         ) : null}
       </div>
 
-      <label className="mb-4 block lg:hidden">
-        <span className="mb-1 block text-sm font-semibold text-slate-800">Chọn mục để đọc</span>
-        <span className="relative block">
-          <span className="pointer-events-none absolute top-1/2 left-3 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg bg-[#FFF7ED] text-[#9A3412]">
-            <TabIcon className="size-4" />
-          </span>
-          <select
-            className="field min-h-12 appearance-none !pl-12 pr-10 text-base"
-            value={tab}
-            onChange={(event) => go(event.target.value as RuleTabId)}
-          >
-            {RULE_TABS.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-slate-500" />
-        </span>
-      </label>
+      <div className="mb-4 lg:hidden">
+        <ChoiceButtons label="Chọn mục để đọc" value={tab} changeLabel="Đổi mục" options={RULE_TABS.map((item) => ({ id: item.id, label: item.label }))} onChange={(next) => go(next as RuleTabId)} />
+      </div>
 
       <nav className="mb-4 hidden gap-2 overflow-x-auto pb-1 lg:flex" aria-label="Mục quy định">
         {RULE_TABS.map((item) => {

@@ -82,7 +82,7 @@ export function UserGuide() {
           <p>Điện thoại có hàng nút dưới: <b>Ngày</b>, <b>Tổng</b>, <b>Quản lý</b>, <b>Tài khoản</b>, và <b>Thêm</b>. <b>Thêm</b> mở các mục còn lại.</p>
           <ol>
             <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
-            <li><b>Quản lý</b>: Kho dữ liệu và Kho. Khi đang ở Kho, phía trên còn có Nhà cung cấp và Báo giá mua.</li>
+            <li><b>Quản lý</b>: Kho dữ liệu, Kho, Nhà cung cấp và Báo giá mua.</li>
             <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và giám đốc. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
             <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>
             <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ giám đốc, để xem ai đã sửa số. Không sửa số ở đó.</li>
@@ -146,7 +146,7 @@ export function UserGuide() {
           <h2>7. Chấm công</h2>
           <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
-            <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Chọn nhà máy. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
+            <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Bấm nút nhà máy hoặc công trình. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
             <li>Nếu làm thêm, bấm <b>Tăng ca vào</b> rồi <b>Kết thúc tăng ca</b>.</li>
             <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
             <li>Nhân sự và admin mở <b>Tổng kết tháng</b> để lọc, xem tổng, phủ quyết dòng sai, rồi chốt tháng.</li>
@@ -200,7 +200,7 @@ export function UserGuide() {
             <li><b>Địa điểm và hàng</b>: thêm kho và mặt hàng. <b>Thiết bị</b>: thêm máy, tình trạng Sẵn sàng, Đang dùng hoặc Bảo dưỡng.</li>
             <li><b>Nhập xuất</b>: nhập, xuất, chuyển hoặc nhập trả. Nhập ghi ngay. Xuất, chuyển và nhập trả để nháp, bấm <b>Ghi sổ</b> mới đổi tồn.</li>
             <li><b>Tồn</b> xem số còn. <b>Sổ phiếu</b> xem phiếu đã ghi. Sai thì lập phiếu mới, không sửa phiếu cũ.</li>
-            <li><b>Nhà cung cấp</b> lưu tên và giá chào. Giá chào không làm hàng trong kho tăng.</li>
+            <li><b>Nhà cung cấp</b>: chọn khách, bấm hạng mục, xem nhà quanh khách. Mỗi món lưu giá, ghi chú và tối đa 2 ảnh nhỏ. Giá khảo không làm hàng trong kho tăng. Định mức cũ nằm tab phụ.</li>
             <li><b>Báo giá mua</b> là giá nhà cung cấp chào. Chọn một báo giá không tự nhập hàng.</li>
           </ol>
         </article>

@@ -207,15 +207,20 @@ button.is-working {
     max-width: 100%;
   }
 
+  .btn,
+  .desk-tabs button,
+  .desk-tabs a,
+  .field,
+  .field-input,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   select,
   textarea {
-    min-height: 44px;
+    min-height: 48px;
     font-size: 16px;
   }
 
   .press-chip {
-    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
 
   .truncate {

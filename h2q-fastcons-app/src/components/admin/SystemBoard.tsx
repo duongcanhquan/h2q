@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { getJson, peek } from "@/lib/api/cache";
 import { companyProgress } from "@/lib/construction/chart-series";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { RankBars } from "@/components/ui/charts";
 
 type Slice = { label: string; count: number };
@@ -62,10 +63,10 @@ export function SystemBoard() {
   }, []);
 
   const works = useMemo(() => {
-    const text = query.trim().toLowerCase();
+    const text = foldSearch(query);
     const rows = board?.works || [];
     const filtered = text
-      ? rows.filter((row) => `${row.name} ${row.code} ${row.customer}`.toLowerCase().includes(text))
+      ? rows.filter((row) => foldSearch(`${row.name} ${row.code} ${row.customer}`).includes(text))
       : rows.filter((row) => row.status !== "Đã hủy");
     return [...filtered].sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || a.percent - b.percent);
   }, [board, query]);
@@ -138,7 +139,7 @@ export function SystemBoard() {
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {works.length === 0 ? <p className="text-sm text-slate-500">Không có công trình trong phạm vi này.</p> : null}
-        {works.slice(0, 9).map((work) => (
+        {(query.trim() ? works : works.slice(0, 9)).map((work) => (
           <Link key={work.code} href={href(work.code)} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 truncate text-base font-semibold text-slate-950">{work.name}</p>

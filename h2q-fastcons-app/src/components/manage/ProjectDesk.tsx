@@ -10,6 +10,7 @@ import { LookupField } from "@/components/ui/LookupField";
 import type { BoqItemRow, ProjectWbsData } from "@/lib/domain/types";
 import { rowWash } from "@/lib/construction/list-tone";
 import { canSeeRates } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 const fieldClass = "field text-sm";
 
@@ -236,12 +237,11 @@ export function ProjectDesk({ code }: { code: string }) {
           <form onSubmit={onSaveProject} className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 md:grid-cols-2">
             <input className={fieldClass} value={info.code} onChange={(e) => setInfo({ ...info, code: e.target.value })} required />
             <input className={fieldClass} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} required />
-            <select className={fieldClass} value={info.status} onChange={(e) => setInfo({ ...info, status: e.target.value })}>
-              <option value="Preparing">Đang chuẩn bị</option>
-              <option value="Open">Đang chạy</option>
-              <option value="On Hold">Tạm dừng</option>
-              <option value="Completed">Hoàn thành</option>
-            </select>
+            <div className="grid grid-cols-2 gap-2 md:col-span-2">
+              {([["Preparing", "Đang chuẩn bị"], ["Open", "Đang chạy"], ["On Hold", "Tạm dừng"], ["Completed", "Hoàn thành"]] as const).map(([value, label]) => (
+                <button key={value} type="button" className={`btn min-h-12 ${info.status === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setInfo({ ...info, status: value })}>{label}</button>
+              ))}
+            </div>
             <LookupField
               label="Khách hàng"
               text={info.customer || ""}
@@ -318,12 +318,7 @@ export function ProjectDesk({ code }: { code: string }) {
         ) : null}
         {admin && composer === "line" ? (
           <form onSubmit={onSaveBoq} className="grid gap-2 md:grid-cols-6">
-            <select className={fieldClass} value={boq.task_id} onChange={(e) => setBoq({ ...boq, task_id: e.target.value })}>
-              <option value="">Hạng mục</option>
-              {tasks.map((row) => (
-                <option key={row.name} value={row.name}>{row.subject}</option>
-              ))}
-            </select>
+            <ChoiceButtons label="Hạng mục" value={boq.task_id} empty="Không gắn hạng mục" changeLabel="Đổi hạng mục" options={tasks.map((row) => ({ id: row.name, label: row.subject }))} onChange={(task_id) => setBoq({ ...boq, task_id })} />
             <input className={fieldClass} placeholder="Mã" value={boq.code} onChange={(e) => setBoq({ ...boq, code: e.target.value })} required />
             <input className={fieldClass} placeholder="Tên công việc" value={boq.description} onChange={(e) => setBoq({ ...boq, description: e.target.value })} required />
             <input className={fieldClass} placeholder="ĐVT" value={boq.unit} onChange={(e) => setBoq({ ...boq, unit: e.target.value })} />

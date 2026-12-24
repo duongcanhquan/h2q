@@ -11,6 +11,8 @@ export type PunchIn = {
   review?: string | null;
 };
 
+export type ShiftStatus = "Có mặt" | "Nửa ngày" | "Vắng";
+
 export type StaffDay = {
   start: string;
   end: string;
@@ -18,7 +20,11 @@ export type StaffDay = {
   otEnd: string;
   missing: boolean;
   present: boolean;
+  status: ShiftStatus;
 };
+
+export const HALF_BEFORE = "16:30";
+export const NOTE_BEFORE = "17:00";
 
 export type MonthRow = {
   workerId: string;
@@ -64,6 +70,27 @@ export function reviewCounts(status: string | null | undefined) {
   return status !== "phu_quyet";
 }
 
+export function shiftCredit(input: { start: string; end: string }): ShiftStatus {
+  if (!input.start) return "Vắng";
+  if (!input.end) return "Nửa ngày";
+  const left = clockMinutes(input.end);
+  const gate = clockMinutes(HALF_BEFORE);
+  if (left == null || gate == null || left < gate) return "Nửa ngày";
+  return "Có mặt";
+}
+
+export function noteRequired(end: string) {
+  const left = clockMinutes(end);
+  const gate = clockMinutes(HALF_BEFORE);
+  return left != null && gate != null && left < gate;
+}
+
+export function noteOffered(end: string) {
+  const left = clockMinutes(end);
+  const gate = clockMinutes(NOTE_BEFORE);
+  return left != null && gate != null && left < gate;
+}
+
 export function staffDayFromPunches(punches: PunchIn[]): StaffDay {
   const kept = punches.filter((punch) => reviewCounts(punch.review));
   const at = (kind: PunchKind) => kept.find((punch) => punch.kind === kind)?.at || "";
@@ -71,13 +98,15 @@ export function staffDayFromPunches(punches: PunchIn[]): StaffDay {
   const end = at("tan");
   const otStart = at("tang_ca_vao");
   const otEnd = at("tang_ca_ra");
+  const status = shiftCredit({ start, end });
   return {
     start,
     end,
     otStart,
     otEnd,
-    present: Boolean(start),
+    present: status !== "Vắng",
     missing: Boolean(start) !== Boolean(end) || Boolean(otStart) !== Boolean(otEnd),
+    status,
   };
 }
 
@@ -157,6 +186,7 @@ export function payDaysFromAttendance(rows: {
   review_status?: string | null;
   shift_kind?: string | null;
   source?: string | null;
+  admin_edit?: boolean | null;
 }[]) {
   const byDate = new Map<string, { date: string; status: string; overtimeMinutes: number }>();
   for (const row of rows) {
@@ -168,8 +198,14 @@ export function payDaysFromAttendance(rows: {
       byDate.set(date, current);
       continue;
     }
-    current.status = row.status;
-    if (row.status !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
+    const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
+    const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
+    current.status = row.status === "Vắng"
+      ? "Vắng"
+      : row.admin_edit
+        ? row.status
+        : shiftCredit({ start, end });
+    if (current.status !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
       current.overtimeMinutes += spanOvertime(row.start_time, row.end_time);
     }
     byDate.set(date, current);

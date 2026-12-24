@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Place = { id: string; code: string; name: string; kind: string };
 type Item = { id: string; code: string; name: string; kind: string; unit: string };
@@ -56,6 +58,15 @@ export function StockBoard() {
   const [ratesHidden, setRatesHidden] = useState(false);
   const [moveKind, setMoveKind] = useState<"nhap" | "xuat" | "chuyen" | "tra">("nhap");
   const [projectId, setProjectId] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [toLocationId, setToLocationId] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [taskId, setTaskId] = useState("");
+  const [receiverId, setReceiverId] = useState("");
+  const [placeKind, setPlaceKind] = useState("kho");
+  const [itemKind, setItemKind] = useState("vat_lieu");
+  const [machineProject, setMachineProject] = useState("");
+  const [machineStatus, setMachineStatus] = useState("Sẵn sàng");
   const [lines, setLines] = useState<Line[]>([{ item_id: "", qty: "", unit_cost: "" }]);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [findStock, setFindStock] = useState("");
@@ -122,15 +133,34 @@ export function StockBoard() {
   async function onMove(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const project = projects.find((row) => row.id === String(data.get("project_id") || ""));
+    if (!locationId) {
+      setMessage("Chọn kho.");
+      return;
+    }
+    if (moveKind === "nhap" && !supplierId) {
+      setMessage("Chọn nhà cung cấp.");
+      return;
+    }
+    if (moveKind === "chuyen" && !toLocationId) {
+      setMessage("Chọn kho đích.");
+      return;
+    }
+    if ((moveKind === "xuat" || moveKind === "tra") && !projectId) {
+      setMessage("Chọn công trình.");
+      return;
+    }
+    if (!lines.some((line) => line.item_id && Number(line.qty) > 0)) {
+      setMessage("Chọn mặt hàng và số lượng.");
+      return;
+    }
     const ok = await send({
       move_kind: moveKind,
-      location_id: data.get("location_id"),
-      to_location_id: data.get("to_location_id"),
-      supplier_id: data.get("supplier_id"),
-      project_id: project?.id || "",
-      task_id: data.get("task_id"),
-      receiver_worker_id: data.get("receiver_worker_id"),
+      location_id: locationId,
+      to_location_id: toLocationId,
+      supplier_id: supplierId,
+      project_id: projectId,
+      task_id: taskId,
+      receiver_worker_id: receiverId,
       receiver_name: data.get("receiver_name"),
       move_date: data.get("move_date"),
       invoice_no: data.get("invoice_no"),
@@ -145,6 +175,11 @@ export function StockBoard() {
       event.currentTarget.reset();
       setLines([{ item_id: "", qty: "", unit_cost: "" }]);
       setProjectId("");
+      setLocationId("");
+      setToLocationId("");
+      setSupplierId("");
+      setTaskId("");
+      setReceiverId("");
     }
   }
 
@@ -161,13 +196,16 @@ export function StockBoard() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const form = event.currentTarget;
-          void send({ kind: "location", code: data.get("code"), name: data.get("name"), place_kind: data.get("place_kind"), note: data.get("note") }).then((ok) => { if (ok) form.reset(); });
+          void send({ kind: "location", code: data.get("code"), name: data.get("name"), place_kind: placeKind, note: data.get("note") }).then((ok) => { if (ok) form.reset(); });
         }}>
           <h2 className="section-title">Địa điểm hoạt động</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã, ví dụ KHO-1" className={field} />
             <input name="name" required placeholder="Tên kho hoặc công trường" className={field} />
-            <select name="place_kind" className={field}><option value="kho">Kho cơ sở</option><option value="cong_truong">Kho công trường</option></select>
+            <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+              <button type="button" className={`btn min-h-12 ${placeKind === "kho" ? "btn-primary" : "btn-secondary"}`} onClick={() => setPlaceKind("kho")}>Kho cơ sở</button>
+              <button type="button" className={`btn min-h-12 ${placeKind === "cong_truong" ? "btn-primary" : "btn-secondary"}`} onClick={() => setPlaceKind("cong_truong")}>Kho công trường</button>
+            </div>
             <input name="note" placeholder="Ghi chú" className={field} />
           </div>
           <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm địa điểm</button>
@@ -178,14 +216,17 @@ export function StockBoard() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const form = event.currentTarget;
-          void send({ kind: "item", code: data.get("code"), name: data.get("name"), unit: data.get("unit"), item_kind: data.get("item_kind") }).then((ok) => { if (ok) form.reset(); });
+          void send({ kind: "item", code: data.get("code"), name: data.get("name"), unit: data.get("unit"), item_kind: itemKind }).then((ok) => { if (ok) form.reset(); });
         }}>
           <h2 className="section-title">Vật liệu và công cụ</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã hàng" className={field} />
             <input name="name" required placeholder="Tên hàng" className={field} />
             <input name="unit" required placeholder="Đơn vị" className={field} />
-            <select name="item_kind" className={field}><option value="vat_lieu">Vật liệu</option><option value="cong_cu">Công cụ</option></select>
+            <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+              <button type="button" className={`btn min-h-12 ${itemKind === "vat_lieu" ? "btn-primary" : "btn-secondary"}`} onClick={() => setItemKind("vat_lieu")}>Vật liệu</button>
+              <button type="button" className={`btn min-h-12 ${itemKind === "cong_cu" ? "btn-primary" : "btn-secondary"}`} onClick={() => setItemKind("cong_cu")}>Công cụ</button>
+            </div>
           </div>
           <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm mặt hàng</button>
           <ul className="list-rows mt-3 space-y-1 px-1 text-sm">{items.map((item) => <li key={item.id}>{item.code} · {item.name} · {item.unit} · {item.kind === "cong_cu" ? "Công cụ" : "Vật liệu"}</li>)}</ul>
@@ -195,23 +236,22 @@ export function StockBoard() {
       <form key="slip" className="rounded-xl bg-white p-4 ring-1 ring-slate-200" onSubmit={onMove}>
         <h2 className="section-title">{moveKind === "nhap" ? "Nhập kho" : "Phiếu kho"}</h2>
         <div className="mt-3 grid gap-2 lg:grid-cols-3">
-          <select className={field} value={moveKind} onChange={(event) => setMoveKind(event.target.value as typeof moveKind)}>
-            {KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <select name="location_id" required className={field}><option value="">{moveKind === "nhap" ? "Kho nhập" : moveKind === "chuyen" ? "Kho nguồn" : "Kho xuất"}</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code} · {place.name}</option>)}</select>
+          <div className="grid grid-cols-2 gap-2 lg:col-span-3">
+            {KINDS.map(([value, label]) => (
+              <button key={value} type="button" className={`btn min-h-12 ${moveKind === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setMoveKind(value)}>{label}</button>
+            ))}
+          </div>
+          <ChoiceButtons label={moveKind === "nhap" ? "Kho nhập" : moveKind === "chuyen" ? "Kho nguồn" : "Kho xuất"} value={locationId} required changeLabel="Đổi kho" options={places.map((place) => ({ id: place.id, label: place.name, hint: place.code }))} onChange={setLocationId} />
           <input name="move_date" type="date" required defaultValue={todayInHoChiMinh()} className={field} />
-          {moveKind === "nhap" ? <select name="supplier_id" required className={field}><option value="">Nhà cung cấp</option>{suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select> : null}
+          {moveKind === "nhap" ? <ChoiceButtons label="Nhà cung cấp" value={supplierId} required changeLabel="Đổi nhà" options={suppliers.map((row) => ({ id: row.id, label: row.name }))} onChange={setSupplierId} /> : null}
           {moveKind === "nhap" ? <input name="invoice_no" placeholder="Số hóa đơn" className={field} /> : null}
-          {moveKind === "chuyen" ? <select name="to_location_id" required className={field}><option value="">Kho đích</option>{places.map((place) => <option key={place.id} value={place.id}>{place.code} · {place.name}</option>)}</select> : null}
+          {moveKind === "chuyen" ? <ChoiceButtons label="Kho đích" value={toLocationId} required changeLabel="Đổi kho đích" options={places.map((place) => ({ id: place.id, label: place.name, hint: place.code }))} onChange={setToLocationId} /> : null}
           {moveKind === "nhap" && suppliers.length === 0 ? <p className="text-sm text-[#9A3412] lg:col-span-3">Chưa có nhà cung cấp. Thêm ở mục Nhà cung cấp trước khi nhập.</p> : null}
           {moveKind === "xuat" || moveKind === "tra" ? (
             <>
-              <select name="project_id" required className={field} value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-                <option value="">{moveKind === "tra" ? "Công trình trả hàng" : "Công trình nhận"}</option>
-                {projects.map((project) => <option key={project.id} value={project.id}>{project.code}</option>)}
-              </select>
-              <select name="task_id" className={field}><option value="">Hạng mục</option>{tasks.filter((task) => task.project_code === projectCode).map((task) => <option key={task.id} value={task.id}>{task.subject}</option>)}</select>
-              <select name="receiver_worker_id" className={field}><option value="">Nhân sự nhận</option>{workers.map((worker) => <option key={worker.id} value={worker.id}>{worker.full_name}</option>)}</select>
+              <ChoiceButtons label={moveKind === "tra" ? "Công trình trả hàng" : "Công trình nhận"} value={projectId} required changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.id, label: project.name, hint: project.code }))} onChange={(id) => { setProjectId(id); setTaskId(""); }} />
+              <ChoiceButtons label="Hạng mục" value={taskId} empty="Không gắn hạng mục" changeLabel="Đổi hạng mục" options={tasks.filter((task) => task.project_code === projectCode).map((task) => ({ id: task.id, label: task.subject, hint: task.code }))} onChange={setTaskId} />
+              <ChoiceButtons label="Nhân sự nhận" value={receiverId} empty="Không chọn người" changeLabel="Đổi người" options={workers.map((worker) => ({ id: worker.id, label: worker.full_name }))} onChange={setReceiverId} />
               <input name="receiver_name" placeholder="Hoặc họ tên người nhận" className={field} />
             </>
           ) : null}
@@ -220,10 +260,7 @@ export function StockBoard() {
         <div className="list-rows mt-3 space-y-2">
           {lines.map((line, index) => (
             <div key={index} className="grid gap-2 sm:grid-cols-3">
-              <select className={field} required value={line.item_id} onChange={(event) => setLines(lines.map((row, at) => at === index ? { ...row, item_id: event.target.value } : row))}>
-                <option value="">Mặt hàng</option>
-                {items.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-              </select>
+              <ChoiceButtons label="Mặt hàng" value={line.item_id} required changeLabel="Đổi hàng" options={items.map((item) => ({ id: item.id, label: item.name, hint: `${item.code} · ${item.unit}` }))} onChange={(item_id) => setLines(lines.map((row, at) => at === index ? { ...row, item_id } : row))} />
               <input className={field} required type="number" min="0" step="0.001" placeholder="Số lượng" value={line.qty} onChange={(event) => setLines(lines.map((row, at) => at === index ? { ...row, qty: event.target.value } : row))} />
               {moveKind === "nhap" ? <input className={field} required type="number" min="0" step="1" placeholder="Đơn giá nhập" value={line.unit_cost} onChange={(event) => setLines(lines.map((row, at) => at === index ? { ...row, unit_cost: event.target.value } : row))} /> : <span className="self-center text-sm text-slate-500">Giá vốn lấy theo tồn</span>}
             </div>
@@ -244,7 +281,7 @@ export function StockBoard() {
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-2">Địa điểm</th><th>Hàng</th><th>Loại</th><th className="text-right">Số lượng</th><th className="text-right">Giá trị còn</th></tr></thead>
             <tbody className="list-rows">
-              {balances.filter((row) => `${row.place} ${row.place_name} ${row.item}`.toLowerCase().includes(findStock.trim().toLowerCase())).map((row) => (
+              {balances.filter((row) => !foldSearch(findStock) || foldSearch(`${row.place} ${row.place_name} ${row.item}`).includes(foldSearch(findStock))).map((row) => (
                 <tr key={`${row.place}-${row.item}`} className="border-t border-slate-100">
                   <td className="py-2" data-label="Địa điểm">{row.place} · {row.place_name}</td>
                   <td data-label="Hàng">{row.item}</td>
@@ -300,18 +337,19 @@ export function StockBoard() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const form = event.currentTarget;
-          void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_id: data.get("project_id"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
+          void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_id: machineProject, status: machineStatus }).then((ok) => { if (ok) { form.reset(); setMachineProject(""); setMachineStatus("Sẵn sàng"); } });
         }}>
           <h2 className="section-title">Thêm thiết bị</h2>
           <div className="mt-3 grid gap-2">
             <input name="code" required placeholder="Mã máy" className={field} />
             <input name="name" required placeholder="Tên máy" className={field} />
             <input name="equipment_kind" placeholder="Loại, ví dụ máy hàn" className={field} />
-            <select name="project_id" className={field}>
-              <option value="">Trong kho, chưa ra công trình</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
-            </select>
-            <select name="status" className={field}>{MACHINE_STATUS.map((status) => <option key={status}>{status}</option>)}</select>
+            <ChoiceButtons label="Công trình" value={machineProject} empty="Trong kho, chưa ra công trình" changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.id, label: project.name, hint: project.code }))} onChange={setMachineProject} />
+            <div className="grid grid-cols-2 gap-2">
+              {MACHINE_STATUS.map((status) => (
+                <button key={status} type="button" className={`btn min-h-12 ${machineStatus === status ? "btn-primary" : "btn-secondary"}`} onClick={() => setMachineStatus(status)}>{status}</button>
+              ))}
+            </div>
           </div>
           <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm thiết bị</button>
         </form>
@@ -319,19 +357,7 @@ export function StockBoard() {
           <h2 className="section-title">Máy đang quản lý</h2>
           <div className="list-rows mt-3 space-y-2">
             {machines.map((item) => (
-              <form key={item.id} className="grid gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_auto]" onSubmit={(event) => {
-                event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                void send({ kind: "equipment_place", id: item.id, equipment_kind: item.kind, project_id: data.get("project_id"), status: data.get("status") });
-              }}>
-                <p className="self-center text-sm"><b>{item.code}</b> · {item.name}{item.kind ? ` · ${item.kind}` : ""}</p>
-                <select name="status" defaultValue={item.status} className={field}>{MACHINE_STATUS.map((status) => <option key={status}>{status}</option>)}</select>
-                <select name="project_id" defaultValue={item.project_id} className={field}>
-                  <option value="">Trong kho</option>
-                  {projects.map((project) => <option key={project.id} value={project.id}>{project.code}</option>)}
-                </select>
-                <button disabled={busy} className="rounded-xl bg-slate-900 px-3 py-2 text-sm text-white">Lưu</button>
-              </form>
+              <MachinePlace key={item.id} item={item} projects={projects} busy={busy} onSave={(project_id, status) => void send({ kind: "equipment_place", id: item.id, equipment_kind: item.kind, project_id, status })} />
             ))}
             {machines.length === 0 ? <p className="text-sm text-slate-500">Chưa có thiết bị.</p> : null}
           </div>
@@ -340,5 +366,38 @@ export function StockBoard() {
       ]}
       </DeskTabs>
     </div>
+  );
+}
+
+function MachinePlace({
+  item,
+  projects,
+  busy,
+  onSave,
+}: {
+  item: Machine;
+  projects: Project[];
+  busy: boolean;
+  onSave: (projectId: string, status: string) => void;
+}) {
+  const [status, setStatus] = useState(item.status);
+  const [projectId, setProjectId] = useState(item.project_id || "");
+  return (
+    <form
+      className="grid gap-2 rounded-xl bg-slate-50 p-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(projectId, status);
+      }}
+    >
+      <p className="text-sm"><b>{item.code}</b> · {item.name}{item.kind ? ` · ${item.kind}` : ""}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {MACHINE_STATUS.map((row) => (
+          <button key={row} type="button" className={`btn min-h-12 ${status === row ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(row)}>{row}</button>
+        ))}
+      </div>
+      <ChoiceButtons label="Công trình" value={projectId} empty="Trong kho" changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.id, label: project.name, hint: project.code }))} onChange={setProjectId} />
+      <button disabled={busy} className="btn btn-primary min-h-12">Lưu</button>
+    </form>
   );
 }

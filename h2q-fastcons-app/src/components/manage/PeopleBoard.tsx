@@ -7,6 +7,7 @@ import { PERSON_PAPER_KINDS, paperKindLabel } from "@/lib/construction/papers";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { PaperCapture } from "@/components/manage/PaperCapture";
 import { fileOpenHref } from "@/lib/storage/href";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Person = {
   id: string;
@@ -148,10 +149,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
               <h2 className="font-semibold text-slate-950">{person.name}</h2>
               <p className="text-sm text-slate-500">{person.role || "Chưa ghi việc"}{person.phone ? ` · ${person.phone}` : ""}</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <select name="pay_kind" defaultValue={person.payKind} className={field} disabled={!canEdit}>
-                  <option value="thang">Lương tháng</option>
-                  <option value="ngay">Lương ngày</option>
-                </select>
+                <PayKindPick initial={person.payKind} disabled={!canEdit} />
                 <input name="base_pay" type="number" min="0" step="1" defaultValue={person.basePay} placeholder="Mức lương" className={field} disabled={!canEdit} />
                 <input name="standard_days" type="number" min="1" max="31" step="1" defaultValue={person.standardDays} placeholder="Ngày công chuẩn" className={field} disabled={!canEdit} />
                 <input name="id_no" defaultValue={person.idNo} placeholder="Số hồ sơ, CCCD" className={field} disabled={!canEdit} />
@@ -198,11 +196,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                 {(person.safety || []).length === 0 ? <p className="mt-2 text-sm text-slate-600">Chưa có giấy khám, thẻ an toàn hoặc đào tạo.</p> : null}
                 {canEditSafety ? (
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm font-medium text-slate-800">Loại giấy
-                      <select name="safety_kind" className={`${field} mt-1`} defaultValue="kham_suc_khoe">
-                        {PERSON_PAPER_KINDS.map((kind) => <option key={kind} value={kind}>{paperKindLabel(kind)}</option>)}
-                      </select>
-                    </label>
+                    <SafetyKindPick />
                     <label className="text-sm font-medium text-slate-800">Số giấy
                       <input name="safety_no" className={`${field} mt-1`} />
                     </label>
@@ -270,4 +264,20 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       )}
     </div>
   );
+}
+
+function PayKindPick({ initial, disabled }: { initial: string; disabled?: boolean }) {
+  const [value, setValue] = useState(initial === "ngay" ? "ngay" : "thang");
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <input type="hidden" name="pay_kind" value={value} />
+      <button type="button" disabled={disabled} className={`btn min-h-12 ${value === "thang" ? "btn-primary" : "btn-secondary"}`} onClick={() => setValue("thang")}>Lương tháng</button>
+      <button type="button" disabled={disabled} className={`btn min-h-12 ${value === "ngay" ? "btn-primary" : "btn-secondary"}`} onClick={() => setValue("ngay")}>Lương ngày</button>
+    </div>
+  );
+}
+
+function SafetyKindPick() {
+  const [value, setValue] = useState<string>(PERSON_PAPER_KINDS[0] || "kham_suc_khoe");
+  return <ChoiceButtons label="Loại giấy" name="safety_kind" value={value} changeLabel="Đổi loại giấy" options={PERSON_PAPER_KINDS.map((kind) => ({ id: kind, label: paperKindLabel(kind) }))} onChange={setValue} />;
 }

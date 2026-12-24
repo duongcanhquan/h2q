@@ -7,11 +7,14 @@ import {
   hideGps,
   monthSummary,
   nextPunch,
+  noteOffered,
+  noteRequired,
   otAction,
+  payDaysFromAttendance,
   reviewCounts,
   shiftClosed,
+  shiftCredit,
   staffDayFromPunches,
-  payDaysFromAttendance,
   staffOvertimeMinutes,
 } from "./staff-clock.ts";
 
@@ -142,6 +145,57 @@ test("chỉ admin hệ thống nhận số mét lệch trên dòng nhân viên",
   const row = { id: "1", gpsFlag: "lech", gpsMeters: 820, gpsAccuracy: 15 };
   assert.deepEqual(hideGps(row, false), { id: "1" });
   assert.deepEqual(hideGps(row, true), row);
+});
+
+test("vào sáng quên tan ca hoặc tan trước 16:30 là nửa ngày", () => {
+  assert.equal(shiftCredit({ start: "07:30", end: "" }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "07:30", end: "16:29" }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "07:30", end: "16:30" }), "Có mặt");
+  assert.equal(shiftCredit({ start: "07:30", end: "17:05" }), "Có mặt");
+  assert.equal(shiftCredit({ start: "", end: "" }), "Vắng");
+  const missing = staffDayFromPunches([{ kind: "vao", at: "07:30", review: "dong_y" }]);
+  assert.equal(missing.status, "Nửa ngày");
+  assert.equal(missing.present, true);
+  assert.equal(missing.missing, true);
+  const early = staffDayFromPunches([
+    { kind: "vao", at: "07:30", review: "dong_y" },
+    { kind: "tan", at: "15:10", review: "dong_y" },
+  ]);
+  assert.equal(early.status, "Nửa ngày");
+  const full = staffDayFromPunches([
+    { kind: "vao", at: "07:28", review: "dong_y" },
+    { kind: "tan", at: "16:30", review: "dong_y" },
+  ]);
+  assert.equal(full.status, "Có mặt");
+});
+
+test("tan ca trước 16:30 bắt buộc ghi chú, trước 17:00 vẫn hiện ô ghi chú", () => {
+  assert.equal(noteRequired("16:29"), true);
+  assert.equal(noteRequired("16:30"), false);
+  assert.equal(noteOffered("16:45"), true);
+  assert.equal(noteOffered("17:00"), false);
+});
+
+test("lương nửa ngày lấy từ trạng thái Nửa ngày", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Nửa ngày", start_time: "07:30", end_time: null, review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.status, "Nửa ngày");
+});
+
+test("lương vẫn nửa ngày khi dòng cũ ghi đủ ca nhưng chưa tan hoặc tan sớm", () => {
+  const missing = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "07:30", end_time: null, review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+  ]);
+  assert.equal(missing[0]?.status, "Nửa ngày");
+  const early = payDaysFromAttendance([
+    { work_date: "2026-12-25", status: "Có mặt", start_time: "07:30", end_time: "15:10", review_status: "dong_y", shift_kind: "ca", source: "ky_su" },
+  ]);
+  assert.equal(early[0]?.status, "Nửa ngày");
+  const edited = payDaysFromAttendance([
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "07:30", end_time: "15:10", review_status: "dong_y", shift_kind: "ca", source: "tu_cham", admin_edit: true },
+  ]);
+  assert.equal(edited[0]?.status, "Có mặt");
 });
 
 test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {

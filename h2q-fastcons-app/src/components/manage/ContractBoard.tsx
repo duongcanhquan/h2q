@@ -8,6 +8,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { id: string; code: string; name: string };
 type Party = { id: string; name: string; tax_code: string | null; phone: string | null };
@@ -102,6 +103,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   async function onOrder(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!order.project_code || !order.subcontractor_id) return setError("Chọn công trình và thầu phụ.");
     try {
       const saved = await post(order);
       if (!saved) return;
@@ -133,14 +135,8 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
           </form>
           <form onSubmit={onOrder} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-2">
             <h3 className="section-title md:col-span-2">Hợp đồng giao thầu</h3>
-            <select className={field} required value={order.project_code} onChange={(e) => setOrder({ ...order, project_code: e.target.value })}>
-              <option value="">Công trình</option>
-              {(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
-            </select>
-            <select className={field} required value={order.subcontractor_id} onChange={(e) => setOrder({ ...order, subcontractor_id: e.target.value })}>
-              <option value="">Thầu phụ</option>
-              {parties.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-            </select>
+            <ChoiceButtons label="Công trình" value={order.project_code} required changeLabel="Đổi công trình" options={(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => ({ id: project.code, label: project.name, hint: project.code }))} onChange={(project_code) => setOrder({ ...order, project_code })} />
+            <ChoiceButtons label="Thầu phụ" value={order.subcontractor_id} required changeLabel="Đổi thầu phụ" options={parties.map((row) => ({ id: row.id, label: row.name }))} onChange={(subcontractor_id) => setOrder({ ...order, subcontractor_id })} />
             <input className={field} placeholder="Số hợp đồng" required value={order.code} onChange={(e) => setOrder({ ...order, code: e.target.value })} />
             <input className={field} placeholder="Tên hợp đồng" required value={order.title} onChange={(e) => setOrder({ ...order, title: e.target.value })} />
             <input className={field} placeholder="% giữ lại" value={order.retention_percent} onChange={(e) => setOrder({ ...order, retention_percent: e.target.value })} />

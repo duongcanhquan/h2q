@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { shiftsOverlap, workShift } from "@/lib/construction/rules";
-import { workerBoardStamp } from "@/lib/construction/staff-clock";
+import { noteRequired, shiftCredit, workerBoardStamp } from "@/lib/construction/staff-clock";
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
 import { loadAccess, requireAnyDuty } from "@/lib/data/people";
 import { projectByCode } from "@/lib/data/registers";
@@ -186,15 +186,19 @@ async function applyMark(supabase: Db, userId: string, projectId: string, body: 
   const workDate = String(body.work_date || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return "Chọn ngày công.";
   if (!body.worker_id) return "Chọn công trình và người.";
+  const closed = await supabase.from("attendance_closes").select("period").eq("period", workDate.slice(0, 7)).maybeSingle();
+  if (closed.data) return "Tháng này đã chốt. Không chấm thêm.";
   const absent = String(body.status || "") === "Vắng";
   const start = String(body.start_time || "").trim();
   const end = String(body.end_time || "").trim();
+  const note = String(body.note || "").trim();
   if (!absent) {
     try {
       workShift(start, end);
     } catch (err) {
       return err instanceof Error ? err.message : "Giờ không hợp lệ.";
     }
+    if (noteRequired(end) && !note) return "Tan ca trước 16:30 cần ghi chú.";
   }
   const workerId = String(body.worker_id);
   const prior = await supabase
@@ -213,10 +217,10 @@ async function applyMark(supabase: Db, userId: string, projectId: string, body: 
   const existing = ((priorRows.data || []) as { id: string; project_id: string; start_time: string | null; end_time: string | null; status: string; source?: string | null; shift_kind?: string | null }[]).filter((row) => workerBoardStamp(row));
   const clock = (value: string | null) => (value ? String(value).slice(0, 5) : "");
   const patch = {
-    status: absent ? "Vắng" : "Có mặt",
+    status: absent ? "Vắng" : shiftCredit({ start, end }),
     start_time: absent ? null : start,
     end_time: absent ? null : end,
-    note: String(body.note || "").trim() || null,
+    note: note || null,
     checked_by: null,
     checked_at: null,
   };

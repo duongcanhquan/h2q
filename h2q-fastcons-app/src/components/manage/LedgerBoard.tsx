@@ -8,6 +8,8 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { GL_ACCOUNTS, debtStatement, GL_TEMPLATES, glMoney, incomeStatement, jobNote, moneyRows, vatLines, vatPosition, type DebtRow, type GlLineInput, type JobRow, type TrialRow } from "@/lib/construction/ledger";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Line = { account: string; partner: string; project: string; debit: string; credit: string; plug?: boolean };
 type Move = { journalId: string; code: string; date: string; description: string; sourceNo: string; imageUrl: string; account: string; partner: string; project: string; debit: number; credit: number; contra: string };
@@ -285,7 +287,7 @@ export function LedgerBoard() {
   }
 
   const journals: { id: string; code: string; date: string; description: string; sourceNo: string; imageUrl: string; rows: Move[] }[] = [];
-  const needle = query.trim().toLowerCase();
+  const needle = foldSearch(query);
   for (const move of moves) {
     let book = journals.find((item) => item.id === move.journalId);
     if (!book) {
@@ -296,7 +298,7 @@ export function LedgerBoard() {
   }
   const visibleJournals = journals.filter((book) => {
     if (!needle) return true;
-    const haystack = [book.code, book.date, book.description, book.sourceNo, ...book.rows.flatMap((row) => [row.account, row.partner, row.project, row.contra])].join(" ").toLowerCase();
+    const haystack = foldSearch([book.code, book.date, book.description, book.sourceNo, ...book.rows.flatMap((row) => [row.account, row.partner, row.project, row.contra])].join(" "));
     return haystack.includes(needle);
   });
   const income = incomeStatement(moves, from, to);
@@ -361,24 +363,28 @@ export function LedgerBoard() {
             <div className="rounded-xl bg-[#FFF7ED] p-3">
               <h2 className="text-sm font-bold text-[#9A3412]">Điền thuế GTGT</h2>
               <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-[8rem_8rem_9rem_8rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <select className="field" value={vatKind} onChange={(event) => setVatKind(event.target.value === "ban" ? "ban" : "mua")}>
-                <option value="mua">Mua vào</option>
-                <option value="ban">Bán ra</option>
-              </select>
-              <select className="field" value={vatMode} onChange={(event) => setVatMode(event.target.value === "gross" ? "gross" : "net")}>
-                <option value="net">Giá chưa thuế</option>
-                <option value="gross">Tổng thanh toán</option>
-              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className={`btn min-h-12 ${vatKind === "mua" ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatKind("mua")}>Mua vào</button>
+                <button type="button" className={`btn min-h-12 ${vatKind === "ban" ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatKind("ban")}>Bán ra</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className={`btn min-h-12 ${vatMode === "net" ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatMode("net")}>Giá chưa thuế</button>
+                <button type="button" className={`btn min-h-12 ${vatMode === "gross" ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatMode("gross")}>Tổng thanh toán</button>
+              </div>
               <input className="field" inputMode="numeric" placeholder="Số tiền" value={vatAmount} onChange={(event) => setVatAmount(event.target.value)} />
-              <select className="field" value={vatRate} onChange={(event) => setVatRate(Number(event.target.value))}>
-                {[0, 5, 8, 10].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
-              </select>
+              <div className="grid grid-cols-4 gap-2">
+                {[0, 5, 8, 10].map((rate) => (
+                  <button key={rate} type="button" className={`btn min-h-12 ${vatRate === rate ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatRate(rate)}>{rate}%</button>
+                ))}
+              </div>
               <input className="field" placeholder="Nhà cung cấp hoặc chủ đầu tư" value={vatPartner} onChange={(event) => setVatPartner(event.target.value)} />
               <ProjectField projects={projects} value={vatProject} onChange={setVatProject} />
               {vatKind === "mua" ? (
-                <select className="field" value={vatBase} onChange={(event) => setVatBase(event.target.value)}>
-                  {["152", "154", "156", "211", "242", "642"].map((code) => <option key={code} value={code}>{code}</option>)}
-                </select>
+                <div className="grid grid-cols-3 gap-2">
+                  {["152", "154", "156", "211", "242", "642"].map((code) => (
+                    <button key={code} type="button" className={`btn min-h-12 ${vatBase === code ? "btn-primary" : "btn-secondary"}`} onClick={() => setVatBase(code)}>{code}</button>
+                  ))}
+                </div>
               ) : null}
               <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={applyVat}>Điền vào bút toán</button>
               </div>
@@ -412,9 +418,7 @@ export function LedgerBoard() {
               {lines.map((line, index) => (
                 <div key={index} className="grid gap-2 rounded-xl p-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_7rem]">
                   <label className="text-xs font-semibold text-slate-500">Tài khoản
-                    <select className="field" value={line.account} onChange={(event) => setLines((rows) => rows.map((item, at) => at === index ? { ...item, account: event.target.value } : item))}>
-                      {GL_ACCOUNTS.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-                    </select>
+                    <ChoiceButtons label="Tài khoản" value={line.account} changeLabel="Đổi tài khoản" options={GL_ACCOUNTS.map((item) => ({ id: item.code, label: item.name, hint: item.code }))} onChange={(account) => setLines((rows) => rows.map((item, at) => at === index ? { ...item, account } : item))} />
                   </label>
                   <label className="text-xs font-semibold text-slate-500">{line.account === "112" ? "Ngân hàng" : "Đối tượng"}
                     <input className="field" placeholder={line.account === "112" ? "Ngân hàng" : "Đối tượng công nợ"} value={line.partner} onChange={(event) => setLines((rows) => rows.map((item, at) => at === index ? { ...item, partner: event.target.value } : item))} />
@@ -482,9 +486,7 @@ export function LedgerBoard() {
 
       {tab === "so-cai" ? (
         <section className="space-y-3">
-          <select className="field max-w-xl" value={account} onChange={(event) => setAccount(event.target.value)}>
-            {GL_ACCOUNTS.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-          </select>
+          <ChoiceButtons label="Tài khoản" value={account} changeLabel="Đổi tài khoản" options={GL_ACCOUNTS.map((item) => ({ id: item.code, label: item.name, hint: item.code }))} onChange={setAccount} />
           <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="bg-[#0F172A] text-left text-white">

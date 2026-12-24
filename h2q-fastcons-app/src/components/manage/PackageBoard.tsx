@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; name: string; budget: number; project_code: string; project_name: string; planned_amount: number };
@@ -47,6 +48,7 @@ export function PackageBoard() {
   async function onCreate(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!form.project_code) return setError("Chọn công trình.");
     const res = await fetch("/api/registers/packages", {
       method: "POST",
       credentials: "include",
@@ -67,10 +69,7 @@ export function PackageBoard() {
       {error ? <ErrorBanner message={error} /> : null}
       {admin ? (
         <form onSubmit={onCreate} className="glass-card grid gap-3 p-4 md:grid-cols-5">
-          <select className={field} required value={form.project_code} onChange={(e) => setForm({ ...form, project_code: e.target.value })}>
-            <option value="">Công trình</option>
-            {projects.map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
-          </select>
+          <ChoiceButtons label="Công trình" value={form.project_code} required changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.code, label: project.name, hint: project.code }))} onChange={(project_code) => setForm({ ...form, project_code })} />
           <input className={field} placeholder="Mã gói" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           <input className={field} placeholder="Tên gói" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className={field} placeholder="Ngân sách" inputMode="decimal" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
@@ -95,16 +94,8 @@ export function PackageBoard() {
           invalidate("/api/registers/packages");
           await reload(true);
         }}>
-          <select className={field} required value={attach.package_id} onChange={(e) => setAttach({ package_id: e.target.value, item_id: "" })}>
-            <option value="">Gói việc</option>
-            {rows.map((row) => <option key={row.id} value={row.id}>{row.project_code} · {row.code}</option>)}
-          </select>
-          <select className={field} required value={attach.item_id} onChange={(e) => setAttach({ ...attach, item_id: e.target.value })}>
-            <option value="">Đầu việc cùng công trình</option>
-            {items.filter((item) => item.project_code === rows.find((row) => row.id === attach.package_id)?.project_code).map((item) => (
-              <option key={item.id} value={item.id}>{item.code} · {item.description}{item.work_package_id ? " · đã gắn" : ""}</option>
-            ))}
-          </select>
+          <ChoiceButtons label="Gói việc" value={attach.package_id} required changeLabel="Đổi gói" options={rows.map((row) => ({ id: row.id, label: row.name, hint: `${row.project_code} · ${row.code}` }))} onChange={(package_id) => setAttach({ package_id, item_id: "" })} />
+          <ChoiceButtons label="Đầu việc cùng công trình" value={attach.item_id} required changeLabel="Đổi đầu việc" options={items.filter((item) => item.project_code === rows.find((row) => row.id === attach.package_id)?.project_code).map((item) => ({ id: item.id, label: item.description, hint: `${item.code}${item.work_package_id ? " · đã gắn" : ""}` }))} onChange={(item_id) => setAttach({ ...attach, item_id })} />
           <button type="submit" className="btn btn-primary text-sm">Gắn vào gói</button>
         </form>
       ) : null}

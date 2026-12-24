@@ -1,10 +1,10 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { SupplyBoard } from "@/components/manage/SupplyBoard";
+import { CatalogDesk } from "@/components/manage/CatalogDesk";
 
 export default function SupplyPage() {
   return (
     <AppShell title="Nhà cung cấp" wide>
-      <SupplyBoard />
+      <CatalogDesk />
     </AppShell>
   );
 }

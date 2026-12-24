@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 import { fileOpenHref } from "@/lib/storage/href";
 
 type Project = { id: string; code: string; name: string; contract_role: string };
@@ -34,6 +35,11 @@ export function ControlBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [jobProject, setJobProject] = useState("");
+  const [jobCrew, setJobCrew] = useState("");
+  const [jobTask, setJobTask] = useState("");
+  const [jobPackage, setJobPackage] = useState("");
+  const [equipProject, setEquipProject] = useState("");
+  const [equipStatus, setEquipStatus] = useState("Sẵn sàng");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -109,20 +115,19 @@ export function ControlBoard() {
                 <b className="block truncate">{project.code}</b>
                 <span className="block truncate text-sm text-slate-600">{project.name}</span>
               </span>
-              <select
-                className="min-h-11 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm"
-                value={project.contract_role || "tong_thau"}
-                disabled={busy}
-                onChange={(event) => {
-                  const previous = project.contract_role || "tong_thau";
-                  const next = event.target.value;
-                  void send({ kind: "role", project_code: project.code, contract_role: next }).then((ok) => {
-                    if (!ok) event.target.value = previous;
-                  });
-                }}
-              >
-                {ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              <span className="grid shrink-0 grid-cols-1 gap-2">
+                {ROLES.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={busy}
+                    className={`btn min-h-12 ${(project.contract_role || "tong_thau") === value ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => void send({ kind: "role", project_code: project.code, contract_role: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
             </label>
           ))}
         </div>
@@ -152,26 +157,18 @@ export function ControlBoard() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const form = event.currentTarget;
-          void send({ kind: "job", project_code: data.get("project_code"), crew_id: data.get("crew_id"), task_id: data.get("task_id"), work_package_id: data.get("work_package_id"), title: data.get("title"), cost: data.get("cost") }).then((ok) => { if (ok) { form.reset(); setJobProject(""); } });
+          if (!jobProject || !jobCrew || !jobTask) {
+            setMessage("Chọn công trình, đội và hạng mục.");
+            return;
+          }
+          void send({ kind: "job", project_code: jobProject, crew_id: jobCrew, task_id: jobTask, work_package_id: jobPackage, title: data.get("title"), cost: data.get("cost") }).then((ok) => { if (ok) { form.reset(); setJobProject(""); setJobCrew(""); setJobTask(""); setJobPackage(""); } });
         }}>
           <h2 className="section-title">Giao gói nhỏ cho đội</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <select name="project_code" required className="field" onChange={(event) => setJobProject(event.target.value)}>
-              <option value="">Công trình</option>
-              {projects.map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
-            </select>
-            <select name="crew_id" required className="field">
-              <option value="">Đội</option>
-              {crews.map((crew) => <option key={crew.id} value={crew.id}>{crew.name}</option>)}
-            </select>
-            <select name="task_id" required className="field">
-              <option value="">Hạng mục</option>
-              {tasks.filter((task) => task.project_code === jobProject).map((task) => <option key={task.id} value={task.id}>{task.code} · {task.subject}</option>)}
-            </select>
-            <select name="work_package_id" className="field">
-              <option value="">Gói việc</option>
-              {packages.filter((item) => item.project_code === jobProject).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-            </select>
+            <ChoiceButtons label="Công trình" value={jobProject} required changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.code, label: project.name, hint: project.code }))} onChange={(code) => { setJobProject(code); setJobTask(""); setJobPackage(""); }} />
+            <ChoiceButtons label="Đội" value={jobCrew} required changeLabel="Đổi đội" options={crews.map((crew) => ({ id: crew.id, label: crew.name }))} onChange={setJobCrew} />
+            <ChoiceButtons label="Hạng mục" value={jobTask} required changeLabel="Đổi hạng mục" options={tasks.filter((task) => task.project_code === jobProject).map((task) => ({ id: task.id, label: task.subject, hint: task.code }))} onChange={setJobTask} />
+            <ChoiceButtons label="Gói việc" value={jobPackage} empty="Không gắn gói" changeLabel="Đổi gói" options={packages.filter((item) => item.project_code === jobProject).map((item) => ({ id: item.id, label: item.name, hint: item.code }))} onChange={setJobPackage} />
             <input name="title" required placeholder="Việc giao, ví dụ đổ bê tông móng" className="field" />
             <input name="cost" type="number" min="0" step="1000" required placeholder="Chi phí giao cho đội" className="field" />
           </div>
@@ -221,20 +218,19 @@ export function ControlBoard() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const form = event.currentTarget;
-          void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_code: data.get("project_code"), status: data.get("status") }).then((ok) => { if (ok) form.reset(); });
+          void send({ kind: "equipment", code: data.get("code"), name: data.get("name"), equipment_kind: data.get("equipment_kind"), project_code: equipProject, status: equipStatus }).then((ok) => { if (ok) { form.reset(); setEquipProject(""); setEquipStatus("Sẵn sàng"); } });
         }}>
           <h2 className="section-title">Thiết bị</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input name="code" required placeholder="Mã" className="field" />
             <input name="name" required placeholder="Tên máy" className="field" />
             <input name="equipment_kind" placeholder="Loại" className="field" />
-            <select name="project_code" className="field">
-              <option value="">Chưa gắn công trình</option>
-              {projects.map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
-            </select>
-            <select name="status" className="field">
-              <option>Sẵn sàng</option><option>Đang dùng</option><option>Bảo dưỡng</option><option>Hỏng</option>
-            </select>
+            <ChoiceButtons label="Công trình" value={equipProject} empty="Chưa gắn công trình" changeLabel="Đổi công trình" options={projects.map((project) => ({ id: project.code, label: project.name, hint: project.code }))} onChange={setEquipProject} />
+            <div className="grid grid-cols-2 gap-2">
+              {["Sẵn sàng", "Đang dùng", "Bảo dưỡng", "Hỏng"].map((status) => (
+                <button key={status} type="button" className={`btn min-h-12 ${equipStatus === status ? "btn-primary" : "btn-secondary"}`} onClick={() => setEquipStatus(status)}>{status}</button>
+              ))}
+            </div>
           </div>
           <button disabled={busy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">Thêm thiết bị</button>
           <ul className="list-rows mt-3 space-y-1 text-sm">
@@ -254,28 +250,27 @@ function WorkerForm({ crews, accounts, workers, busy, onSave }: { crews: Crew[];
   const [photo, setPhoto] = useState("");
   const [accountId, setAccountId] = useState("");
   const [accountName, setAccountName] = useState("");
+  const [workerKind, setWorkerKind] = useState("nhan_cong");
+  const [crewId, setCrewId] = useState("");
   return (
     <form className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const form = event.currentTarget;
-      void onSave({ kind: "worker", full_name: data.get("full_name"), role_title: data.get("role_title"), worker_kind: data.get("worker_kind"), phone: data.get("phone"), crew_id: data.get("crew_id"), profile_id: accountId, photo_url: photo }).then((ok) => {
-        if (ok) { setPhoto(""); setAccountId(""); setAccountName(""); form.reset(); }
+      void onSave({ kind: "worker", full_name: data.get("full_name"), role_title: data.get("role_title"), worker_kind: workerKind, phone: data.get("phone"), crew_id: crewId, profile_id: accountId, photo_url: photo }).then((ok) => {
+        if (ok) { setPhoto(""); setAccountId(""); setAccountName(""); setWorkerKind("nhan_cong"); setCrewId(""); form.reset(); }
       });
     }}>
       <h2 className="section-title">Nhân sự hiện trường</h2>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <input name="full_name" required placeholder="Họ tên" className="field" />
-        <select name="worker_kind" className="field" defaultValue="nhan_cong">
-          <option value="nhan_cong">Nhân công</option>
-          <option value="ky_su">Kỹ sư</option>
-        </select>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className={`btn min-h-12 ${workerKind === "nhan_cong" ? "btn-primary" : "btn-secondary"}`} onClick={() => setWorkerKind("nhan_cong")}>Nhân công</button>
+          <button type="button" className={`btn min-h-12 ${workerKind === "ky_su" ? "btn-primary" : "btn-secondary"}`} onClick={() => setWorkerKind("ky_su")}>Kỹ sư</button>
+        </div>
         <input name="role_title" placeholder="Việc làm, ví dụ thợ hàn" className="field" />
         <input name="phone" placeholder="Điện thoại" className="field" />
-        <select name="crew_id" className="field">
-          <option value="">Chưa vào đội</option>
-          {crews.map((crew) => <option key={crew.id} value={crew.id}>{crew.name}</option>)}
-        </select>
+        <ChoiceButtons label="Đội" value={crewId} empty="Chưa vào đội" changeLabel="Đổi đội" options={crews.map((crew) => ({ id: crew.id, label: crew.name }))} onChange={setCrewId} />
         <div className="sm:col-span-2">
           <LookupField
             label="Tài khoản đăng nhập"

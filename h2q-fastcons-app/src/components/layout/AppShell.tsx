@@ -50,7 +50,7 @@ const PREFETCH: Record<string, string[]> = {
   "/control": ["/api/registers/control"],
   "/people": ["/api/payroll", "/api/auth/session"],
   "/gate": ["/api/papers", "/api/auth/session"],
-  "/supply": ["/api/registers/supply"],
+  "/supply": ["/api/registers/catalog"],
   "/stock": ["/api/registers/stock"],
   "/cash": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/letters": ["/api/projects?all=1&lite=1", "/api/auth/session"],
@@ -92,6 +92,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/directory", label: "Kho dữ liệu", icon: Building2 },
       { href: "/stock", label: "Kho", icon: Warehouse },
+      { href: "/supply", label: "Nhà cung cấp", icon: Warehouse },
+      { href: "/quotes", label: "Báo giá mua", icon: Warehouse },
     ],
   },
   {
@@ -553,7 +555,7 @@ export function AppShell({
         </header>
 
         <main
-          className="w-full min-w-0 flex-1 px-3 py-4 !pr-12 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
+          className="w-full min-w-0 flex-1 px-3 py-4 !pr-12 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
         >
           {error ? (
             <div className="mb-4">
@@ -603,7 +605,7 @@ export function AppShell({
         </main>
 
         <nav className="phone-bar glass-bar fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Điều hướng chính">
-          <div className="flex h-14 w-full items-stretch">
+          <div className="flex min-h-16 w-full items-stretch">
             {PHONE_TABS.filter((item) => !accessReady || canOpenPath(role, duties, item.href)).map((item) => {
               const Icon = item.icon;
               const active = phoneTabOn(pathname, item.href);

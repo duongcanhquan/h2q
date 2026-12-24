@@ -7,6 +7,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, PhotoReview, prepareImage } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, PeoplePicker, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Focus =
   | { kind: "finding"; id: string }
@@ -376,11 +377,7 @@ function FindingCard({
           <summary className="cursor-pointer font-semibold">Mô tả, khu vực, cách xử lý</summary>
           <div className="mt-2 space-y-2">
             {areas.length > 1 ? (
-              <label className="block space-y-1">Khu vực
-                <select className="field" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-                  {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
-                </select>
-              </label>
+              <ChoiceButtons label="Khu vực" value={areaId} changeLabel="Đổi khu vực" options={areas.map((area) => ({ id: area.id, label: area.name }))} onChange={setAreaId} />
             ) : null}
             <label className="block space-y-1">Mô tả<input className="field" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
             <label className="block space-y-1">Cách xử lý<textarea className="field min-h-16" value={method} onChange={(e) => setMethod(e.target.value)} /></label>

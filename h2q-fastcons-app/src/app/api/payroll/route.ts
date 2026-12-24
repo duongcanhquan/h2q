@@ -4,7 +4,7 @@ import { requireAnyDuty } from "@/lib/data/people";
 import { assertJournal } from "@/lib/construction/ledger";
 import { payrollDate, payrollFor, payrollJournal, type PayTerms, type WorkDay } from "@/lib/construction/payroll";
 import { canEditPersonPapers, canSeePayrollSafety, inferPaperKind, isPersonPaperKind, keepPaperFile, paperKindLabel, pickPaperForKind } from "@/lib/construction/papers";
-import { payDaysFromAttendance } from "@/lib/construction/staff-clock";
+import { payDaysFromAttendance, shiftCredit } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh, workShift } from "@/lib/construction/rules";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -16,7 +16,7 @@ type Worker = { id: string; full_name: string; role_title: string | null; phone:
 type Terms = { worker_id: string; pay_kind: string; base_pay: number; standard_days: number; ot_weekday: number; ot_weekend: number; id_no: string | null; started_on: string | null; dossier_note: string | null; born_on?: string | null; address?: string | null; emergency_name?: string | null; emergency_phone?: string | null };
 type SafetyRow = { id: string; worker_id: string; title: string; issued_on: string | null; expires_on: string | null; note: string | null; kind?: string | null; paper_no?: string | null; file_url?: string | null };
 type Adjust = { worker_id: string; bonus: number; deduction: number; note: string | null };
-type Stamp = { work_date: string; worker_id: string; status: string; start_time: string | null; end_time: string | null; review_status?: string | null; shift_kind?: string | null; source?: string | null };
+type Stamp = { work_date: string; worker_id: string; status: string; start_time: string | null; end_time: string | null; review_status?: string | null; shift_kind?: string | null; source?: string | null; admin_edit?: boolean | null };
 
 function missing(message: string) {
   return /schema cache|does not exist|pay_terms|pay_adjustments|pay_posts/i.test(message);
@@ -98,7 +98,7 @@ function daysOf(rows: Stamp[]): WorkDay[] {
         overtimeMinutes = 0;
       }
     }
-    return { date: row.work_date, status: row.status, overtimeMinutes };
+    return { date: row.work_date, status: row.status === "Vắng" ? "Vắng" : shiftCredit({ start: row.start_time ? String(row.start_time).slice(0, 5) : "", end: row.end_time ? String(row.end_time).slice(0, 5) : "" }), overtimeMinutes };
   });
 }
 
@@ -112,7 +112,7 @@ export async function GET(request: Request) {
   const [workers, terms, stamps, adjustments, posted, safety] = await Promise.all([
     gate.supabase.from("workers").select("id, full_name, role_title, phone").order("full_name"),
     gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note, born_on, address, emergency_name, emergency_phone"),
-    gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time, review_status, shift_kind, source").gte("work_date", from).lte("work_date", to),
+    gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time, review_status, shift_kind, source, admin_edit").gte("work_date", from).lte("work_date", to),
     gate.supabase.from("pay_adjustments").select("worker_id, bonus, deduction, note").eq("period", period),
     gate.supabase.from("pay_posts").select("journal_code, amount").eq("period", period).maybeSingle(),
     gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note, kind, paper_no, file_url").order("expires_on"),
@@ -125,9 +125,12 @@ export async function GET(request: Request) {
     : terms;
   if (workers.error) return jsonError(workers.error.message, 400);
   if (termRows.error) return jsonError(missing(termRows.error.message) ? "Chưa chạy file SQL lương trên Supabase." : termRows.error.message, 400);
-  const stampRows = stamps.error && /review_status|shift_kind|source|schema cache|column/i.test(stamps.error.message)
-    ? await gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time").gte("work_date", from).lte("work_date", to)
+  const stampNoEdit = stamps.error && /admin_edit|schema cache|column/i.test(stamps.error.message)
+    ? await gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time, review_status, shift_kind, source").gte("work_date", from).lte("work_date", to)
     : stamps;
+  const stampRows = stampNoEdit.error && /review_status|shift_kind|source|schema cache|column/i.test(stampNoEdit.error.message)
+    ? await gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time").gte("work_date", from).lte("work_date", to)
+    : stampNoEdit;
   if (stampRows.error) return jsonError(stampRows.error.message, 400);
   if (adjustments.error) return jsonError(missing(adjustments.error.message) ? "Chưa chạy file SQL lương trên Supabase." : adjustments.error.message, 400);
   const papers = safetyRows.error ? [] : (safetyRows.data || []) as SafetyRow[];

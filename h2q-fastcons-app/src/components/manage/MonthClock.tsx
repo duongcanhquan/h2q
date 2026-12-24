@@ -7,6 +7,7 @@ type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: 
 type Row = {
   id: string;
   group: "nhan_vien" | "cong_nhan";
+  worker_id: string;
   worker_name: string;
   project_id: string;
   project_name: string;
@@ -17,12 +18,16 @@ type Row = {
   ot_end: string;
   ot_minutes: number;
   missing: boolean;
+  status?: string;
+  note?: string;
+  attendance_id?: string;
   review: string;
   punches: Punch[];
 };
 type Pack = {
   closed: boolean;
   canVeto: boolean;
+  canEdit: boolean;
   seeGps: boolean;
   summary: { people: number; days: number; missing: number; otHours: number; vetoed: number };
   rows: Row[];
@@ -45,6 +50,7 @@ export function MonthClock() {
   const [pack, setPack] = useState<Pack | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   async function load() {
     const params = new URLSearchParams({ period, project, q: query, status, group: tab === "tong" ? "" : tab });
@@ -65,6 +71,7 @@ export function MonthClock() {
   const rows = pack?.rows || [];
   const staffRows = useMemo(() => rows.filter((row) => row.group === "nhan_vien"), [rows]);
   const workerRows = useMemo(() => rows.filter((row) => row.group === "cong_nhan"), [rows]);
+  const canEdit = Boolean(pack?.canEdit) && !pack?.closed;
 
   async function veto(payload: Record<string, string>) {
     setBusy(true);
@@ -106,24 +113,47 @@ export function MonthClock() {
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       <div className="flex flex-wrap gap-2">
         {TABS.map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setTab(id)} className={`btn min-h-11 ${tab === id ? "btn-primary" : "btn-secondary"}`}>{label}</button>
+          <button key={id} type="button" onClick={() => setTab(id)} className={`btn min-h-12 min-w-[6.5rem] flex-1 ${tab === id ? "btn-primary" : "btn-secondary"}`}>{label}</button>
         ))}
       </div>
-      <div className="grid gap-2 sm:grid-cols-4">
-        <input type="month" className="field" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng" />
-        <select className="field" value={project} onChange={(event) => setProject(event.target.value)} aria-label="Nhà máy">
-          <option value="">Mọi nhà máy</option>
-          {(pack?.projects || []).map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-        </select>
-        <input className="field" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên" aria-label="Tìm tên" />
-        <select className="field" value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Tình trạng">
-          <option value="">Mọi tình trạng</option>
-          <option value="thieu">Thiếu chấm</option>
-          <option value="tang_ca">Có tăng ca</option>
-          <option value="phu_quyet">Có phủ quyết</option>
-          {pack?.seeGps ? <option value="lech">Lệch hoặc nghi ảo</option> : null}
-        </select>
-      </div>
+      <label className="block">
+        <span className="field-label">Tháng</span>
+        <input type="month" className="field mt-1 min-h-12" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng" />
+      </label>
+      <label className="block">
+        <span className="field-label">Tìm tên</span>
+        <input className="field mt-1 min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Tìm tên" />
+      </label>
+      <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => setFilterOpen((open) => !open)}>
+        {filterOpen ? "Xong lọc" : "Lọc nhà máy và tình trạng"}
+      </button>
+      {filterOpen ? (
+        <>
+          <section className="space-y-2">
+            <p className="field-label">Nhà máy</p>
+            <div className="grid gap-2">
+              <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi nhà máy</button>
+              {(pack?.projects || []).map((site) => (
+                <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
+              ))}
+            </div>
+          </section>
+          <section className="space-y-2">
+            <p className="field-label">Tình trạng</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ["", "Mọi tình trạng"],
+                ["thieu", "Thiếu chấm"],
+                ["tang_ca", "Có tăng ca"],
+                ["phu_quyet", "Có phủ quyết"],
+                ...(pack?.seeGps ? [["lech", "Lệch hoặc nghi ảo"] as const] : []),
+              ].map(([id, label]) => (
+                <button key={id || "all"} type="button" className={`btn min-h-12 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
       {pack ? (
         <div className="grid gap-2 sm:grid-cols-5">
           <Stat label="Người" value={pack.summary.people} />
@@ -134,11 +164,11 @@ export function MonthClock() {
         </div>
       ) : null}
       {pack?.closed ? <p className="text-sm text-slate-600">Tháng này đã chốt.</p> : (
-        <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
+        <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
       )}
-      {tab === "tong" ? <DayTable rows={rows} seeGps={Boolean(pack?.seeGps)} /> : null}
-      {tab === "nhan_vien" ? <StaffTable rows={staffRows} seeGps={Boolean(pack?.seeGps)} canVeto={Boolean(pack?.canVeto) && !pack?.closed} busy={busy} onVeto={veto} /> : null}
-      {tab === "cong_nhan" ? <WorkerTable rows={workerRows} canVeto={Boolean(pack?.canVeto) && !pack?.closed} busy={busy} onVeto={veto} /> : null}
+      {tab === "tong" ? <DayTable rows={rows} seeGps={Boolean(pack?.seeGps)} canEdit={canEdit} busy={busy} onSave={veto} /> : null}
+      {tab === "nhan_vien" ? <StaffTable rows={staffRows} seeGps={Boolean(pack?.seeGps)} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} /> : null}
+      {tab === "cong_nhan" ? <WorkerTable rows={workerRows} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} /> : null}
     </div>
   );
 }
@@ -152,61 +182,143 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function DayTable({ rows, seeGps }: { rows: Row[]; seeGps: boolean }) {
+function statusLabel(status?: string) {
+  if (status === "Nửa ngày") return "Nửa ca";
+  if (status === "Có mặt") return "Đủ ca";
+  return status || "";
+}
+
+function DayTable({ rows, seeGps, canEdit, busy, onSave }: { rows: Row[]; seeGps: boolean; canEdit: boolean; busy: boolean; onSave: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Tháng này chưa có dòng chấm.</p>;
   return (
     <ul className="list-rows space-y-2">
       {rows.map((row) => (
-        <li key={row.id} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+        <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
           <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}</p>
-          <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"} · {row.start || "—"}–{row.end || "—"}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
+          <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
+          {row.note ? <p className="text-slate-600">{row.note}</p> : null}
           {seeGps && row.punches.length ? <p className="text-slate-600">{row.punches.map((punch) => punch.gpsLabel).filter(Boolean).join(" · ")}</p> : null}
+          {canEdit ? <EditDay row={row} busy={busy} onSave={onSave} /> : null}
         </li>
       ))}
     </ul>
   );
 }
 
-function StaffTable({ rows, seeGps, canVeto, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
+function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên tự chấm trong tháng này.</p>;
   return (
     <ul className="list-rows space-y-2">
       {rows.map((row) => (
         <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
           <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date} · {row.project_name}</p>
+          <p className="text-sm text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"} · {statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</p>
+          {row.note ? <p className="text-sm text-slate-600">{row.note}</p> : null}
           {row.punches.map((punch) => (
             <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span>{labelOf(punch.kind)} {punch.at}</span>
               <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
               {seeGps ? <span className="text-slate-600">{punch.gpsLabel || "Thiếu vị trí"}</span> : null}
               {canVeto ? (
-                <button type="button" className="btn btn-secondary min-h-11 px-3" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
                   {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
                 </button>
               ) : null}
             </div>
           ))}
+          {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
         </li>
       ))}
     </ul>
   );
 }
 
-function WorkerTable({ rows, canVeto, busy, onVeto }: { rows: Row[]; canVeto: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
+function WorkerTable({ rows, canVeto, canEdit, busy, onVeto }: { rows: Row[]; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có công nhân được chấm trong tháng này.</p>;
   return (
     <ul className="list-rows space-y-2">
       {rows.map((row) => (
-        <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-          <span className="min-w-0 flex-1">{row.worker_name} · {row.work_date} · {row.start || "—"}–{row.end || "—"} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-          {canVeto ? (
-            <button type="button" className="btn btn-secondary min-h-11 px-3" disabled={busy} onClick={() => void onVeto({ attendance_id: row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-              {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-            </button>
-          ) : null}
+        <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1">{row.worker_name} · {row.work_date} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
+            {canVeto ? (
+              <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+              </button>
+            ) : null}
+          </div>
+          {row.note ? <p className="text-slate-600">{row.note}</p> : null}
+          {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payload: Record<string, string>) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(row.start);
+  const [end, setEnd] = useState(row.end);
+  const [status, setStatus] = useState(row.status || "Nửa ngày");
+  const [note, setNote] = useState(row.note || "");
+
+  useEffect(() => {
+    setStart(row.start);
+    setEnd(row.end);
+    setStatus(row.status || "Nửa ngày");
+    setNote(row.note || "");
+  }, [row.start, row.end, row.status, row.note]);
+
+  const payload = {
+    attendance_id: row.attendance_id || (row.group === "cong_nhan" ? row.id : ""),
+    worker_id: row.worker_id,
+    project_id: row.project_id,
+    work_date: row.work_date,
+    start,
+    end,
+    status,
+    note,
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {row.status === "Nửa ngày" ? (
+          <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void onSave({ ...payload, kind: "credit", status: "Có mặt" })}>
+            Chấm đúng công
+          </button>
+        ) : null}
+        <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => setOpen((value) => !value)}>
+          {open ? "Đóng sửa" : "Sửa công"}
+        </button>
+      </div>
+      {open ? (
+        <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block">
+              <span className="field-label">Giờ vào</span>
+              <input type="time" className="field mt-1 min-h-12" value={start} onChange={(event) => setStart(event.target.value)} aria-label="Giờ vào" />
+            </label>
+            <label className="block">
+              <span className="field-label">Giờ ra</span>
+              <input type="time" className="field mt-1 min-h-12" value={end} onChange={(event) => setEnd(event.target.value)} aria-label="Giờ ra" />
+            </label>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[["Có mặt", "Đủ ca"], ["Nửa ngày", "Nửa ca"], ["Vắng", "Vắng"]].map(([id, label]) => (
+              <button key={id} type="button" className={`btn min-h-12 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
+            ))}
+          </div>
+          <label className="block">
+            <span className="field-label">Ghi chú</span>
+            <textarea className="field mt-1 min-h-16 text-base" value={note} onChange={(event) => setNote(event.target.value)} aria-label="Ghi chú sửa công" />
+          </label>
+          <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void onSave({ ...payload, kind: "edit" })}>
+            Lưu sửa công
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

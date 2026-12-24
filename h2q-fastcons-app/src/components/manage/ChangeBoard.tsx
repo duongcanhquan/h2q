@@ -8,6 +8,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; title: string; reason: string | null; decision_note: string | null; amount: number; status: string; project_code: string; project_name: string };
@@ -46,6 +47,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
   async function onCreate(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!form.project_code) return setError("Chọn công trình.");
     const res = await fetch("/api/registers/changes", {
       method: "POST",
       credentials: "include",
@@ -88,10 +90,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
       ) : null}
       {admin ? (
         <form onSubmit={onCreate} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 md:grid-cols-5">
-          <select className={field} required value={form.project_code} onChange={(e) => setForm({ ...form, project_code: e.target.value })}>
-            <option value="">Công trình</option>
-            {(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => <option key={project.id} value={project.code}>{project.code}</option>)}
-          </select>
+          <ChoiceButtons label="Công trình" value={form.project_code} required changeLabel="Đổi công trình" options={(projectCode ? projects.filter((project) => project.code === projectCode) : projects).map((project) => ({ id: project.code, label: project.name, hint: project.code }))} onChange={(project_code) => setForm({ ...form, project_code })} />
           <input className={field} placeholder="Mã PS" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           <input className={field} placeholder="Tên phát sinh" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <input className={field} placeholder="Lý do" required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
@@ -120,13 +119,13 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
                 <td className="px-3 py-3" data-label="Trạng thái">
                   {STATUS[row.status] || row.status}
                   {admin && row.status === "Draft" ? (
-                    <button type="button" className="ml-3 font-semibold text-amber-700" onClick={() => void setStatus(row.id, "Submitted")}>Trình</button>
+                      <button type="button" className="btn btn-secondary mt-2 min-h-12" onClick={() => void setStatus(row.id, "Submitted")}>Trình</button>
                   ) : null}
                   {admin && row.status === "Submitted" ? (
                     <span className="mt-2 flex flex-wrap items-center gap-2">
-                      <button type="button" className="font-semibold text-amber-700" onClick={() => void setStatus(row.id, "Approved")}>Duyệt</button>
-                      <input className="min-h-9 rounded-lg border px-2 text-xs" placeholder="Lý do từ chối" value={notes[row.id] || ""} onChange={(event) => setNotes({ ...notes, [row.id]: event.target.value })} />
-                      <button type="button" className="font-semibold text-red-700" onClick={() => void setStatus(row.id, "Rejected", notes[row.id] || "")}>Từ chối</button>
+                      <button type="button" className="btn btn-secondary min-h-12" onClick={() => void setStatus(row.id, "Approved")}>Duyệt</button>
+                      <input className="field min-h-12" placeholder="Lý do từ chối" value={notes[row.id] || ""} onChange={(event) => setNotes({ ...notes, [row.id]: event.target.value })} />
+                      <button type="button" className="btn btn-secondary min-h-12" onClick={() => void setStatus(row.id, "Rejected", notes[row.id] || "")}>Từ chối</button>
                     </span>
                   ) : null}
                 </td>

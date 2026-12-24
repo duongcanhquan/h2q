@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getJson, invalidate } from "@/lib/api/cache";
 import {
   MACHINE_PAPER_KINDS,
@@ -15,6 +15,7 @@ import { PaperCapture } from "@/components/manage/PaperCapture";
 import { fileOpenHref } from "@/lib/storage/href";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Spinner } from "@/components/ui/Spinner";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { id: string; code: string; name: string };
 type Track = { kind: string; status: string };
@@ -59,6 +60,9 @@ export function GateBoard() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Record<string, string>>({});
+  const [pickWorker, setPickWorker] = useState("");
+  const [pickMachine, setPickMachine] = useState("");
+  const [pickDayMachine, setPickDayMachine] = useState("");
 
   async function load(nextCode = code, nextDate = date, force = false) {
     setLoading(true);
@@ -145,20 +149,18 @@ export function GateBoard() {
 
   return (
     <div className="space-y-4">
-      <form className="grid gap-3 sm:grid-cols-[1fr_12rem_auto]" onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        void load(code, date, true);
-      }}>
-        <label className="text-sm font-medium text-slate-800">Công trình
-          <select className={`${field} mt-1`} value={code} onChange={(event) => { setCode(event.target.value); void load(event.target.value, date, true); }}>
-            {projects.map((project) => <option key={project.id} value={project.code}>{project.code} · {project.name}</option>)}
-          </select>
-        </label>
+      <div className="grid gap-3">
+        <ChoiceButtons
+          label="Công trình"
+          value={code}
+          changeLabel="Đổi công trình"
+          options={projects.map((project) => ({ id: project.code, label: project.name, hint: project.code }))}
+          onChange={(next) => { setCode(next); void load(next, date, true); }}
+        />
         <label className="text-sm font-medium text-slate-800">Ngày
-          <input type="date" className={`${field} mt-1`} value={date} onChange={(event) => { setDate(event.target.value); void load(code, event.target.value, true); }} />
+          <input type="date" className={`${field} mt-1 min-h-12`} value={date} onChange={(event) => { setDate(event.target.value); void load(code, event.target.value, true); }} />
         </label>
-        <button type="submit" className="btn btn-primary self-end">Xem</button>
-      </form>
+      </div>
       <div role="tablist" aria-label="Phần hồ sơ vào cổng" className="desk-tabs ledger-tabs">
         {([["theo-doi", "Theo dõi"], ["vao-cong", "Vào cổng"], ["theo-ngay", "Theo ngày"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "is-on" : ""} onClick={() => setTab(id)}>{label}</button>
@@ -249,17 +251,13 @@ export function GateBoard() {
             ))}
             {people.length === 0 ? <p className="mt-2 text-sm text-slate-700">Chưa có người trong danh sách.</p> : null}
             {canEditGate ? (
-              <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]" onSubmit={(event) => {
+              <form className="mt-4 grid gap-2" onSubmit={(event) => {
                 event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                void send({ kind: "gate_person", worker_id: data.get("worker_id") }, "Đã thêm người.");
+                if (!pickWorker) return;
+                void send({ kind: "gate_person", worker_id: pickWorker }, "Đã thêm người.").then((ok) => { if (ok) setPickWorker(""); });
               }}>
-                <label className="text-sm font-medium text-slate-800">Thêm người
-                  <select name="worker_id" className={`${field} mt-1`}>
-                    {allPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                  </select>
-                </label>
-                <button disabled={busy} className="btn btn-secondary self-end">Thêm người</button>
+                <ChoiceButtons label="Thêm người" value={pickWorker} changeLabel="Đổi người" options={allPeople.map((person) => ({ id: person.id, label: person.name }))} onChange={setPickWorker} />
+                <button disabled={busy || !pickWorker} className="btn btn-secondary min-h-12">Thêm người</button>
               </form>
             ) : null}
           </section>
@@ -297,17 +295,13 @@ export function GateBoard() {
             ))}
             {machines.length === 0 ? <p className="mt-2 text-sm text-slate-700">Chưa có máy trong danh sách.</p> : null}
             {canEditGate ? (
-              <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]" onSubmit={(event) => {
+              <form className="mt-4 grid gap-2" onSubmit={(event) => {
                 event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                void send({ kind: "gate_machine", equipment_id: data.get("equipment_id") }, "Đã thêm máy.");
+                if (!pickMachine) return;
+                void send({ kind: "gate_machine", equipment_id: pickMachine }, "Đã thêm máy.").then((ok) => { if (ok) setPickMachine(""); });
               }}>
-                <label className="text-sm font-medium text-slate-800">Thêm máy
-                  <select name="equipment_id" className={`${field} mt-1`}>
-                    {allMachines.map((machine) => <option key={machine.id} value={machine.id}>{machine.code} · {machine.name}</option>)}
-                  </select>
-                </label>
-                <button disabled={busy} className="btn btn-secondary self-end">Thêm máy</button>
+                <ChoiceButtons label="Thêm máy" value={pickMachine} changeLabel="Đổi máy" options={allMachines.map((machine) => ({ id: machine.id, label: machine.name, hint: machine.code }))} onChange={setPickMachine} />
+                <button disabled={busy || !pickMachine} className="btn btn-secondary min-h-12">Thêm máy</button>
               </form>
             ) : null}
           </section>
@@ -373,17 +367,13 @@ export function GateBoard() {
               </div>
             ))}
             {canEditGate ? (
-              <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]" onSubmit={(event) => {
+              <form className="mt-4 grid gap-2" onSubmit={(event) => {
                 event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                void send({ kind: "day_vehicle", equipment_id: data.get("equipment_id") }, "Đã thêm xe trong ngày.");
+                if (!pickDayMachine) return;
+                void send({ kind: "day_vehicle", equipment_id: pickDayMachine }, "Đã thêm xe trong ngày.").then((ok) => { if (ok) setPickDayMachine(""); });
               }}>
-                <label className="text-sm font-medium text-slate-800">Thêm xe
-                  <select name="equipment_id" className={`${field} mt-1`}>
-                    {allMachines.map((machine) => <option key={machine.id} value={machine.id}>{machine.code} · {machine.name}</option>)}
-                  </select>
-                </label>
-                <button disabled={busy} className="btn btn-secondary self-end">Thêm xe trong ngày</button>
+                <ChoiceButtons label="Thêm xe" value={pickDayMachine} changeLabel="Đổi xe" options={allMachines.map((machine) => ({ id: machine.id, label: machine.name, hint: machine.code }))} onChange={setPickDayMachine} />
+                <button disabled={busy || !pickDayMachine} className="btn btn-secondary min-h-12">Thêm xe trong ngày</button>
               </form>
             ) : null}
           </section>
@@ -438,22 +428,21 @@ function PaperForm({
   onFile: (url: string) => void;
   onSubmit: (payload: Record<string, string>) => void;
 }) {
+  const [paperKind, setPaperKind] = useState(kinds[0] || "");
   return (
     <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       onSubmit({
-        paper_kind: String(data.get("paper_kind") || ""),
+        paper_kind: paperKind,
         paper_no: String(data.get("paper_no") || ""),
         issued_on: String(data.get("issued_on") || ""),
         expires_on: String(data.get("expires_on") || ""),
       });
     }}>
-      <label className="text-sm font-medium text-slate-800">Loại giấy
-        <select name="paper_kind" className={`${field} mt-1`} defaultValue={kinds[0]}>
-          {kinds.map((kind) => <option key={kind} value={kind}>{paperKindLabel(kind)}</option>)}
-        </select>
-      </label>
+      <div className="sm:col-span-2">
+        <ChoiceButtons label="Loại giấy" value={paperKind} changeLabel="Đổi loại giấy" options={kinds.map((kind) => ({ id: kind, label: paperKindLabel(kind) }))} onChange={setPaperKind} />
+      </div>
       <label className="text-sm font-medium text-slate-800">Số giấy
         <input name="paper_no" className={`${field} mt-1`} />
       </label>

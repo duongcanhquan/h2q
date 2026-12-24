@@ -8,6 +8,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { fileOpenHref } from "@/lib/storage/href";
 import { letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { name: string; project_name?: string };
 type Letter = {
@@ -39,6 +40,7 @@ export function LetterBoard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [projectCode, setProjectCode] = useState("");
 
   async function load(nextDirection = direction, nextYear = year) {
     const [list, session, letters] = await Promise.all([
@@ -232,14 +234,7 @@ export function LetterBoard() {
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Công trình</span>
-            <select className="field" name="projectCode" defaultValue="">
-              <option value="">Không gắn công trình</option>
-              {projects.map((row) => (
-                <option key={row.name} value={row.name}>
-                  {row.project_name || row.name}
-                </option>
-              ))}
-            </select>
+            <ChoiceButtons label="Công trình" name="projectCode" value={projectCode} empty="Không gắn công trình" changeLabel="Đổi công trình" options={projects.map((row) => ({ id: row.name, label: row.project_name || row.name, hint: row.name }))} onChange={setProjectCode} />
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Tệp</span>

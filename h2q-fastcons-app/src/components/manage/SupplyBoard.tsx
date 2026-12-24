@@ -7,6 +7,7 @@ import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Supplier = { id: string; name: string; tax_code: string | null; phone: string | null; trade: string | null };
 type Price = { id: string; name: string; unit: string | null; price: number; effective_on: string; supplier_name: string };
@@ -98,6 +99,7 @@ export function SupplyBoard() {
   async function onUse(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!use.project_code || !use.material_price_id) return setError("Chọn công trình và nguyên liệu.");
     try { if (await post({ kind: "use", ...use })) setUse({ ...use, planned_qty: "", used_qty: "" }); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Không lưu được kiểm soát."); }
   }
@@ -119,10 +121,7 @@ export function SupplyBoard() {
           </form>
           <form onSubmit={onPrice} className="grid gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
             <h2 className="section-title">Giá nguyên liệu</h2>
-            <select className={field} value={price.supplier_id} onChange={(e) => setPrice({ ...price, supplier_id: e.target.value })}>
-              <option value="">Nhà cung cấp</option>
-              {suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-            </select>
+            <ChoiceButtons label="Nhà cung cấp" value={price.supplier_id} empty="Chưa chọn nhà" changeLabel="Đổi nhà" options={suppliers.map((row) => ({ id: row.id, label: row.name }))} onChange={(supplier_id) => setPrice({ ...price, supplier_id })} />
             <input className={field} required placeholder="Tên nguyên liệu" value={price.name} onChange={(e) => setPrice({ ...price, name: e.target.value })} />
             <input className={field} placeholder="Đơn vị" value={price.unit} onChange={(e) => setPrice({ ...price, unit: e.target.value })} />
             <input className={field} required placeholder="Đơn giá" value={price.price} onChange={(e) => setPrice({ ...price, price: e.target.value })} />
@@ -131,18 +130,9 @@ export function SupplyBoard() {
           </form>
           <form onSubmit={onUse} className="grid gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
             <h2 className="section-title">Định mức cho phép</h2>
-            <select className={field} required value={use.project_code} onChange={(e) => setUse({ ...use, project_code: e.target.value, task_id: "" })}>
-              <option value="">Công trình</option>
-              {projects.map((row) => <option key={row.code} value={row.code}>{row.code} · {row.name}</option>)}
-            </select>
-            <select className={field} value={use.task_id} onChange={(e) => setUse({ ...use, task_id: e.target.value })}>
-              <option value="">Hạng mục</option>
-              {tasks.filter((task) => task.project_code === use.project_code).map((task) => <option key={task.id} value={task.id}>{task.code} · {task.subject}</option>)}
-            </select>
-            <select className={field} required value={use.material_price_id} onChange={(e) => setUse({ ...use, material_price_id: e.target.value })}>
-              <option value="">Nguyên liệu</option>
-              {prices.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-            </select>
+            <ChoiceButtons label="Công trình" value={use.project_code} required changeLabel="Đổi công trình" options={projects.map((row) => ({ id: row.code, label: row.name, hint: row.code }))} onChange={(project_code) => setUse({ ...use, project_code, task_id: "" })} />
+            <ChoiceButtons label="Hạng mục" value={use.task_id} empty="Không gắn hạng mục" changeLabel="Đổi hạng mục" options={tasks.filter((task) => task.project_code === use.project_code).map((task) => ({ id: task.id, label: task.subject, hint: task.code }))} onChange={(task_id) => setUse({ ...use, task_id })} />
+            <ChoiceButtons label="Nguyên liệu" value={use.material_price_id} required changeLabel="Đổi nguyên liệu" options={prices.map((row) => ({ id: row.id, label: row.name }))} onChange={(material_price_id) => setUse({ ...use, material_price_id })} />
             <input className={field} placeholder="Số lượng được phép" value={use.planned_qty} onChange={(e) => setUse({ ...use, planned_qty: e.target.value })} />
             <button className="min-h-11 rounded-xl bg-stone-900 font-medium text-white shadow-none">Ghi định mức</button>
           </form>

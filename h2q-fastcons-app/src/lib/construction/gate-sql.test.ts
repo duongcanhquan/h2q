@@ -45,6 +45,32 @@ test("file chấm nhân viên tạo bảng lần chấm trước quyền đọc 
   assert.match(text, /workers_read_own/);
 });
 
+test("file sổ khảo giá tạo bảng trước quyền đọc ghi", () => {
+  const text = sql("20261224110000_supplier_catalog.sql");
+  const groupsAt = text.indexOf("create table if not exists public.catalog_groups");
+  const itemsAt = text.indexOf("create table if not exists public.catalog_items");
+  const quotesAt = text.indexOf("create table if not exists public.catalog_quotes");
+  const policyAt = text.indexOf("catalog_quotes_office");
+  assert.ok(groupsAt >= 0, "thiếu bảng catalog_groups");
+  assert.ok(itemsAt > groupsAt, "phải tạo hạng mục trước dòng hàng");
+  assert.ok(quotesAt > itemsAt, "phải tạo dòng hàng trước lần khảo");
+  assert.ok(policyAt > quotesAt, "phải tạo bảng khảo trước policy");
+  assert.match(text, /Sắt thép/);
+  assert.match(text, /Máy hàn/);
+  const run = sql("20261224111000_run_supplier_catalog.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.match(run, /catalog_quotes/);
+});
+
+test("file nửa ca thêm ghi chú lần chấm và cờ admin sửa", () => {
+  const text = sql("20261224120000_clock_credit.sql");
+  assert.match(text, /staff_punches add column if not exists note/);
+  assert.match(text, /attendance add column if not exists admin_edit/);
+  const run = sql("20261224121000_run_clock_credit.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.match(run, /admin_edit/);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson } from "@/lib/api/cache";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { name: string; project_name?: string };
 type Report = {
@@ -61,28 +62,20 @@ export function CostBoard({ initialProject = "" }: { initialProject?: string }) 
 
   return (
     <div className="space-y-4">
-      <label className="block max-w-sm space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Công trình</span>
-        <select
-          className="field"
-          value={project}
-          onChange={(event) => {
-            const next = event.target.value;
-            setProject(next);
-            setError("");
-            setLoading(true);
-            load(next)
-              .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không đối chiếu được."))
-              .finally(() => setLoading(false));
-          }}
-        >
-          {projects.map((row) => (
-            <option key={row.name} value={row.name}>
-              {row.project_name || row.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceButtons
+        label="Công trình"
+        value={project}
+        changeLabel="Đổi công trình"
+        options={projects.map((row) => ({ id: row.name, label: row.project_name || row.name, hint: row.name }))}
+        onChange={(next) => {
+          setProject(next);
+          setError("");
+          setLoading(true);
+          load(next)
+            .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không đối chiếu được."))
+            .finally(() => setLoading(false));
+        }}
+      />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-600">

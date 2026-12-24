@@ -248,6 +248,44 @@ export type SupplierRow = {
   phone: string | null;
   trade: string | null;
   note?: string | null;
+  address?: string | null;
+  area?: string | null;
+  map_url?: string | null;
+  created_at: string;
+};
+
+export type CatalogGroupRow = {
+  id: string;
+  kind: "vat_lieu" | "may_moc";
+  name: string;
+  sort_no: number;
+};
+
+export type SupplierCustomerRow = {
+  supplier_id: string;
+  customer_id: string;
+};
+
+export type CatalogItemRow = {
+  id: string;
+  supplier_id: string;
+  group_id: string;
+  name: string;
+  unit: string | null;
+  deal: "ban" | "thue";
+  rent_unit: string | null;
+  created_at: string;
+};
+
+export type CatalogQuoteRow = {
+  id: string;
+  item_id: string;
+  price: number;
+  note: string;
+  photo_1: string | null;
+  photo_2: string | null;
+  quoted_on: string;
+  created_by: string | null;
   created_at: string;
 };
 
@@ -504,6 +542,7 @@ export type AttendanceRow = {
   review_status?: string | null;
   source?: string | null;
   shift_kind?: string | null;
+  admin_edit?: boolean | null;
 };
 
 export type StaffPunchRow = {
@@ -518,6 +557,7 @@ export type StaffPunchRow = {
   reviewed_by: string | null;
   reviewed_at: string | null;
   created_by: string | null;
+  note?: string | null;
 };
 
 export type StaffPunchGpsRow = {
@@ -793,6 +833,10 @@ export type Database = {
       client_quotes: Table<ClientQuoteRow>;
       customer_quote_lines: Table<CustomerQuoteLineRow>;
       suppliers: Table<SupplierRow>;
+      catalog_groups: Table<CatalogGroupRow>;
+      supplier_customers: Table<SupplierCustomerRow>;
+      catalog_items: Table<CatalogItemRow>;
+      catalog_quotes: Table<CatalogQuoteRow>;
       material_prices: Table<MaterialPriceRow>;
       material_uses: Table<MaterialUseRow>;
       quotations: Table<QuotationRow>;

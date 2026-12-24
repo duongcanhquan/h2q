@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { useCarryProject } from "@/lib/construction/use-carry-project";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { name: string; project_name?: string };
 type Slip = { id: string; slipCode: string; description: string; quantity: number; rate: number; amount: number };
@@ -144,26 +145,19 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
 
   return (
     <div className="space-y-4">
-      <label className="block space-y-2">
-        <span className="field-label">Công trình</span>
-        <select
-          className="field"
-          value={project}
-          onChange={(event) => {
-            setProject(event.target.value);
-            setLoading(true);
-            load(event.target.value)
-              .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được thanh toán."))
-              .finally(() => setLoading(false));
-          }}
-        >
-          {projects.map((row) => (
-            <option key={row.name} value={row.name}>
-              {row.name} — {row.project_name || row.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceButtons
+        label="Công trình"
+        value={project}
+        changeLabel="Đổi công trình"
+        options={projects.map((row) => ({ id: row.name, label: row.project_name || row.name, hint: row.name }))}
+        onChange={(next) => {
+          setProject(next);
+          setLoading(true);
+          load(next)
+            .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được thanh toán."))
+            .finally(() => setLoading(false));
+        }}
+      />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <p className="text-sm text-slate-600">Đang tải…</p> : null}
 
@@ -224,14 +218,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
           </div>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Thanh toán cho</span>
-            <select className="field" value={workOrderId} onChange={(event) => setWorkOrderId(event.target.value)}>
-              <option value="">Chủ đầu tư — dùng % vừa nhập</option>
-              {contracts.map((contract) => (
-                <option key={contract.id} value={contract.id}>
-                  Thầu phụ {contract.code} — giữ {contract.retention_percent}% theo hợp đồng
-                </option>
-              ))}
-            </select>
+            <ChoiceButtons label="Thanh toán cho" value={workOrderId} empty="Chủ đầu tư — dùng % vừa nhập" changeLabel="Đổi bên nhận" options={contracts.map((contract) => ({ id: contract.id, label: `Thầu phụ ${contract.code}`, hint: `Giữ ${contract.retention_percent}% theo hợp đồng` }))} onChange={setWorkOrderId} />
           </label>
           <fieldset className="space-y-2">
             <legend className="text-sm font-bold text-slate-800">Nghiệm thu đã chứng nhận</legend>

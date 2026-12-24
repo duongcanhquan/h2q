@@ -8,6 +8,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { DOCUMENT_ACCEPT, isImageName, isVideoName } from "@/lib/media/kinds";
 import { fileOpenHref } from "@/lib/storage/href";
 import { prepareDocumentFile } from "@/lib/media/compress";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { code: string; name: string };
 type Task = { id: string; code: string | null; subject: string };
@@ -36,6 +37,10 @@ export function ArchiveBoard() {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [workerId, setWorkerId] = useState("");
+  const [materialId, setMaterialId] = useState("");
+  const [equipmentId, setEquipmentId] = useState("");
+  const [kind, setKind] = useState("tien_do");
 
   useEffect(() => {
     let cancelled = false;
@@ -138,29 +143,12 @@ export function ArchiveBoard() {
       }}>
         <h2 className="section-title">Ảnh và tệp theo hạng mục</h2>
         <div className="mt-3 grid gap-2 lg:grid-cols-3">
-          <select name="project_code" required value={project} onChange={(event) => { setProject(event.target.value); setTaskId(""); }} className="rounded-xl border border-slate-200 px-3 py-2">
-            <option value="">Công trình</option>
-            {projects.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-          </select>
-          <select name="task_id" value={taskId} onChange={(event) => setTaskId(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2">
-            <option value="">Hạng mục</option>
-            {tasks.map((task) => <option key={task.id} value={task.id}>{task.code || ""} {task.subject}</option>)}
-          </select>
-          <select name="worker_id" className="rounded-xl border border-slate-200 px-3 py-2">
-            <option value="">Nhân sự trong ảnh</option>
-            {people.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
-          </select>
-          <select name="material_price_id" className="rounded-xl border border-slate-200 px-3 py-2">
-            <option value="">Vật tư trong ảnh</option>
-            {materials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <select name="equipment_id" className="rounded-xl border border-slate-200 px-3 py-2">
-            <option value="">Thiết bị trong ảnh</option>
-            {machines.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-          </select>
-          <select name="kind" className="rounded-xl border border-slate-200 px-3 py-2">
-            {KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <ChoiceButtons label="Công trình" name="project_code" value={project} required changeLabel="Đổi công trình" options={projects.map((item) => ({ id: item.code, label: item.name, hint: item.code }))} onChange={(code) => { setProject(code); setTaskId(""); }} />
+          <ChoiceButtons label="Hạng mục" name="task_id" value={taskId} empty="Không gắn hạng mục" changeLabel="Đổi hạng mục" options={tasks.map((task) => ({ id: task.id, label: task.subject, hint: task.code || "" }))} onChange={setTaskId} />
+          <ChoiceButtons label="Nhân sự trong ảnh" name="worker_id" value={workerId} empty="Không gắn người" changeLabel="Đổi người" options={people.map((person) => ({ id: person.id, label: person.full_name }))} onChange={setWorkerId} />
+          <ChoiceButtons label="Vật tư trong ảnh" name="material_price_id" value={materialId} empty="Không gắn vật tư" changeLabel="Đổi vật tư" options={materials.map((item) => ({ id: item.id, label: item.name }))} onChange={setMaterialId} />
+          <ChoiceButtons label="Thiết bị trong ảnh" name="equipment_id" value={equipmentId} empty="Không gắn thiết bị" changeLabel="Đổi thiết bị" options={machines.map((item) => ({ id: item.id, label: item.name, hint: item.code }))} onChange={setEquipmentId} />
+          <ChoiceButtons label="Loại hồ sơ" name="kind" value={kind} changeLabel="Đổi loại" options={KINDS.map(([value, label]) => ({ id: value, label }))} onChange={setKind} />
           <input name="taken_on" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="rounded-xl border border-slate-200 px-3 py-2" />
           <input name="title" required placeholder="Tiêu đề, ví dụ ảnh đổ bê tông sáng" className="rounded-xl border border-slate-200 px-3 py-2 lg:col-span-2" />
           <input name="note" placeholder="Ghi chú" className="rounded-xl border border-slate-200 px-3 py-2 lg:col-span-2" />

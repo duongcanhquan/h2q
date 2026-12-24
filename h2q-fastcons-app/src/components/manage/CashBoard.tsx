@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { name: string; project_name?: string };
 type Entry = {
@@ -113,29 +114,23 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
 
   return (
     <div className="space-y-4">
-      <label className="block max-w-sm space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Quỹ</span>
-        <select
-          className="field"
-          value={book}
-          onChange={(event) => {
-            const next = event.target.value;
-            setBook(next);
-            setError("");
-            setLoading(true);
-            load(next)
-              .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ quỹ."))
-              .finally(() => setLoading(false));
-          }}
-        >
-          {office ? <option value="van_phong">Quỹ văn phòng</option> : null}
-          {projects.map((row) => (
-            <option key={row.name} value={row.name}>
-              {row.project_name || row.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceButtons
+        label="Quỹ"
+        value={book}
+        changeLabel="Đổi quỹ"
+        options={[
+          ...(office ? [{ id: "van_phong", label: "Quỹ văn phòng" }] : []),
+          ...projects.map((row) => ({ id: row.name, label: row.project_name || row.name })),
+        ]}
+        onChange={(next) => {
+          setBook(next);
+          setError("");
+          setLoading(true);
+          load(next)
+            .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được sổ quỹ."))
+            .finally(() => setLoading(false));
+        }}
+      />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-600">
@@ -172,15 +167,11 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
       {admin ? (
         <form onSubmit={(event) => void onEntry(event)} className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2">
           <h2 className="section-title sm:col-span-2">Ghi phiếu</h2>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Loại phiếu</span>
-            <select className="field" value={kind} onChange={(event) => setKind(event.target.value as "thu" | "chi" | "tam_ung" | "hoan_ung")}>
-              <option value="thu">Phiếu thu</option>
-              <option value="chi">Phiếu chi</option>
-              <option value="tam_ung">Tạm ứng</option>
-              <option value="hoan_ung">Hoàn ứng</option>
-            </select>
-          </label>
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+            {([["thu", "Phiếu thu"], ["chi", "Phiếu chi"], ["tam_ung", "Tạm ứng"], ["hoan_ung", "Hoàn ứng"]] as const).map(([id, label]) => (
+              <button key={id} type="button" className={`btn min-h-12 ${kind === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setKind(id)}>{label}</button>
+            ))}
+          </div>
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-slate-700">Số tiền</span>
             <input className="field" inputMode="numeric" required value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -224,13 +215,17 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
           className="grid gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-2"
         >
           <p className="text-sm font-semibold text-slate-800 sm:col-span-2">Chuyển sang quỹ khác</p>
-          <select className="field" required value={toBook} onChange={(event) => setToBook(event.target.value)}>
-            <option value="">Quỹ nhận</option>
-            {book === "van_phong" ? null : <option value="van_phong">Quỹ văn phòng</option>}
-            {projects.filter((row) => row.name !== book).map((row) => (
-              <option key={row.name} value={row.name}>{row.project_name || row.name}</option>
-            ))}
-          </select>
+          <ChoiceButtons
+            label="Quỹ nhận"
+            value={toBook}
+            required
+            changeLabel="Đổi quỹ nhận"
+            options={[
+              ...(book === "van_phong" ? [] : [{ id: "van_phong", label: "Quỹ văn phòng" }]),
+              ...projects.filter((row) => row.name !== book).map((row) => ({ id: row.name, label: row.project_name || row.name })),
+            ]}
+            onChange={setToBook}
+          />
           <input className="field" name="amount" inputMode="numeric" required placeholder="Số tiền" />
           <input className="field sm:col-span-2" name="description" placeholder="Diễn giải" />
           <button disabled={busy} className="btn btn-secondary sm:col-span-2">Chuyển quỹ</button>

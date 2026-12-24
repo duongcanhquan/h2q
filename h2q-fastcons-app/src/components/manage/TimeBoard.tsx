@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { getJson } from "@/lib/api/cache";
 import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/construction/rules";
+import { noteOffered, noteRequired, shiftCredit } from "@/lib/construction/staff-clock";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { rowWash } from "@/lib/construction/list-tone";
 
 type Project = {
@@ -24,6 +26,7 @@ type Line = {
   status: string;
   start_time: string;
   end_time: string;
+  note?: string | null;
   workedHours: number;
   checked_at: string | null;
 };
@@ -43,6 +46,8 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   const [nameQuery, setNameQuery] = useState("");
   const [start, setStart] = useState("07:30");
   const [end, setEnd] = useState("17:00");
+  const [note, setNote] = useState("");
+  const [editHours, setEditHours] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -86,11 +91,11 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   }, [projectCode, today]);
 
   const visible = useMemo(() => {
-    const text = query.trim().toLowerCase();
+    const text = foldSearch(query);
     return projects.filter((item) => {
       if (!text && item.code !== project && finishedTooOld(item.phase, item.end, today)) return false;
       if (!text) return true;
-      return `${item.name} ${item.code} ${item.customer}`.toLowerCase().includes(text);
+      return foldSearch(`${item.name} ${item.code} ${item.customer}`).includes(text);
     });
   }, [projects, query, today, project]);
 
@@ -103,9 +108,9 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   const sites = customers.find(([name]) => name === customer)?.[1] || [];
   const grouped = [...sites].sort((a, b) => projectShelfRank(a.phase) - projectShelfRank(b.phase) || a.name.localeCompare(b.name, "vi"));
   const pool = assigned ? workers.filter((worker) => onSite.includes(worker.id)) : onSite.length ? workers.filter((worker) => onSite.includes(worker.id)) : workers;
-  const needle = nameQuery.trim().toLocaleLowerCase("vi");
+  const needle = foldSearch(nameQuery);
   const shown = pool
-    .filter((worker) => !needle || worker.full_name.toLocaleLowerCase("vi").includes(needle))
+    .filter((worker) => !needle || foldSearch(worker.full_name).includes(needle))
     .sort((a, b) => Number((b.role || "") === "ky_su") - Number((a.role || "") === "ky_su") || a.full_name.localeCompare(b.full_name, "vi"));
   const todayRows = rows.filter((row) => row.work_date === day);
   const byWorker = new Map<string, Line[]>();
@@ -114,6 +119,10 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   function chooseCustomer(name: string) {
     setCustomer(name);
     const list = customers.find(([key]) => key === name)?.[1] || [];
+    if (list.length === 1) {
+      chooseProject(list[0].code);
+      return;
+    }
     if (!list.some((item) => item.code === project)) setProject("");
   }
 
@@ -128,6 +137,10 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
       setMessage("Chọn công trình và người.");
       return;
     }
+    if (status !== "Vắng" && noteRequired(end) && !note.trim()) {
+      setMessage("Tan ca trước 16:30 cần ghi chú.");
+      return;
+    }
     setBusy(true);
     const response = await fetch("/api/attendance", {
       method: "POST",
@@ -140,6 +153,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
         start_time: start,
         end_time: end,
         status,
+        note: note.trim(),
       }),
     });
     const body = await response.json();
@@ -157,9 +171,10 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
         worker_name: worker?.full_name || "",
         role_title: worker?.role_title || "",
         work_date: day,
-        status,
+        status: status === "Vắng" ? "Vắng" : shiftCredit({ start, end }),
         start_time: status === "Vắng" ? "" : start,
         end_time: status === "Vắng" ? "" : end,
+        note: note.trim(),
         workedHours: 0,
         checked_at: null,
       },
@@ -190,23 +205,33 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   return (
     <div className="space-y-3">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
-        <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
-        <input className="min-h-11 w-full bg-transparent text-sm outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm khách hoặc công trình" aria-label="Tìm công trình" />
-      </label>
+      {customer ? (
+        <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-white px-4 text-left ring-1 ring-slate-200 lg:hidden" onClick={() => { if (project) setProject(""); else setCustomer(""); }}>
+          <span className="text-sm font-semibold text-slate-950">{customer}{project ? ` · ${projects.find((item) => item.code === project)?.name || ""}` : ""}</span>
+          <span className="text-sm font-semibold text-[#9A3412]">{project ? "Đổi công trình" : "Đổi khách"}</span>
+        </button>
+      ) : (
+        <label className="block rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+          <span className="field-label">Tìm khách hoặc công trình</span>
+          <span className="mt-1 flex items-center gap-2">
+            <Search className="size-5 shrink-0 text-slate-500" aria-hidden />
+            <input className="min-h-12 w-full bg-transparent text-base outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên khách hoặc công trình" aria-label="Tìm công trình" />
+          </span>
+        </label>
+      )}
       <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2">
-        <Column title="Khách hàng" className="w-full min-w-0 lg:w-[16rem] lg:shrink-0">
+        <Column title="Khách hàng" className={`w-full min-w-0 lg:w-[16rem] lg:shrink-0 ${customer ? "max-lg:hidden" : ""}`}>
           {customers.map(([name, list], index) => (
-            <button key={name} type="button" aria-pressed={customer === name} onClick={() => chooseCustomer(name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
+            <button key={name} type="button" aria-pressed={customer === name} onClick={() => chooseCustomer(name)} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${customer === name ? "bg-[#EA580C] font-semibold text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
               <span className="min-w-0 flex-1 break-words">{name}</span>
               <span className={`shrink-0 text-xs ${customer === name ? "text-[#111111]" : "text-slate-500"}`}>{list.length}</span>
             </button>
           ))}
         </Column>
         {customer ? (
-          <Column title="Công trình" className="w-full min-w-0 lg:w-[18rem] lg:shrink-0" compact={Boolean(project)}>
+          <Column title="Công trình" className={`w-full min-w-0 lg:w-[18rem] lg:shrink-0 ${project ? "max-lg:hidden" : ""}`} compact={Boolean(project)}>
             {grouped.map((item, index) => (
-              <button key={item.code} type="button" aria-pressed={project === item.code} onClick={() => chooseProject(item.code)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${project === item.code ? "bg-[#EA580C] text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
+              <button key={item.code} type="button" aria-pressed={project === item.code} onClick={() => chooseProject(item.code)} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${project === item.code ? "bg-[#EA580C] text-[#111111]" : `${rowWash(index)} text-slate-900`}`}>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold break-words">{item.name}</span>
                   <span className="mt-0.5 block text-xs opacity-80">{item.phaseLabel}</span>
@@ -218,14 +243,45 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
         {project ? (
           <Column title="Chấm công" className="w-full min-w-0 lg:w-0 lg:min-w-[22rem] lg:flex-1">
             <div className="space-y-3 p-3">
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
-                <input className="field" value={nameQuery} onChange={(event) => setNameQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Gõ tên người" />
-                <input type="date" value={day} onChange={(event) => { const next = event.target.value; setDay(next); if (next.slice(0, 7) !== day.slice(0, 7)) void load(project, next.slice(0, 7)); }} className="field" aria-label="Ngày công" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="time" value={start} onChange={(event) => setStart(event.target.value)} className="field" aria-label="Giờ vào" />
-                  <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} className="field" aria-label="Giờ ra" />
-                </div>
+              <label className="block">
+                <span className="field-label">Tìm người</span>
+                <input className="field mt-1 min-h-12 text-base" value={nameQuery} onChange={(event) => setNameQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Gõ tên người" />
+              </label>
+              <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-xl bg-slate-50 px-3 text-left" onClick={() => setEditHours((open) => !open)}>
+                <span className="text-sm text-slate-700">{day} · {start}–{end}</span>
+                <span className="text-sm font-semibold text-[#9A3412]">{editHours ? "Xong" : "Sửa giờ"}</span>
+              </button>
+              <div className="grid gap-2">
+                {[
+                  ["17:00", "Đủ ca 17:00"],
+                  ["16:00", "Về sớm 16:00"],
+                  ["11:30", "Hết sáng 11:30"],
+                ].map(([hm, label]) => (
+                  <button key={hm} type="button" className={`btn min-h-12 ${end === hm ? "btn-primary" : "btn-secondary"}`} onClick={() => setEnd(hm)}>{label}</button>
+                ))}
               </div>
+              {editHours ? (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="field-label">Ngày công</span>
+                    <input type="date" value={day} onChange={(event) => { const next = event.target.value; setDay(next); if (next.slice(0, 7) !== day.slice(0, 7)) void load(project, next.slice(0, 7)); }} className="field mt-1 min-h-12" aria-label="Ngày công" />
+                  </label>
+                  <label className="block">
+                    <span className="field-label">Giờ vào</span>
+                    <input type="time" value={start} onChange={(event) => setStart(event.target.value)} className="field mt-1 min-h-12" aria-label="Giờ vào" />
+                  </label>
+                  <label className="block">
+                    <span className="field-label">Giờ ra</span>
+                    <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} className="field mt-1 min-h-12" aria-label="Giờ ra" />
+                  </label>
+                </div>
+              ) : null}
+              {noteOffered(end) ? (
+                <label className="block">
+                  <span className="field-label">Ghi chú tan ca{noteRequired(end) ? " (bắt buộc)" : ""}</span>
+                  <textarea className="field mt-1 min-h-16 text-base" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Việc nhà, việc gấp hoặc lý do về sớm" aria-label="Ghi chú tan ca" />
+                </label>
+              ) : null}
               {shown.length === 0 ? <p className="text-sm text-slate-500">{needle ? "Không thấy tên này trong công trình." : "Chưa gán nhân công hoặc kỹ sư quản lý cho công trình này."}</p> : null}
               <ul className="list-rows space-y-2">
                 {shown.map((worker) => {
@@ -236,14 +292,14 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
                     <li key={worker.id} className="flex flex-col gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200 sm:flex-row sm:items-center">
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold text-slate-950">{worker.full_name}</span>
-                        <span className="block text-xs text-slate-500">{label}{hours ? ` · ${hours} giờ` : ""}{shifts.length ? ` · ${shifts.map((row) => row.status === "Vắng" ? "Vắng" : `${row.start_time}–${row.end_time}`).join(", ")}` : ""}</span>
+                        <span className="block text-xs text-slate-500">{label}{hours ? ` · ${hours} giờ` : ""}{shifts.length ? ` · ${shifts.map((row) => row.status === "Vắng" ? "Vắng" : `${row.start_time}–${row.end_time}${row.status === "Nửa ngày" ? " · nửa ca" : ""}`).join(", ")}` : ""}</span>
                         {canCheck ? shifts.filter((row) => row.status !== "Vắng" && !row.checked_at).map((row) => (
-                          <button key={row.id} type="button" className="mt-1 mr-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#9A3412]" onClick={() => void confirm(row.id)}>Xác nhận {row.start_time}</button>
+                          <button key={row.id} type="button" className="btn btn-secondary mt-2 min-h-12 w-full" onClick={() => void confirm(row.id)}>Xác nhận {row.start_time}</button>
                         )) : null}
                       </span>
                       <span className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                        <button type="button" disabled={busy} onClick={() => void save(worker.id, "Có mặt")} className="btn btn-primary min-h-11 px-3 text-sm">Có mặt</button>
-                        <button type="button" disabled={busy} onClick={() => void save(worker.id, "Vắng")} className="btn btn-secondary min-h-11 px-3 text-sm">Vắng</button>
+                        <button type="button" disabled={busy} onClick={() => void save(worker.id, "Có mặt")} className="btn btn-primary min-h-12 px-3 text-sm">Có mặt</button>
+                        <button type="button" disabled={busy} onClick={() => void save(worker.id, "Vắng")} className="btn btn-secondary min-h-12 px-3 text-sm">Vắng</button>
                       </span>
                     </li>
                   );

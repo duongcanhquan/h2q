@@ -34,6 +34,7 @@ import { projectPercent, progressLabel, projectStatusLabel, statusTone } from "@
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
 import { canSeeSiteWork, projectCounts, projectShelfRank } from "@/lib/construction/rules";
 import { folderTone, rowWash } from "@/lib/construction/list-tone";
+import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { OpenProject } from "@/components/projects/OpenProject";
 import { LookupField } from "@/components/ui/LookupField";
 
@@ -199,9 +200,9 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   }, [selected, access, projects]);
 
   const visible = useMemo(() => {
-    const text = query.trim().toLowerCase();
+    const text = foldSearch(query);
     if (!text) return projects;
-    return projects.filter((project) => `${project.project_name || ""} ${project.name}`.toLowerCase().includes(text));
+    return projects.filter((project) => foldSearch(`${project.project_name || ""} ${project.name} ${project.customer || ""}`).includes(text));
   }, [projects, query]);
 
   const current = projects.find((project) => project.name === selected) || null;
@@ -250,24 +251,31 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
 
       {projects.length > 0 ? (
         <div className="space-y-3">
-          <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
-            <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
-            <input
-              className="min-h-11 w-full bg-transparent text-sm outline-none"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm theo tên công trình"
-              aria-label="Tìm công trình"
-            />
-          </label>
+          {openCustomer || current ? (
+            <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-white px-4 text-left ring-1 ring-slate-200 lg:hidden" onClick={() => { if (current) setSelected(""); else { setOpenCustomer(""); setSelected(""); } }}>
+              <span className="text-sm font-semibold text-slate-950">{current ? (current.project_name || current.name) : openCustomer}</span>
+              <span className="text-sm font-semibold text-[#9A3412]">{current ? "Đổi công trình" : "Đổi khách"}</span>
+            </button>
+          ) : (
+            <label className="flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+              <Search className="size-4 shrink-0 text-slate-500" aria-hidden />
+              <input
+                className="min-h-12 w-full bg-transparent text-base outline-none"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Tìm theo tên công trình"
+                aria-label="Tìm công trình"
+              />
+            </label>
+          )}
           <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-2" aria-live="polite">
-            <TreeColumn title="Khách hàng" size="side">
+            <TreeColumn title="Khách hàng" size="side" phone={openCustomer || current ? "hide" : "show"}>
               {customerGroups(visible).length === 0 ? <p className="px-3 py-3 text-sm text-slate-500">Không thấy tên này.</p> : null}
               {customerGroups(visible).map(([customer, rows], index) => {
                 const on = openCustomer === customer;
                 const tone = folderTone(index);
                 return (
-                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ring-1 ring-black/10 ${on ? "bg-white ring-2 ring-[#EA580C] text-slate-950" : tone.head}`}>
+                  <button key={customer} type="button" data-quiet aria-pressed={on} onClick={() => chooseCustomer(customer)} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-start gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ring-1 ring-black/10 ${on ? "bg-white ring-2 ring-[#EA580C] text-slate-950" : tone.head}`}>
                     {on ? <FolderOpen className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Folder className="mt-0.5 size-4 shrink-0" aria-hidden />}
                     <span className="min-w-0 flex-1 break-words">{customer}</span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-[#FFF7ED] text-[#9A3412]" : tone.chip}`}>{rows.length}</span>
@@ -276,7 +284,7 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
               })}
             </TreeColumn>
             {openCustomer || query.trim() ? (
-              <TreeColumn title={openCustomer || "Kết quả tìm"} size="jobs" phone="show" compact={Boolean(current)}>
+              <TreeColumn title={openCustomer || "Kết quả tìm"} size="jobs" phone={current ? "hide" : "show"} compact={Boolean(current)}>
                 {shelfBuckets(query.trim() ? visible : ((customerGroups(visible).find(([name]) => name === openCustomer)?.[1]) || [])).map((bucket) => (
                   <section key={bucket.label}>
                     <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{bucket.label}</p>
@@ -286,7 +294,7 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
                       const tone = projectTone(project.phase_code, trouble);
                       const done = project.phase_code === "xong";
                       return (
-                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`mx-2 my-1 flex min-h-11 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-white ring-2 ring-[#EA580C]" : rowWash(index)} ${tone}`}>
+                        <button key={project.name} type="button" data-quiet aria-pressed={on} onClick={() => choose(project.name)} className={`mx-2 my-1 flex min-h-12 w-[calc(100%-1rem)] items-start rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${on ? "bg-white ring-2 ring-[#EA580C]" : rowWash(index)} ${tone}`}>
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold break-words">{project.project_name || project.name}</span>
                             <span className="mt-0.5 block text-xs">{done ? "Đã xong" : project.phase_label || projectStatusLabel(project.status)}</span>
@@ -687,11 +695,11 @@ function AdminProject({
           />
           <input className="field text-sm" type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} aria-label="Bắt đầu" />
           <input className="field text-sm" type="date" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} aria-label="Kết thúc" />
-          <select className="field text-sm" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} aria-label="Trạng thái">
-            <option value="Open">Đang mở</option>
-            <option value="Completed">Đã xong</option>
-            <option value="On Hold">Tạm dừng</option>
-          </select>
+          <div className="grid grid-cols-3 gap-2">
+            {([["Open", "Đang mở"], ["On Hold", "Tạm dừng"], ["Completed", "Đã xong"]] as const).map(([value, label]) => (
+              <button key={value} type="button" className={`btn min-h-12 ${form.status === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setForm({ ...form, status: value })}>{label}</button>
+            ))}
+          </div>
           <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={() => void saveProject()}>Lưu công trình</button>
         </div>
       ) : null}

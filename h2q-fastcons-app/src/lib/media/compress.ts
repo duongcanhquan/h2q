@@ -7,12 +7,12 @@ const VIDEO_SECONDS = 90;
 
 export { isVideoName };
 
-export async function compressImageFile(file: File): Promise<File> {
+export async function compressImageFile(file: File, maxEdge = MAX_EDGE): Promise<File> {
   if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
   if (typeof createImageBitmap !== "function") return file;
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
   if (!bitmap) return file;
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   if (scale === 1 && file.type === "image/jpeg" && file.size <= 700_000) {
     bitmap.close();
     return file;

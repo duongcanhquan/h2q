@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Row = { id: string; code: string; title: string; amount: number; status: string; score: number | null; review: string | null; supplier_name: string; project_code: string };
 type Rating = { supplier_id: string; supplier_name: string; average: number; count: number };
@@ -51,6 +52,7 @@ export function QuoteBoard() {
   async function onCreate(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!form.project_code) return setError("Chọn công trình.");
     const res = await fetch("/api/registers/quotes", {
       method: "POST",
       credentials: "include",
@@ -88,19 +90,13 @@ export function QuoteBoard() {
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
       {admin ? (
-        <form onSubmit={onCreate} className="grid gap-3 rounded-2xl p-4 md:grid-cols-5">
-          <select className={field} required value={form.project_code} onChange={(e) => setForm({ ...form, project_code: e.target.value })}>
-            <option value="">Công trình</option>
-            {projects.map((row) => <option key={row.id} value={row.code}>{row.code}</option>)}
-          </select>
-          <select className={field} value={form.supplier_id} onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}>
-            <option value="">Nhà cung cấp</option>
-            {suppliers.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-          </select>
+        <form onSubmit={onCreate} className="grid gap-3 rounded-2xl p-4">
+          <ChoiceButtons label="Công trình" value={form.project_code} required changeLabel="Đổi công trình" options={projects.map((row) => ({ id: row.code || "", label: row.code || row.name || "" }))} onChange={(project_code) => setForm({ ...form, project_code })} />
+          <ChoiceButtons label="Nhà cung cấp" value={form.supplier_id} empty="Chưa chọn nhà" changeLabel="Đổi nhà" options={suppliers.map((row) => ({ id: row.id, label: row.name || "" }))} onChange={(supplier_id) => setForm({ ...form, supplier_id })} />
           <input className={field} required placeholder="Số báo giá" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           <input className={field} required placeholder="Nội dung" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <input className={field} placeholder="Giá trị" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-          <button className="min-h-11 rounded-xl bg-stone-900 font-medium text-white shadow-none md:col-span-5">Tạo báo giá</button>
+          <button className="btn btn-primary min-h-12">Tạo báo giá</button>
         </form>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -123,17 +119,18 @@ export function QuoteBoard() {
                   <td className="px-3 py-3" data-label="Đánh giá">
                     {QUOTE_STATUS[row.status] || row.status}{row.score ? ` · ${row.score}/5` : ""}{row.review ? ` · ${row.review}` : ""}
                     {admin && row.status === "Draft" ? (
-                      <button type="button" className="ml-3 font-medium text-amber-800" onClick={() => void review(row.id, "Sent")}>Gửi so sánh</button>
+                      <button type="button" className="btn btn-secondary mt-2 min-h-12" onClick={() => void review(row.id, "Sent")}>Gửi so sánh</button>
                     ) : null}
                     {admin && row.status === "Sent" ? (
                       <span className="mt-2 flex flex-wrap items-center gap-2">
-                        <select className="rounded-lg border border-slate-200 px-2 py-1" value={scores[row.id] || ""} onChange={(event) => setScores({ ...scores, [row.id]: event.target.value })}>
-                          <option value="">Điểm</option>
-                          {["1", "2", "3", "4", "5"].map((score) => <option key={score} value={score}>{score}</option>)}
-                        </select>
-                        <button type="button" className="font-medium text-amber-800" onClick={() => void review(row.id, "Accepted", { score: scores[row.id] })}>Chọn</button>
-                        <input className="min-h-9 rounded-lg border px-2 text-xs" placeholder="Lý do loại" value={reviews[row.id] || ""} onChange={(event) => setReviews({ ...reviews, [row.id]: event.target.value })} />
-                        <button type="button" className="font-medium text-stone-700" onClick={() => void review(row.id, "Rejected", { review: reviews[row.id] || "" })}>Loại</button>
+                        <span className="flex flex-wrap gap-2">
+                          {["1", "2", "3", "4", "5"].map((score) => (
+                            <button key={score} type="button" className={`btn min-h-11 min-w-11 ${scores[row.id] === score ? "btn-primary" : "btn-secondary"}`} onClick={() => setScores({ ...scores, [row.id]: score })}>{score}</button>
+                          ))}
+                        </span>
+                        <button type="button" className="btn btn-primary min-h-12" onClick={() => void review(row.id, "Accepted", { score: scores[row.id] })}>Chọn</button>
+                        <input className="field min-h-12" placeholder="Lý do loại" value={reviews[row.id] || ""} onChange={(event) => setReviews({ ...reviews, [row.id]: event.target.value })} />
+                        <button type="button" className="btn btn-secondary min-h-12" onClick={() => void review(row.id, "Rejected", { review: reviews[row.id] || "" })}>Loại</button>
                       </span>
                     ) : null}
                   </td>

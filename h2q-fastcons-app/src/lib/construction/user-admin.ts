@@ -1,4 +1,5 @@
 import { DUTY_IDS, dutyLabel, type Duty } from "./duties.ts";
+import { foldSearch } from "./supplier-catalog.ts";
 
 export type MemberRole = "engineer" | "approver" | "admin";
 
@@ -35,12 +36,12 @@ type ProfileIn = { id: string; email: string; full_name: string; app_role: Membe
 type TermIn = { worker_id: string; id_no: string | null; address: string | null };
 
 export function filterPeople<T extends { full_name: string; email?: string; phone?: string; id_no?: string; role_title?: string; address?: string }>(people: T[], query: string): T[] {
-  const needle = query.trim().toLowerCase();
+  const needle = foldSearch(query);
   if (!needle) return people;
   return people.filter((row) =>
     [row.full_name, row.email, row.phone, row.id_no, row.role_title, row.address]
       .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(needle)),
+      .some((value) => foldSearch(String(value)).includes(needle)),
   );
 }
 

@@ -19,6 +19,8 @@ const people = [
 
 test("tìm người theo tên, email đăng nhập, điện thoại, CCCD hoặc vị trí", () => {
   assert.deepEqual(filterPeople(people, "  nguyễn  ").map((row) => row.id), ["1"]);
+  assert.deepEqual(filterPeople(people, "nguyen").map((row) => row.id), ["1"]);
+  assert.deepEqual(filterPeople(people, "tho").map((row) => row.id), ["2"]);
   assert.deepEqual(filterPeople(people, "A@H2Q").map((row) => row.id), ["1"]);
   assert.deepEqual(filterPeople(people, "B@H2Q").map((row) => row.id), []);
   assert.deepEqual(filterPeople(people, "0902").map((row) => row.id), ["2"]);

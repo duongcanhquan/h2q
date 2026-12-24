@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { useCarryProject } from "@/lib/construction/use-carry-project";
+import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 
 type Project = { name: string; project_name?: string };
 type Task = {
@@ -120,16 +121,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
 
   return (
     <div className="space-y-4">
-      <label className="block space-y-2">
-        <span className="field-label">Công trình</span>
-        <select className="field" value={project} onChange={(event) => setProject(event.target.value)}>
-          {projects.map((row) => (
-            <option key={row.name} value={row.name}>
-              {row.name} — {row.project_name || row.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceButtons label="Công trình" value={project} changeLabel="Đổi công trình" options={projects.map((row) => ({ id: row.name, label: row.project_name || row.name, hint: row.name }))} onChange={setProject} />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <p className="text-sm text-slate-600">Đang tải…</p> : null}
       <ul className="list-rows grid gap-3 lg:grid-cols-2">

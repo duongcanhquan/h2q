@@ -131,6 +131,15 @@ export async function uploadSitePhoto(file: File): Promise<{ file_url: string; n
   return apiSend("/api/photos?folder=hien-truong", { method: "POST", body: form });
 }
 
+export async function uploadQuotePhoto(file: File): Promise<{ file_url: string; name?: string }> {
+  const { compressImageFile } = await import("@/lib/media/compress");
+  const { QUOTE_PHOTO_EDGE } = await import("@/lib/construction/supplier-catalog");
+  const slim = await compressImageFile(file, QUOTE_PHOTO_EDGE);
+  const form = new FormData();
+  form.append("file", slim, slim.name);
+  return apiSend("/api/photos?folder=khao-gia", { method: "POST", body: form });
+}
+
 export async function uploadPaperFile(file: File, folder: "cong-nhan" | "cong-trinh" = "cong-nhan"): Promise<{ file_url: string; name?: string }> {
   const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
   const ready = pdf ? file : await (await import("@/lib/media/compress")).prepareMediaFile(file);
