@@ -459,7 +459,7 @@ function ProjectStatus({
         <AdminProject project={project} tasks={tasks} admin={access?.role === "admin"} onChanged={onChanged} />
       ) : null}
       {tasksReady ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="phone-chips flex flex-wrap gap-2">
           {buckets.map((bucket) => {
             const on = openBucket === bucket.id;
             const count = bucket.id === "issue" ? bucket.rows.length + pending : bucket.rows.length;
@@ -667,8 +667,8 @@ function AdminProject({
           </label>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {canStart ? <button type="button" className="btn btn-primary min-h-11 gap-2 text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}><Play className="size-4 shrink-0" aria-hidden />Bắt đầu chạy</button> : null}
+      <div className="phone-actions flex flex-wrap gap-2">
+        {canStart ? <button type="button" className="btn btn-primary min-h-12 gap-2 text-sm" disabled={busy || !form.start || !form.end || leaves < 1} onClick={() => void run("start")}><Play className="size-4 shrink-0" aria-hidden />Bắt đầu chạy</button> : null}
         {canPause ? <button type="button" className="btn btn-secondary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("pause")}><Pause className="size-4 shrink-0" aria-hidden />Tạm dừng</button> : null}
         {canResume ? <button type="button" className="btn btn-primary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("resume")}><RotateCcw className="size-4 shrink-0" aria-hidden />Chạy lại</button> : null}
         {admin ? <button type="button" className="btn btn-secondary min-h-11 gap-2 text-sm" disabled={busy} onClick={() => void run("heads")}><ListPlus className="size-4 shrink-0" aria-hidden />Lấy hạng mục từ dự toán</button> : null}

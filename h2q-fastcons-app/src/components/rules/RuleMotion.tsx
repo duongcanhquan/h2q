@@ -91,7 +91,7 @@ export function RuleMotion({ tab }: { tab: RuleTabId }) {
     <section id={tab === "the" ? "the-dong" : `dong-${tab}`} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-slate-950">Hình động ghi nhớ</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="phone-chips flex flex-wrap gap-2">
           {scenes.map((item, index) => (
             <button
               key={item.id}

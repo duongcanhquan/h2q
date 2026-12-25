@@ -39,7 +39,7 @@ export function DayHistory({ code }: { code: string }) {
             </div>
             {error ? <p className="px-4 text-sm text-red-700">{error}</p> : null}
             <div className="grid min-h-0 flex-1 gap-3 overflow-hidden px-4 pb-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <div className="flex flex-wrap gap-2 sm:block sm:overflow-y-auto">
+              <div className="phone-chips flex flex-wrap gap-2 sm:block sm:overflow-y-auto">
                 {days.map((item) => (
                   <button key={item.date} type="button" className={`mb-1 min-h-11 rounded-xl px-3 text-left text-sm font-semibold sm:w-full ${picked === item.date ? "bg-[#EA580C] text-[#111111]" : "bg-slate-50 text-slate-800"}`} onClick={() => setPicked(item.date)}>
                     {item.date}{item.issues.length ? " · vấn đề" : ""}

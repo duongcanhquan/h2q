@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/data/field";
-import { callSurvey, callSurveyId, surveyFailure, surveyViewer } from "@/lib/data/surveys";
+import { callSurvey, callSurveyId, copyQuoteToBoq, surveyFailure, surveyViewer } from "@/lib/data/surveys";
 import {
   assertAreaName,
   assertQuoteReady,
@@ -364,6 +364,11 @@ export async function POST(request: Request, { params }: Params) {
         expected_start: expectedStart,
         expected_end: expectedEnd,
       } as Json);
+      try {
+        await copyQuoteToBoq(gate.supabase, id);
+      } catch (err) {
+        return jsonError(err instanceof Error ? `Đã triển khai, nhưng chưa chép được khối lượng sang dự toán: ${err.message}` : "Đã triển khai, nhưng chưa chép được khối lượng sang dự toán.", 400);
+      }
       return NextResponse.json(saved);
     }
     return jsonError("Không rõ việc cần làm.", 400);

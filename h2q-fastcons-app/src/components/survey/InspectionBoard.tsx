@@ -121,7 +121,7 @@ export function InspectionBoard({ id }: { id: string }) {
                   })}
                 </ul>
                 {open ? (
-                  <button type="button" onClick={() => pick({ kind: "add", areaId: area.id })} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-amber-800">+ Thêm vấn đề</button>
+                  <button type="button" onClick={() => pick({ kind: "add", areaId: area.id })} className="btn btn-secondary mt-1 min-h-12 w-full">+ Thêm vấn đề</button>
                 ) : null}
               </li>
             ))}

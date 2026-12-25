@@ -40,7 +40,7 @@ export function PaperCapture({
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="phone-actions mt-2 flex flex-wrap items-center gap-2">
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void take(event.target.files, event.target)} />
       <input ref={imageRef} type="file" accept="image/*" className="hidden" onChange={(event) => void take(event.target.files, event.target)} />
       <input ref={fileRef} type="file" accept="image/*,.pdf,application/pdf" className="hidden" onChange={(event) => void take(event.target.files, event.target)} />

@@ -555,7 +555,7 @@ export function AppShell({
         </header>
 
         <main
-          className="w-full min-w-0 flex-1 px-3 py-4 !pr-12 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8"
+          className={`w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8 ${openProject ? "!pr-12" : ""}`}
         >
           {error ? (
             <div className="mb-4">
@@ -564,7 +564,7 @@ export function AppShell({
           ) : null}
 
           {backHref ? (
-            <header className="page-head">
+            <header className="page-head hidden lg:block">
               <Link
                 href={backHref}
                 className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#9A3412] hover:text-[#7C2D12]"
@@ -580,7 +580,7 @@ export function AppShell({
           ) : (
             <>
               {section && !openProject ? (
-                <nav className="mb-4 flex flex-wrap gap-2" aria-label="Trong mục này">
+                <nav className="phone-chips mb-4 flex flex-wrap gap-2" aria-label="Trong mục này">
                   {section.links.filter((link) => canOpenPath(role, duties, link.href)).map((link) => {
                     const on = link.href === "/manage" ? pathname.startsWith("/manage") : pathActive(pathname, link.href);
                     return (

@@ -122,15 +122,17 @@ export function QuoteBoard() {
                       <button type="button" className="btn btn-secondary mt-2 min-h-12" onClick={() => void review(row.id, "Sent")}>Gửi so sánh</button>
                     ) : null}
                     {admin && row.status === "Sent" ? (
-                      <span className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="flex flex-wrap gap-2">
+                      <span className="mt-2 grid gap-2">
+                        <span className="phone-chips flex flex-wrap gap-2">
                           {["1", "2", "3", "4", "5"].map((score) => (
                             <button key={score} type="button" className={`btn min-h-11 min-w-11 ${scores[row.id] === score ? "btn-primary" : "btn-secondary"}`} onClick={() => setScores({ ...scores, [row.id]: score })}>{score}</button>
                           ))}
                         </span>
-                        <button type="button" className="btn btn-primary min-h-12" onClick={() => void review(row.id, "Accepted", { score: scores[row.id] })}>Chọn</button>
-                        <input className="field min-h-12" placeholder="Lý do loại" value={reviews[row.id] || ""} onChange={(event) => setReviews({ ...reviews, [row.id]: event.target.value })} />
-                        <button type="button" className="btn btn-secondary min-h-12" onClick={() => void review(row.id, "Rejected", { review: reviews[row.id] || "" })}>Loại</button>
+                        <span className="phone-actions flex flex-wrap gap-2">
+                          <button type="button" className="btn btn-primary min-h-12" onClick={() => void review(row.id, "Accepted", { score: scores[row.id] })}>Chọn</button>
+                          <input className="field min-h-12" placeholder="Lý do loại" value={reviews[row.id] || ""} onChange={(event) => setReviews({ ...reviews, [row.id]: event.target.value })} />
+                          <button type="button" className="btn btn-secondary min-h-12" onClick={() => void review(row.id, "Rejected", { review: reviews[row.id] || "" })}>Loại</button>
+                        </span>
                       </span>
                     ) : null}
                   </td>

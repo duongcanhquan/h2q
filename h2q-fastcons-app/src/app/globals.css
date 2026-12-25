@@ -235,17 +235,19 @@ button.is-working {
   }
 
   .desk-tabs {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
 
   .desk-tabs button,
   .desk-tabs a {
-    flex: 1 1 calc(50% - 0.35rem);
-    white-space: normal;
+    flex: 1 0 auto;
+    white-space: nowrap;
     text-align: center;
     line-height: 1.25;
-    padding: 0.45rem 0.6rem;
+    padding: 0.45rem 0.85rem;
   }
 
   .phone-table {
@@ -616,4 +618,80 @@ a.text-blue-700,
 .list-rows > form {
   content-visibility: auto;
   contain-intrinsic-size: auto 3rem;
+}
+
+@media (max-width: 1023px) {
+  main button,
+  main a.btn,
+  header .btn,
+  .phone-actions > button,
+  .phone-actions > a,
+  .phone-actions > label {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  button:not(:disabled):active,
+  .btn:active,
+  a.btn:active,
+  a:active {
+    transform: none;
+    filter: none;
+    opacity: 0.72;
+  }
+
+  main button.underline,
+  main a.underline {
+    text-decoration: none;
+  }
+
+  main button:not(.btn):not([class*="bg-"]):not([class*="w-full"]):not([class*="flex-1"]):not(.phone-tab) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    padding: 0.4rem 0.9rem;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    font-weight: 650;
+  }
+
+  .phone-chips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.2rem;
+  }
+
+  .phone-chips > button,
+  .phone-chips > a {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 48px;
+    white-space: nowrap;
+  }
+
+  .phone-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .phone-actions > button,
+  .phone-actions > a,
+  .phone-actions > label {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .btn-ghost {
+    background: #fff;
+    border-color: #e2e8f0;
+  }
 }

@@ -307,7 +307,7 @@ export function StockBoard() {
                   <td className="py-2" data-label="Số">
                     {row.code}{row.status === "posted" ? " · Đã ghi" : ""}
                     {row.status === "draft" ? (
-                      <span className="mt-1 flex flex-wrap gap-2">
+                      <span className="phone-actions mt-1 flex flex-wrap gap-2">
                         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send({ kind: "post_move", id: row.move_id })}>
                           Ghi sổ
                         </button>

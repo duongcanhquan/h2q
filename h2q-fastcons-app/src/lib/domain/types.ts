@@ -37,6 +37,7 @@ export type BoqItemRow = {
   progress_percent?: number | null;
   over_limit?: number;
   task?: string | null;
+  finding_id?: string | null;
   group_code?: string;
   group_name?: string;
   cost_head?: string;

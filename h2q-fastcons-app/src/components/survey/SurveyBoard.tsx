@@ -64,13 +64,13 @@ export function SurveyBoard() {
           <p className="font-semibold">Có gói thực địa đã gửi, chờ xem và chuyển báo giá.</p>
           <ul className="list-rows space-y-1">
             {surveys.filter((row) => row.status === "da_gui").map((row) => (
-              <li key={row.id}><Link className="font-semibold text-slate-900 underline" href={`/surveys/${row.id}`}>{row.code} · {row.title}</Link></li>
+              <li key={row.id}><Link className="btn btn-secondary min-h-12 w-full justify-start" href={`/surveys/${row.id}`}>{row.code} · {row.title}</Link></li>
             ))}
           </ul>
         </div>
       ) : null}
       {viewer.manager ? (
-        <button type="button" onClick={() => setCreating((value) => !value)} className="min-h-12 rounded-2xl bg-slate-900 px-4 text-base font-semibold text-white">
+        <button type="button" onClick={() => setCreating((value) => !value)} className="btn btn-primary min-h-12 w-full">
           Mở gói
         </button>
       ) : null}
@@ -93,7 +93,7 @@ export function SurveyBoard() {
               <p className="font-semibold text-slate-900">{row.code} · {row.title}</p>
               <p className="text-sm text-slate-600">{row.clientName}{row.address ? ` · ${row.address}` : ""}</p>
               <p className="mt-1 text-xs font-semibold text-slate-700">{packageStatusLabel(row.status, viewer.canQuote)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="phone-actions mt-3 flex flex-wrap gap-2">
                 <Link href={`/surveys/${row.id}`} onMouseEnter={() => warm(`/api/surveys/${row.id}?scope=field`)} onFocus={() => warm(`/api/surveys/${row.id}?scope=field`)} onTouchStart={() => warm(`/api/surveys/${row.id}?scope=field`)} className="inline-flex min-h-12 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white">
                   {row.status === "mo" ? "Ghi hiện trường" : row.status === "da_gui" && viewer.manager ? "Xem và chuyển" : "Xem thực địa"}
                 </Link>

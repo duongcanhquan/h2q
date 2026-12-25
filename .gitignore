@@ -36,3 +36,6 @@ buildsuite_src/
 *.log
 coverage/
 .turbo/
+
+# Visual companion for local design only
+.superpowers/

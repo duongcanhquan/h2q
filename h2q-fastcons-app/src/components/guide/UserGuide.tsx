@@ -168,8 +168,8 @@ export function UserGuide() {
             <li>Chọn <b>Giao thực địa</b> và chọn kỹ sư đi. Công trình chưa chạy. Kỹ sư chỉ thấy gói thực địa, chưa thấy hạng mục và chưa thấy báo giá.</li>
             <li>Kỹ sư thêm khu vực, vấn đề và ảnh, rồi <b>Gửi kiểm tra</b>. Ảnh khảo sát chỉ nhận ảnh.</li>
             <li>Quản lý bấm <b>Chuyển gói này cho người báo giá</b>, hoặc <b>Kết luận không làm</b>.</li>
-            <li>Người được báo giá mở <b>Thực địa</b>, bấm <b>Lập báo giá</b>. Bên cạnh khung giá có file kỹ thuật, ảnh và ghi chú. Bấm một dòng giá để nhảy tới vấn đề thực địa. Điền đơn giá, <b>Lưu khung giá</b> rồi <b>Chốt báo giá</b>.</li>
-            <li>Khách nhận thì bấm <b>Xác nhận làm</b>. Công trình đã mở lúc giao thực địa được dùng lại. Hạng mục lấy từ khung giá. Quản lý bấm <b>Bắt đầu chạy</b> thì kỹ sư mới thấy hạng mục. Khách không nhận thì ghi lý do và hủy.</li>
+            <li>Người được báo giá mở <b>Thực địa</b>, bấm <b>Lập báo giá</b>. Bảng BOQ là chỗ gõ hạng mục, khối lượng và đơn giá. Bấm tên vấn đề dưới hạng mục để mở ảnh, ghi chú và tài liệu bên phải. Bấm <b>Lưu</b> rồi <b>Chốt</b>.</li>
+            <li>Khách nhận thì bấm <b>Xác nhận làm</b>. Công trình đã mở lúc giao thực địa được dùng lại. Hạng mục, khối lượng và đơn giá lấy từ khung giá. Trên sổ, sửa khối lượng ngay trên bảng và vẫn mở được ảnh khảo sát. Quản lý bấm <b>Bắt đầu chạy</b> thì kỹ sư mới thấy hạng mục. Khách không nhận thì ghi lý do và hủy.</li>
           </ol>
           <h3>Quản lý đã làm sẵn việc triển khai</h3>
           <ol>

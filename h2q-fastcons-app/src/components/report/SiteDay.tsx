@@ -526,7 +526,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
 
           <section id="cham-cong" className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <h3 className="section-title">Có mặt</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="phone-chips mt-3 flex flex-wrap gap-2">
               {workers.map((worker) => (
                 <button
                   key={worker.id}
@@ -580,7 +580,7 @@ function TapRow({ label, value, options, onChange }: { label: string; value: str
   return (
     <div>
       <p className="field-label">{label}</p>
-      <div className="mt-1 flex flex-wrap gap-2">
+      <div className="phone-chips mt-1 flex flex-wrap gap-2">
         {options.map((item) => (
           <button key={item} type="button" className={`btn min-h-12 ${value === item ? "btn-primary" : "btn-secondary"}`} onClick={() => onChange(item)}>{item}</button>
         ))}

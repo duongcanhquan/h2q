@@ -181,6 +181,43 @@ test("điện thoại nút to, chấm công theo khách hàng, tháng chốt th�
   assert.equal(quote.includes("min-h-9"), false);
 });
 
+test("nút điện thoại bấm như app thuần: đủ lớn, không co, hàng đầy chiều ngang", () => {
+  const css = read("app/globals.css");
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*main button[\s\S]*min-height:\s*48px/);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*button:not\(:disabled\):active[\s\S]*transform:\s*none/);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*button:not\(:disabled\):active[\s\S]*opacity:\s*0\.72/);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*\.phone-actions[\s\S]*flex-direction:\s*column/);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*\.phone-chips[\s\S]*overflow-x:\s*auto/);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*\.phone-chips > button[\s\S]*min-height:\s*48px/);
+  assert.equal(css.includes(":has(> button)"), false);
+  assert.equal(css.includes(":has(> button:nth-child(4))"), false);
+  assert.match(css, /@media \(max-width: 1023px\)[\s\S]*button\.underline[\s\S]*text-decoration:\s*none/);
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /page-head hidden lg:block/);
+  const rules = read("components/rules/RulesBoard.tsx");
+  assert.match(rules, /btn btn-primary min-h-12 w-full/);
+  const quote = read("components/survey/PackageQuoteBoard.tsx");
+  assert.equal(quote.includes("underline"), false);
+  const desk = read("components/manage/ProjectDesk.tsx");
+  assert.equal(desk.includes("underline"), false);
+});
+
+test("khảo sát của sổ chỉ đọc, chép dự toán đi đường POST sau triển khai", () => {
+  const pack = read("app/api/projects/[id]/survey-pack/route.ts");
+  const getAt = pack.indexOf("export async function GET");
+  const postAt = pack.indexOf("export async function POST");
+  assert.ok(getAt >= 0 && postAt > getAt);
+  assert.equal(pack.slice(getAt, postAt).includes("copyQuoteToBoq"), false);
+  assert.match(pack.slice(postAt), /copyQuoteToBoq/);
+  assert.match(pack, /status", "trien_khai"/);
+  const copy = read("lib/data/surveys.ts");
+  assert.match(copy, /rpc\("copy_quote_to_boq"/);
+  assert.equal(copy.includes("from(\"boq_items\").insert"), false);
+  const desk = read("components/manage/ProjectDesk.tsx");
+  assert.match(desk, /survey-pack`, \{ method: "POST"/);
+  assert.equal(desk.includes("throw new ApiError(copyBody.message"), false);
+});
+
 test("nhãn ô và đề mục dùng màu cam đậm", () => {
   const css = read("app/globals.css");
   assert.match(css, /\.field-label/);

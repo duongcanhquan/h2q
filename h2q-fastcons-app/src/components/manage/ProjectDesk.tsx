@@ -9,8 +9,11 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import type { BoqItemRow, ProjectWbsData } from "@/lib/domain/types";
 import { rowWash } from "@/lib/construction/list-tone";
-import { canSeeRates } from "@/lib/construction/rules";
+import { canSeeRates, parseQuantity } from "@/lib/construction/rules";
+import { findingCaption, findingForBoq, keepDeskDrafts } from "@/lib/construction/boq-desk";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { SurveyRefPanel, type SurveyDoc } from "@/components/survey/SurveyRefPanel";
+import type { Area, Finding } from "@/components/survey/package-ui";
 
 const fieldClass = "field text-sm";
 
@@ -54,15 +57,25 @@ export function ProjectDesk({ code }: { code: string }) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [composer, setComposer] = useState<"" | "task" | "line">("");
   const [openTask, setOpenTask] = useState("");
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [documents, setDocuments] = useState<SurveyDoc[]>([]);
+  const [approach, setApproach] = useState("");
+  const [focusFinding, setFocusFinding] = useState("");
+  const [openDoc, setOpenDoc] = useState("");
+  const [pane, setPane] = useState<"boq" | "ref">("boq");
+  const [drafts, setDrafts] = useState<Record<string, { unit: string; planned_qty: string; rate: string }>>({});
 
   async function reload(force = false) {
+    setError("");
     const projectUrl = `/api/projects/${encodeURIComponent(code)}`;
     const wbsUrl = `/api/projects/${encodeURIComponent(code)}/wbs`;
-    const [projectRes, wbsRes, sessionRes, directoryRes] = await Promise.all([
+    const [projectRes, wbsRes, sessionRes, directoryRes, surveyRes] = await Promise.all([
       getJson(projectUrl, force),
       getJson(wbsUrl, force),
       getJson("/api/auth/session", force),
       getJson("/api/directory", force),
+      getJson(`/api/projects/${encodeURIComponent(code)}/survey-pack`, force),
     ]);
     const project = (projectRes.body || {}) as ProjectInfo & { message?: string };
     const book = (wbsRes.body || {}) as ProjectWbsData & { message?: string };
@@ -76,6 +89,28 @@ export function ProjectDesk({ code }: { code: string }) {
     const directory = (directoryRes.body || {}) as { customers?: { id: string; name: string }[] };
     if (directoryRes.ok) setCustomers(directory.customers || []);
     setCustomerCreated(false);
+    const survey = (surveyRes.body || {}) as { areas?: Area[]; findings?: Finding[]; documents?: SurveyDoc[]; survey?: { approach?: string; status?: string } | null; message?: string };
+    if (!surveyRes.ok) throw new ApiError(survey.message || "Không tải được khảo sát của công trình.", surveyRes.status);
+    setAreas(survey.areas || []);
+    setFindings(survey.findings || []);
+    setDocuments(survey.documents || []);
+    setApproach(survey.survey?.approach || "");
+    setOpenDoc((current) => current || survey.documents?.[0]?.id || "");
+    const manager = session.app_role === "admin" || (session.duties || []).includes("quan_ly");
+    if (manager && survey.survey?.status === "trien_khai" && !(book.boq_items || []).length) {
+      const copyRes = await fetch(`/api/projects/${encodeURIComponent(code)}/survey-pack`, { method: "POST", credentials: "include" });
+      const copyBody = (await copyRes.json().catch(() => ({}))) as { message?: string; copied?: number };
+      if (!copyRes.ok) setError(copyBody.message || "Không chép được khối lượng sang dự toán.");
+      else if (copyBody.copied) {
+        const again = await getJson(wbsUrl, true);
+        const nextBook = (again.body || {}) as ProjectWbsData & { message?: string };
+        if (!again.ok) throw new ApiError(nextBook.message || "Không tải được khối lượng.", again.status);
+        setWbs(nextBook);
+        setDrafts((current) => keepDeskDrafts(nextBook.boq_items || [], book.boq_items || [], current));
+        return;
+      }
+    }
+    setDrafts((current) => keepDeskDrafts(book.boq_items || [], wbs?.boq_items || [], current));
   }
 
   useEffect(() => {
@@ -182,6 +217,38 @@ export function ProjectDesk({ code }: { code: string }) {
       else await send(path, "POST", payload);
       setBoq({ id: "", code: "", description: "", unit: "", planned_qty: "", rate: "", task_id: "" });
       setComposer("");
+      invalidate(`/api/projects/${encodeURIComponent(code)}/survey-pack`);
+      await reload(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không lưu được công việc.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveDraft(item: BoqItemRow) {
+    const draft = drafts[item.name];
+    if (!draft) return;
+    const qty = parseQuantity(draft.planned_qty);
+    const rate = draft.rate.trim() ? parseQuantity(draft.rate) : 0;
+    if (!Number.isFinite(qty) || !Number.isFinite(rate)) {
+      setError("Khối lượng hoặc đơn giá chưa đúng.");
+      return;
+    }
+    if (!window.confirm("Lưu khối lượng dòng này?")) return;
+    setSaving(true);
+    setError("");
+    try {
+      await send(`/api/projects/${encodeURIComponent(code)}/catalog`, "PATCH", {
+        kind: "boq",
+        id: item.name,
+        code: item.code,
+        description: item.description,
+        unit: draft.unit,
+        planned_qty: qty,
+        rate,
+        task_id: item.task || null,
+      });
       await reload(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không lưu được công việc.");
@@ -213,10 +280,29 @@ export function ProjectDesk({ code }: { code: string }) {
 
   const tasks = wbs.tasks || [];
   const items = wbs.boq_items || [];
+  const areaNames = new Map(areas.map((area) => [area.id, area.name]));
+  const finding = findings.find((item) => item.id === focusFinding) || null;
+  const showPanel = pane === "ref" || Boolean(focusFinding);
+  const panelClass = pane === "ref" ? "" : "hidden lg:block";
+  const loose = items.filter((item) => !item.task || !tasks.some((task) => task.name === item.task));
+
+  function findingOf(item: BoqItemRow, taskName = "") {
+    return findingForBoq(item, taskName, findings);
+  }
+
+  function openFinding(id: string) {
+    setFocusFinding(id);
+    setPane("ref");
+  }
 
   return (
-    <div className="space-y-3">
+    <div className={`grid items-start gap-4 ${showPanel ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+    <div className={`space-y-3 ${pane === "ref" ? "hidden lg:block" : ""}`}>
       {error ? <ErrorBanner message={error} /> : null}
+      <div className="flex gap-2 lg:hidden">
+        <button type="button" className={`btn min-h-12 flex-1 ${pane === "boq" ? "btn-primary" : "btn-secondary"}`} onClick={() => setPane("boq")}>BOQ</button>
+        <button type="button" className={`btn min-h-12 flex-1 ${pane === "ref" ? "btn-primary" : "btn-secondary"}`} onClick={() => setPane("ref")}>Ảnh & tài liệu</button>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold text-slate-950">{info.name}</h2>
@@ -271,8 +357,8 @@ export function ProjectDesk({ code }: { code: string }) {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="section-title">Hạng mục</h3>
-          <div className="flex flex-wrap gap-2">
+          <h3 className="section-title">Bảng BOQ</h3>
+          <div className="phone-actions flex flex-wrap gap-2">
             {admin ? (
               <>
                 <button type="button" className="btn btn-secondary text-sm" aria-expanded={composer === "task"} onClick={() => setComposer(composer === "task" ? "" : "task")}>Thêm hạng mục</button>
@@ -280,6 +366,7 @@ export function ProjectDesk({ code }: { code: string }) {
               </>
             ) : null}
             {showRates ? <a className="btn btn-secondary text-sm" href={`/api/projects/${encodeURIComponent(info.code)}/boq`}>Tải Excel</a> : null}
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => setPane("ref")}>Ảnh & tài liệu</button>
             {admin ? (
               <label className="btn btn-secondary cursor-pointer text-sm">
                 Nhập Excel
@@ -338,83 +425,111 @@ export function ProjectDesk({ code }: { code: string }) {
                 </button>
                 {admin ? (
                   <span className="flex shrink-0 gap-1">
-                    <button type="button" className="min-h-11 px-2 text-sm font-semibold text-amber-800" onClick={() => { setTask({ id: row.name, code: row.code || "", subject: row.subject }); setComposer("task"); }}>Sửa</button>
-                    <button type="button" className="min-h-11 px-2 text-sm font-semibold text-red-700" onClick={() => void remove("task", row.name)}>Xóa</button>
+                    <button type="button" className="btn btn-secondary min-h-12 px-3 text-sm" onClick={() => { setTask({ id: row.name, code: row.code || "", subject: row.subject }); setComposer("task"); }}>Sửa</button>
+                    <button type="button" className="btn btn-secondary min-h-12 px-3 text-sm" onClick={() => void remove("task", row.name)}>Xóa</button>
                   </span>
                 ) : null}
               </div>
-              {openTask === row.name && lines.length ? (
+              {lines.length ? (
                 <div className="phone-table">
                 <table className="min-w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-2 py-2">Việc</th>
+                      <th className="px-2 py-2">ĐVT</th>
+                      <th className="px-2 py-2">KL</th>
+                      {showRates ? <th className="px-2 py-2">Đơn giá</th> : null}
+                      <th className="px-2 py-2"></th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {lines.map((item, lineIndex) => (
-                      <BoqLine
-                        key={item.name}
-                        item={item}
-                        wash={rowWash(lineIndex + 1)}
-                        admin={admin}
-                        showRates={showRates}
-                        onEdit={() => {
-                          setComposer("line");
-                          setBoq({
-                            id: item.name,
-                            code: item.code || "",
-                            description: item.description || "",
-                            unit: item.unit || "",
-                            planned_qty: String(item.planned_qty || 0),
-                            rate: String(item.rate || 0),
-                            task_id: item.task || "",
-                          });
-                        }}
-                        onDelete={() => void remove("boq", item.name)}
-                      />
-                    ))}
+                    {lines.map((item, lineIndex) => {
+                      const draft = drafts[item.name] || { unit: item.unit || "", planned_qty: String(item.planned_qty || 0), rate: String(item.rate || 0) };
+                      const linked = findingOf(item, row.subject);
+                      return (
+                        <tr key={item.name} className={`border-t border-white/80 align-top ${rowWash(lineIndex + 1)} ${linked && focusFinding === linked.id ? "bg-amber-50" : ""}`}>
+                          <td className="px-2 py-2" data-label="Việc">
+                            <p className="font-medium text-slate-900">{item.description}</p>
+                            <p className="text-xs text-slate-500">{[item.code, item.executed_qty ? `${qty(Number(item.executed_qty))} đã làm` : ""].filter(Boolean).join(" · ")}</p>
+                            {linked ? (
+                              <button type="button" className="btn btn-secondary mt-1 min-h-12 w-full text-left text-sm" onClick={() => openFinding(linked.id)}>
+                                {findingCaption(areaNames.get(linked.areaId) || "", linked.title, linked.photos.length)}
+                              </button>
+                            ) : null}
+                          </td>
+                          <td className="px-2 py-2" data-label="ĐVT">{admin ? <input className={fieldClass} value={draft.unit} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, unit: e.target.value } })} /> : (item.unit || "—")}</td>
+                          <td className="px-2 py-2" data-label="KL">{admin ? <input className={fieldClass} inputMode="decimal" value={draft.planned_qty} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, planned_qty: e.target.value } })} /> : qty(Number(item.planned_qty || 0))}</td>
+                          {showRates ? <td className="px-2 py-2" data-label="Đơn giá">{admin ? <input className={fieldClass} inputMode="decimal" value={draft.rate} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, rate: e.target.value } })} /> : money(Number(item.rate || 0))}</td> : null}
+                          <td className="px-2 py-2" data-label="">
+                            {admin ? (
+                              <span className="phone-actions flex flex-wrap gap-2">
+                                <button type="button" className="btn btn-secondary min-h-12" disabled={saving} onClick={() => void saveDraft(item)}>Lưu</button>
+                                <button type="button" className="btn btn-secondary min-h-12" onClick={() => void remove("boq", item.name)}>Xóa</button>
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
                 </div>
-              ) : null}
+              ) : openTask === row.name ? <p className="px-3 pb-3 text-sm text-slate-500">Hạng mục này chưa có việc.</p> : null}
             </article>
           );
         })}
-        {tasks.length === 0 ? <p className="text-sm text-slate-500">Chưa có hạng mục.</p> : null}
+        {loose.length ? (
+          <div className="phone-table rounded-2xl bg-white ring-1 ring-slate-200">
+            <p className="px-3 pt-3 text-sm font-semibold text-slate-800">Việc chưa gắn hạng mục</p>
+            <table className="min-w-full text-left text-sm">
+              <tbody>
+                {loose.map((item) => {
+                  const draft = drafts[item.name] || { unit: item.unit || "", planned_qty: String(item.planned_qty || 0), rate: String(item.rate || 0) };
+                  const linked = findingOf(item);
+                  return (
+                    <tr key={item.name} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2" data-label="Việc">
+                        <p className="font-medium">{item.description}</p>
+                        {linked ? <button type="button" className="btn btn-secondary mt-1 min-h-12 w-full text-left text-sm" onClick={() => openFinding(linked.id)}>{findingCaption(areaNames.get(linked.areaId) || "", linked.title, linked.photos.length)}</button> : null}
+                      </td>
+                      <td className="px-3 py-2" data-label="ĐVT">{admin ? <input className={fieldClass} value={draft.unit} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, unit: e.target.value } })} /> : (item.unit || "—")}</td>
+                      <td className="px-3 py-2" data-label="KL">{admin ? <input className={fieldClass} inputMode="decimal" value={draft.planned_qty} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, planned_qty: e.target.value } })} /> : `${qty(Number(item.planned_qty || 0))} ${item.unit || ""}`}</td>
+                      {showRates ? <td className="px-3 py-2" data-label="Đơn giá">{admin ? <input className={fieldClass} inputMode="decimal" value={draft.rate} onChange={(e) => setDrafts({ ...drafts, [item.name]: { ...draft, rate: e.target.value } })} /> : money(Number(item.rate || 0))}</td> : null}
+                      {admin ? (
+                        <td className="px-3 py-2" data-label="">
+                          <span className="phone-actions flex flex-wrap gap-2">
+                            <button type="button" className="btn btn-secondary min-h-12" disabled={saving} onClick={() => void saveDraft(item)}>Lưu</button>
+                            <button type="button" className="btn btn-secondary min-h-12" onClick={() => void remove("boq", item.name)}>Xóa</button>
+                          </span>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {tasks.length === 0 && items.length === 0 ? <p className="text-sm text-slate-500">Chưa có hạng mục.</p> : null}
       </section>
 
+    </div>
+    {showPanel ? (
+      <div className={panelClass}>
+        <SurveyRefPanel
+          finding={finding}
+          areas={areas}
+          documents={documents}
+          approach={approach}
+          openDoc={openDoc}
+          onOpenDoc={setOpenDoc}
+          onClose={() => { setFocusFinding(""); setPane("boq"); }}
+        />
+      </div>
+    ) : (
+      <p className="hidden text-sm text-slate-500 lg:block">Bấm tên vấn đề dưới việc để mở ảnh, ghi chú và tài liệu bên phải.</p>
+    )}
     </div>
   );
 }
 
-function BoqLine({
-  item,
-  wash,
-  admin,
-  showRates,
-  onEdit,
-  onDelete,
-}: {
-  item: BoqItemRow;
-  wash: string;
-  admin: boolean;
-  showRates: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const planned = Number(item.planned_qty || 0);
-  const rate = Number(item.rate || 0);
-  const done = Number(item.executed_qty || 0);
-  return (
-    <tr className={`border-t border-white/80 ${wash}`}>
-      <td className="px-3 py-2" data-label="Hạng mục">
-        <p className="font-medium text-slate-900">{item.description}</p>
-        <p className="text-xs text-slate-500">{[item.code, item.unit, `${qty(planned)} KH`, done ? `${qty(done)} đã làm` : "", showRates ? money(planned * rate) : ""].filter(Boolean).join(" · ")}</p>
-      </td>
-      <td className="px-2 py-2 text-right" data-label="Thao tác">
-        {admin ? (
-          <span>
-            <button type="button" onClick={onEdit} className="min-h-11 px-2 text-sm font-semibold text-amber-800">Sửa</button>
-            <button type="button" onClick={onDelete} className="min-h-11 px-2 text-sm font-semibold text-red-700">Xóa</button>
-          </span>
-        ) : null}
-      </td>
-    </tr>
-  );
-}

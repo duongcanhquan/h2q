@@ -17,17 +17,15 @@ export function ProjectBook({ code }: { code: string }) {
   }, []);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="space-y-4">
       <ProjectDesk code={code} />
-      <div className="space-y-4">
-        <ProjectDocuments code={code} stacked />
-        {price ? (
-          <section id="du-toan" className="space-y-2">
-            <h2 className="section-title">Dự toán hoặc báo giá</h2>
-            <QuoteView code={code} />
-          </section>
-        ) : null}
-      </div>
+      <ProjectDocuments code={code} stacked />
+      {price ? (
+        <section id="du-toan" className="space-y-2">
+          <h2 className="section-title">Dự toán hoặc báo giá</h2>
+          <QuoteView code={code} />
+        </section>
+      ) : null}
     </div>
   );
 }

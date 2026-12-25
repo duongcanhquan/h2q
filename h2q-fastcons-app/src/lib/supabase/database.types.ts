@@ -68,6 +68,7 @@ export type BoqRecord = {
   rate: number;
   boq_id: string | null;
   work_package_id: string | null;
+  finding_id?: string | null;
 };
 
 export type AppSettingsRow = {
@@ -932,6 +933,7 @@ export type Database = {
       save_customer_quote: { Args: { p_body: Json }; Returns: Json };
       deploy_survey: { Args: { p_body: Json }; Returns: Json };
       reject_customer_quote: { Args: { p_body: Json }; Returns: Json };
+      copy_quote_to_boq: { Args: { p_survey: string }; Returns: number };
       set_project_summary: { Args: { p_code: string; p_note: string }; Returns: undefined };
     };
     Enums: Record<string, never>;

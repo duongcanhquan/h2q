@@ -39,8 +39,8 @@ export function packageNextStep(status: string, viewer: { canQuote: boolean; man
   if (status === "mo") return "Ghi chú từng vấn đề, chụp ảnh hoặc chọn ảnh trong máy, ghi cách triển khai, rồi bấm Gửi kiểm tra. Màn này không có đơn giá.";
   if (status === "da_gui" && viewer.manager) return "Thực địa đã gửi. Đọc ảnh và ghi chú, rồi chuyển cho người được phân quyền báo giá, hoặc kết luận không làm.";
   if (status === "da_gui") return "Đã gửi. Quản lý thấy thông báo trên danh sách gói.";
-  if (status === "dang_bao_gia" && viewer.canQuote && current === "quote") return "Bên trái là ảnh và ghi chú thực địa. Bên phải chia hạng mục, thêm bớt dòng, rồi nhập đơn giá.";
-  if (status === "dang_bao_gia" && viewer.canQuote) return "Mở Báo giá của gói. Ảnh thực địa nằm cạnh khung giá.";
+  if (status === "dang_bao_gia" && viewer.canQuote && current === "quote") return "Gõ khối lượng và đơn giá trên bảng. Bấm tên vấn đề dưới hạng mục để mở ảnh, ghi chú và tài liệu bên phải.";
+  if (status === "dang_bao_gia" && viewer.canQuote) return "Mở Báo giá của gói. Bảng BOQ là màn chính, ảnh và tài liệu mở khi cần đối chiếu.";
   if (status === "dang_bao_gia") return "Đã gửi quản lý. Phần giá không hiện với tài khoản này.";
   if (status === "da_bao_gia" && viewer.manager) return "Khách đồng ý thì bấm Xác nhận làm. Báo giá lúc đó được chấp nhận. Khách không nhận thì ghi lý do và hủy.";
   if (status === "da_bao_gia" && viewer.canQuote) return "Khung giá đã chốt, chỉ xem và tải Excel.";
@@ -76,30 +76,26 @@ export function PackageBar({
   const quote = `/surveys/${survey.id}/quote`;
   return (
     <div className="space-y-3">
-      <Link href="/surveys" className="text-sm font-semibold text-amber-700">Về danh sách thực địa</Link>
+      <Link href="/surveys" className="hidden text-sm font-semibold text-amber-700 lg:inline">Về danh sách thực địa</Link>
       <div>
         <h2 className="text-xl font-bold text-slate-900">{survey.code} · {survey.title}</h2>
         <p className="text-sm text-slate-600">{survey.clientName}{survey.address ? ` · ${survey.address}` : ""} · {packageStatusLabel(survey.status, viewer.canQuote)}</p>
       </div>
       <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-slate-800">{packageNextStep(survey.status, viewer, current, survey.decision)}</p>
       {survey.decisionNote ? <p className="text-sm text-slate-700">{survey.decision === "huy" ? "Lý do dừng" : "Ghi chú kết luận"}: {survey.decisionNote}</p> : null}
-      <nav className="flex flex-wrap gap-2" aria-label="Các phần của gói">
-        <Link href={inspect} className={tabClass(current === "inspect")} aria-current={current === "inspect" ? "page" : undefined}>Kiểm tra thực địa</Link>
+      <nav className="desk-tabs" aria-label="Các phần của gói">
+        <Link href={inspect} className={current === "inspect" ? "is-on" : undefined} aria-current={current === "inspect" ? "page" : undefined}>Kiểm tra thực địa</Link>
         {viewer.canQuote ? (
-          <Link href={quote} className={tabClass(current === "quote")} aria-current={current === "quote" ? "page" : undefined}>Báo giá của gói</Link>
+          <Link href={quote} className={current === "quote" ? "is-on" : undefined} aria-current={current === "quote" ? "page" : undefined}>Báo giá của gói</Link>
         ) : null}
         {survey.projectCode && viewer.manager ? (
-          <Link href={`/manage/${encodeURIComponent(survey.projectCode)}`} className={tabClass(false)}>Công trình {survey.projectCode}</Link>
+          <Link href={`/manage/${encodeURIComponent(survey.projectCode)}`}>Công trình {survey.projectCode}</Link>
         ) : survey.projectCode ? (
-          <span className={tabClass(false)}>Công trình {survey.projectCode}</span>
+          <span className="inline-flex min-h-12 items-center px-3 text-sm font-semibold text-slate-500">Công trình {survey.projectCode}</span>
         ) : null}
       </nav>
     </div>
   );
-}
-
-function tabClass(on: boolean) {
-  return `inline-flex min-h-12 items-center rounded-2xl px-4 text-sm font-semibold ${on ? "bg-slate-900 text-white" : "bg-white text-slate-900 ring-1 ring-slate-300"}`;
 }
 
 export function PeoplePicker({ staff, selected, onToggle, label }: { staff: Staff[]; selected: string[]; onToggle: (id: string) => void; label: string }) {
@@ -113,8 +109,8 @@ export function PeoplePicker({ staff, selected, onToggle, label }: { staff: Staf
       {staff.length > 0 && shown.length === 0 ? <p className="text-sm text-slate-500">Không có trong danh sách.</p> : null}
       <div className="grid gap-2 sm:grid-cols-2">
         {shown.map((person) => (
-          <label key={person.id} className="flex items-center gap-2 text-sm text-slate-800">
-            <input type="checkbox" className="size-4" checked={selected.includes(person.id)} onChange={() => onToggle(person.id)} />
+          <label key={person.id} className="flex min-h-12 items-center gap-3 rounded-2xl bg-white px-3 text-base text-slate-800 ring-1 ring-slate-200">
+            <input type="checkbox" className="size-5" checked={selected.includes(person.id)} onChange={() => onToggle(person.id)} />
             <span>{person.full_name || person.email}</span>
           </label>
         ))}
@@ -159,10 +155,10 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
       )}
       <label className="block space-y-1 text-sm text-slate-700">Ngày bắt đầu<input className="field" type="date" value={expectedStart} onChange={(e) => setExpectedStart(e.target.value)} /></label>
       <label className="block space-y-1 text-sm text-slate-700">Ngày kết thúc<input className="field" type="date" value={expectedEnd} onChange={(e) => setExpectedEnd(e.target.value)} /></label>
-      <p className="text-sm text-slate-600">Chọn ít nhất một người theo dõi. Hạng mục và địa chỉ sang sổ công trình. Đơn giá không sang.</p>
+      <p className="text-sm text-slate-600">Chọn ít nhất một người theo dõi. Hạng mục, khối lượng và đơn giá sang sổ công trình. Người chưa có quyền báo giá vẫn không thấy đơn giá trên sổ.</p>
       <PeoplePicker staff={staff} selected={engineers} onToggle={toggle} label="Kỹ sư theo dõi công trình" />
       {gap ? <p className="text-sm text-red-700">{gap}</p> : null}
-      <button className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy}>Xác nhận làm</button>
+      <button className="btn btn-primary min-h-12 w-full" disabled={busy}>Xác nhận làm</button>
     </form>
   );
 }
@@ -172,7 +168,7 @@ export function RejectQuote({ id, busy, onRun, label = "Hủy báo giá", hint =
   return (
     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!note.trim() || !window.confirm("Hủy báo giá này?")) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "reject", note }).then(() => undefined)); }}>
       <label className="block space-y-1 text-sm text-slate-700">{hint}<textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} required /></label>
-      <button className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" disabled={busy}>{label}</button>
+      <button className="btn btn-secondary min-h-12 w-full" disabled={busy}>{label}</button>
     </form>
   );
 }

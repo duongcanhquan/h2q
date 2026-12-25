@@ -277,7 +277,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
                 </li>
               ))}
             </ul>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="phone-actions mt-3 flex flex-wrap gap-2">
               <a className="btn btn-secondary" href={`/api/payments/${certificate.id}/sheet`}>
                 Tải Excel
               </a>

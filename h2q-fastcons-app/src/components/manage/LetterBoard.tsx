@@ -142,7 +142,7 @@ export function LetterBoard() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="phone-actions flex flex-wrap gap-2">
         <button type="button" className={direction === "den" ? "btn btn-primary" : "btn btn-secondary"} onClick={() => changeView("den", year)}>
           Văn bản đến
         </button>

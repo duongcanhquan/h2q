@@ -111,7 +111,7 @@ export function MonthClock() {
   return (
     <div className="space-y-3">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="phone-actions flex flex-wrap gap-2">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} className={`btn min-h-12 min-w-[6.5rem] flex-1 ${tab === id ? "btn-primary" : "btn-secondary"}`}>{label}</button>
         ))}
@@ -282,7 +282,7 @@ function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payl
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="phone-actions flex flex-wrap gap-2">
         {row.status === "Nửa ngày" ? (
           <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void onSave({ ...payload, kind: "credit", status: "Có mặt" })}>
             Chấm đúng công

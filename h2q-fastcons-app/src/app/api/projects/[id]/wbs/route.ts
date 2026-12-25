@@ -44,7 +44,7 @@ export async function GET(_request: Request, { params }: Params) {
       .order("code"),
     supabase
       .from("boq_items")
-      .select("id, code, description, unit, planned_qty, rate, task_id")
+      .select("id, code, description, unit, planned_qty, rate, task_id, finding_id")
       .eq("project_id", row.id)
       .order("code"),
     supabase
@@ -54,14 +54,25 @@ export async function GET(_request: Request, { params }: Params) {
       .in("approval_status", ["Approved", "Pending Approval"]),
   ]);
   if (taskRes.error) return jsonError(taskRes.error.message, 400);
-  if (boqRes.error) return jsonError(boqRes.error.message, 400);
+  let boqRowsRaw = boqRes.data;
+  if (boqRes.error && /finding_id/i.test(boqRes.error.message)) {
+    const plain = await supabase
+      .from("boq_items")
+      .select("id, code, description, unit, planned_qty, rate, task_id")
+      .eq("project_id", row.id)
+      .order("code");
+    if (plain.error) return jsonError(plain.error.message, 400);
+    boqRowsRaw = (plain.data || []).map((item) => ({ ...item, finding_id: null }));
+  } else if (boqRes.error) {
+    return jsonError(boqRes.error.message, 400);
+  }
   if (slipRes.error) return jsonError(slipRes.error.message, 400);
 
   const slips = (slipRes.data || []) as Pick<
     MeasurementRecord,
     "boq_item_id" | "quantity" | "entry_kind" | "approval_status"
   >[];
-  const boqRows = ((boqRes.data || []) as BoqRecord[]).map((item) => toBoq(item, slips, showRates));
+  const boqRows = ((boqRowsRaw || []) as BoqRecord[]).map((item) => toBoq(item, slips, showRates));
   const tasks = ((taskRes.data || []) as TaskRecord[]).map<TaskRow>((task) => ({
     name: task.id,
     code: task.code,
@@ -116,5 +127,6 @@ function toBoq(
     progress_percent: planned > 0 ? (ledger.executed / planned) * 100 : null,
     over_limit: planned > 0 && ledger.executed > planned ? 1 : 0,
     task: item.task_id,
+    finding_id: item.finding_id || null,
   };
 }

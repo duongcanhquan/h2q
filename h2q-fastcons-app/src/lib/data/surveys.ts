@@ -2,6 +2,8 @@ import { jsonError, type Db } from "@/lib/data/field";
 import { loadAccess } from "@/lib/data/people";
 import type { Json } from "@/lib/supabase/database.types";
 
+const COPY_SQL = "20261225121000_run_copy_quote_boq.sql";
+
 export function surveyFailure(message: string) {
   const text = message.replace(/^.*ERROR:\s*/i, "").split("\n")[0].trim();
   return jsonError(text || "Không thực hiện được.", 400);
@@ -26,4 +28,13 @@ export async function callSurveyId(supabase: Db, fn: "submit_survey" | "forward_
   const result = await supabase.rpc(fn, { p_id: id });
   if (result.error) throw new Error(result.error.message);
   return result.data;
+}
+
+export async function copyQuoteToBoq(supabase: Db, surveyId: string) {
+  const rpc = await supabase.rpc("copy_quote_to_boq", { p_survey: surveyId });
+  if (!rpc.error) return Number(rpc.data) || 0;
+  if (/copy_quote_to_boq|schema cache|does not exist|could not find/i.test(rpc.error.message)) {
+    throw new Error(`Chưa chép được khối lượng sang dự toán. Dán file ${COPY_SQL} trên Supabase rồi mở lại sổ.`);
+  }
+  throw new Error(rpc.error.message);
 }

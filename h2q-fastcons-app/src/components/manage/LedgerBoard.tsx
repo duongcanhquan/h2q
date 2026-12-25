@@ -330,7 +330,7 @@ export function LedgerBoard() {
             <button key={kind} type="button" data-quiet className={`min-h-11 rounded-full px-4 text-sm font-bold ${periodOn(kind) ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`} onClick={() => applyPeriod(kind)}>{label}</button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="phone-actions flex flex-wrap items-center gap-2">
           <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={downloadCsv}>Tải cân đối</button>
           <Link className="btn btn-secondary text-sm" href="/cash">Sổ quỹ</Link>
           <Link className="btn btn-secondary text-sm" href="/cash?tab=thanh-toan">Thanh toán</Link>
@@ -344,7 +344,7 @@ export function LedgerBoard() {
         })}
       </nav>
       {tab === "so-cai" || tab === "can-doi" || tab === "cong-no" || tab === "cong-trinh" ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="phone-chips flex flex-wrap gap-2">
           {([["so-cai", "Sổ cái"], ["can-doi", "Cân đối"], ["cong-no", "Công nợ"], ["cong-trinh", "Công trình"]] as const).map(([id, label]) => (
             <button key={id} type="button" className={`min-h-11 rounded-full px-4 text-sm font-bold ${tab === id ? "bg-[#EA580C] text-[#111111]" : "bg-white text-slate-800 ring-1 ring-slate-200"}`} onClick={() => openTab(id)}>{label}</button>
           ))}
@@ -391,13 +391,13 @@ export function LedgerBoard() {
             </div>
             <div className="space-y-2">
               <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">Mẫu ghi sổ</p>
-              <div className="flex flex-wrap gap-2">
+              <div className="phone-chips flex flex-wrap gap-2">
                 {GL_TEMPLATES.map((item) => (
                   <button key={item.id} type="button" data-quiet className="min-h-11 rounded-full bg-slate-100 px-3 text-sm font-semibold text-slate-800" onClick={() => applyTemplate(item.id)}>{item.label}</button>
                 ))}
               </div>
               {chief ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="phone-actions flex flex-wrap gap-2">
                   <button type="button" data-quiet className="min-h-11 rounded-full bg-[#FFF7ED] px-3 text-sm font-bold text-[#9A3412] ring-1 ring-[#FDBA74]" onClick={fillClose}>Kết chuyển theo số dư</button>
                   <button type="button" data-quiet className="min-h-11 rounded-full bg-white px-3 text-sm font-bold text-slate-900 ring-1 ring-slate-400" onClick={plugCapital}>Cân số dư vào vốn</button>
                 </div>
@@ -435,7 +435,7 @@ export function LedgerBoard() {
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="phone-actions flex flex-wrap gap-2">
               <button type="button" data-quiet className="btn btn-secondary text-sm" onClick={() => setLines((rows) => [...rows, emptyLine()])}>Thêm dòng</button>
               <button type="submit" className="btn btn-primary text-sm" disabled={busy}>{busy ? "Đang ghi…" : "Ghi sổ"}</button>
             </div>

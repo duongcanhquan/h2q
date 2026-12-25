@@ -85,6 +85,21 @@ test("file vị trí khách thêm toạ độ nhà máy và khách của lần c
   assert.match(run, /grant select, insert, update on public.customers/);
 });
 
+test("file chép báo giá sang dự toán chỉ chạy sau triển khai và giữ đơn giá", () => {
+  const text = sql("20261225120000_copy_quote_boq.sql");
+  assert.match(text, /finding_id/);
+  assert.match(text, /copy_quote_to_boq/);
+  assert.match(text, /trien_khai/);
+  assert.match(text, /security definer/);
+  assert.match(text, /is_survey_manager/);
+  assert.match(text, /exists \(select 1 from public.boq_items where project_id = pid\)/);
+  assert.match(text, /grant execute on function public.copy_quote_to_boq/);
+  const run = sql("20261225121000_run_copy_quote_boq.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.match(run, /copy_quote_to_boq/);
+  assert.match(run, /grant execute on function public.copy_quote_to_boq/);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

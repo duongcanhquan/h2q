@@ -50,7 +50,7 @@ export function QuoteView({ code }: { code: string }) {
       {error ? <ErrorBanner message={error} /> : null}
       <p className="text-sm font-semibold text-slate-950">Tổng {money(total)} đ</p>
       {list.length > 1 ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="phone-chips flex flex-wrap gap-2">
           {list.map((item) => (
             <button key={item.id} type="button" className={`min-h-11 rounded-2xl px-3 text-sm font-semibold ${id === item.id ? "bg-[#EA580C] text-[#111111]" : "bg-white ring-1 ring-slate-200"}`} onClick={() => setId(item.id)}>
               {item.code}

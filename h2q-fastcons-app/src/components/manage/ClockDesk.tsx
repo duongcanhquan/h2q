@@ -32,7 +32,7 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="phone-actions flex flex-wrap gap-2">
         {tabs.map((item) => (
           <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`btn min-h-12 min-w-[6.5rem] flex-1 ${tab === item.id ? "btn-primary" : "btn-secondary"}`}>
             {item.label}
