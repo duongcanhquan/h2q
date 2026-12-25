@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false }),
       gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lt("work_date", to),
       gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id"),
-      gate.supabase.from("projects").select("id, code, name"),
+      gate.supabase.from("projects").select("id, code, name, customer, customer_id"),
       gate.supabase.from("attendance_closes").select("period, closed_at").eq("period", period).maybeSingle(),
     ]);
     const punchFirst = punches.error && /note|schema cache|column/i.test(punches.error.message)
@@ -51,9 +51,20 @@ export async function GET(request: Request) {
     if (stampPack.error && missingSql(stampPack.error.message)) return jsonError("Chưa chạy file SQL chấm nhân viên trên Supabase.", 400);
     if (stampPack.error) return jsonError(stampPack.error.message, 400);
     if (workers.error) return jsonError(workers.error.message, 400);
-    if (projects.error) return jsonError(projects.error.message, 400);
+    const projectRows = projects.error && /customer_id|customer|schema cache|column/i.test(projects.error.message)
+      ? await gate.supabase.from("projects").select("id, code, name, customer")
+      : projects;
+    const projectPlain = projectRows.error && /customer|schema cache|column/i.test(projectRows.error.message)
+      ? await gate.supabase.from("projects").select("id, code, name")
+      : projectRows;
+    if (projectPlain.error) return jsonError(projectPlain.error.message, 400);
     const names = new Map(((workers.data || []) as { id: string; full_name: string; role_title: string | null; kind?: string | null; profile_id: string | null }[]).map((row) => [row.id, row]));
-    const sites = new Map(((projects.data || []) as { id: string; code: string; name: string }[]).map((row) => [row.id, row]));
+    const sites = new Map(((projectPlain.data || []) as { id: string; code: string; name: string; customer?: string | null; customer_id?: string | null }[]).map((row) => [row.id, row]));
+    const customers = [...new Map([...sites.values()].map((row) => {
+      const name = (row.customer || "").trim() || row.name;
+      const id = row.customer_id || name;
+      return [id, { id, name }];
+    })).values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
     const punchRows = (punchFirst.data || []) as { id: string; worker_id: string; project_id: string; work_date: string; kind: string; clock_hm: string; review_status: string; note?: string | null }[];
     const stampRows = (stampPack.data || []) as { id: string; worker_id: string; project_id: string; work_date: string; status: string; start_time: string | null; end_time: string | null; review_status?: string | null; source?: string | null; shift_kind?: string | null; note?: string | null; admin_edit?: boolean | null }[];
     let gpsOf = new Map<string, { flag: string; meters: number | null; accuracy: number | null; label: string }>();
@@ -74,6 +85,7 @@ export async function GET(request: Request) {
       const edited = Boolean(stamp?.admin_edit);
       const person = names.get(workerId || "");
       const site = sites.get(siteId || "");
+      const customerName = (site?.customer || "").trim() || site?.name || "";
       const punchesOut = rows.map((row) => {
         const gps = gpsOf.get(row.id);
         return hideGps({
@@ -100,7 +112,8 @@ export async function GET(request: Request) {
         role_title: person?.role_title || "",
         project_id: siteId,
         project_code: site?.code || "",
-        project_name: site?.name || "",
+        project_name: customerName,
+        customer_id: site?.customer_id || "",
         work_date: workDate,
         start: edited ? String(stamp?.start_time || "").slice(0, 5) : day.start,
         end: edited ? String(stamp?.end_time || "").slice(0, 5) : day.end,
@@ -121,6 +134,7 @@ export async function GET(request: Request) {
       .map((row) => {
         const person = names.get(row.worker_id);
         const site = sites.get(row.project_id);
+        const customerName = (site?.customer || "").trim() || site?.name || "";
         let ot = 0;
         if (row.status !== "Vắng" && row.start_time && row.end_time) {
           try {
@@ -137,7 +151,8 @@ export async function GET(request: Request) {
           role_title: person?.role_title || "",
           project_id: row.project_id,
           project_code: site?.code || "",
-          project_name: site?.name || "",
+          project_name: customerName,
+          customer_id: site?.customer_id || "",
           work_date: String(row.work_date).slice(0, 10),
           start: row.start_time ? String(row.start_time).slice(0, 5) : "",
           end: row.end_time ? String(row.end_time).slice(0, 5) : "",
@@ -154,7 +169,7 @@ export async function GET(request: Request) {
         };
       });
     const all = [...staff, ...workerRows].filter((row) => {
-      if (projectId && row.project_id !== projectId && row.project_code !== projectId) return false;
+      if (projectId && row.project_id !== projectId && row.project_code !== projectId && row.customer_id !== projectId && row.project_name !== projectId) return false;
       if (group && row.group !== group) return false;
       if (query && !foldSearch(`${row.worker_name} ${row.project_name} ${row.project_code}`).includes(query)) return false;
       if (status === "thieu" && !row.missing) return false;
@@ -180,7 +195,7 @@ export async function GET(request: Request) {
       seeGps,
       summary,
       rows: all,
-      projects: [...sites.values()],
+      projects: customers,
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được tổng kết tháng.", 400);

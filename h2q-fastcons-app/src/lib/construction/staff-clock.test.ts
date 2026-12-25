@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clockAction,
+  clockCustomers,
   clockNowHoChiMinh,
   gpsMark,
   hideGps,
@@ -196,6 +197,37 @@ test("lương vẫn nửa ngày khi dòng cũ ghi đủ ca nhưng chưa tan ho�
     { work_date: "2026-12-26", status: "Có mặt", start_time: "07:30", end_time: "15:10", review_status: "dong_y", shift_kind: "ca", source: "tu_cham", admin_edit: true },
   ]);
   assert.equal(edited[0]?.status, "Có mặt");
+});
+
+test("chấm công gom dự án cùng khách thành một tên khách", () => {
+  const rows = clockCustomers([
+    { id: "p1", code: "CT-01", name: "Nhà xưởng A", customer: "Meiko", customer_id: "c1" },
+    { id: "p2", code: "CT-02", name: "Nhà xe A", customer: "Meiko", customer_id: "c1" },
+    { id: "p3", code: "CT-03", name: "Kho B", customer: "Canon", customer_id: "c2" },
+  ]);
+  assert.deepEqual(rows.map((row) => row.name), ["Canon", "Meiko"]);
+  assert.equal(rows.find((row) => row.name === "Meiko")?.project_code, "CT-01");
+  assert.equal(rows.some((row) => row.name === "Nhà xưởng A" || row.name === "Nhà xe A"), false);
+});
+
+test("định vị theo điểm nhà máy khách: trong bán kính là khớp, ngoài thì lệch", () => {
+  const inside = gpsMark({
+    lat: 21.0285,
+    lng: 105.8542,
+    accuracy: 12,
+    ring: null,
+    point: { lat: 21.0286, lng: 105.8543, radius: 300 },
+  });
+  assert.equal(inside.flag, "khop");
+  const outside = gpsMark({
+    lat: 21.04,
+    lng: 105.8542,
+    accuracy: 12,
+    ring: null,
+    point: { lat: 21.0285, lng: 105.8542, radius: 300 },
+  });
+  assert.equal(outside.flag, "lech");
+  assert.ok((outside.meters || 0) > 300);
 });
 
 test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {

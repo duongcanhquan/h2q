@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
+import { clockCustomers, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
@@ -8,7 +8,11 @@ import { createSupabaseAdmin } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 
 function missingSql(message: string) {
-  return /staff_punches|staff_punch_gps|attendance_closes|admin_edit|note|schema cache|does not exist|column/i.test(message);
+  return /staff_punches|staff_punch_gps|attendance_closes|admin_edit|note|customer_id|site_lat|schema cache|does not exist|column/i.test(message);
+}
+
+function missingLocation(message: string) {
+  return /site_lat|site_lng|clock_radius_m|map_url|customer_id|schema cache|column/i.test(message);
 }
 
 async function workerOf(supabase: Db, profileId: string) {
@@ -65,21 +69,24 @@ export async function GET(request: Request) {
         sql: "Chưa gắn được hồ sơ nhân viên. Nhờ nhân sự gắn tài khoản với hồ sơ.",
       });
     }
-    const punches = await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at");
+    const punches = await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, customer_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at");
     const punchRows = punches.error && missingSql(punches.error.message)
-      ? await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id").eq("worker_id", worker.id).eq("work_date", today).order("punched_at")
+      ? await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at")
       : punches;
-    if (punchRows.error && missingSql(punchRows.error.message)) {
+    const punchPlain = punchRows.error && missingSql(punchRows.error.message)
+      ? await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id").eq("worker_id", worker.id).eq("work_date", today).order("punched_at")
+      : punchRows;
+    if (punchPlain.error && missingSql(punchPlain.error.message)) {
       return NextResponse.json({ worker, today, sites, punches: [], next: "vao", day: staffDayFromPunches([]), otMinutes: 0, closed: false, month: [], sql: "Chưa chạy file SQL chấm nhân viên trên Supabase." });
     }
-    if (punchRows.error) return jsonError(punchRows.error.message, 400);
-    const rows = (punchRows.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; note?: string | null }[];
+    if (punchPlain.error) return jsonError(punchPlain.error.message, 400);
+    const rows = (punchPlain.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; customer_id?: string | null; note?: string | null }[];
     const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
     return NextResponse.json({
       worker,
       today,
       sites,
-      punches: rows.map((row) => ({ id: row.id, kind: row.kind, at: String(row.clock_hm).slice(0, 5), review: row.review_status, project_id: row.project_id, note: row.note || "" })),
+      punches: rows.map((row) => ({ id: row.id, kind: row.kind, at: String(row.clock_hm).slice(0, 5), review: row.review_status, project_id: row.project_id, customer_id: row.customer_id || "", note: row.note || "" })),
       next: nextPunch(rows.map((row) => row.kind)),
       day,
       otMinutes: staffOvertimeMinutes(day),
@@ -102,16 +109,10 @@ export async function POST(request: Request) {
     if (!worker) return jsonError("Chưa gắn được hồ sơ nhân viên. Nhờ nhân sự gắn tài khoản với hồ sơ.", 400);
     const today = todayInHoChiMinh();
     if (await monthClosed(gate.supabase, today.slice(0, 7))) return jsonError("Tháng này đã chốt. Không chấm thêm.", 400);
-    const code = String(body?.project_code || "").trim();
-    if (!code) return jsonError("Chọn nhà máy hoặc công trình.", 400);
-    const found = await gpsWriter(gate.supabase).from("projects").select("id, code, name").eq("code", code).maybeSingle();
-    if (found.error) return jsonError(found.error.message, 400);
-    const project = found.data as { id: string; code: string; name: string } | null;
-    if (!project) return jsonError("Chọn nhà máy hoặc công trình.", 400);
-    const access = await loadAccess(gate.supabase, gate.user.id);
-    const office = access.role === "admin" || access.duties.includes("quan_ly");
-    const member = await gate.supabase.from("project_members").select("project_id").eq("project_id", project.id).eq("user_id", gate.user.id).maybeSingle();
-    if (!office && !member.data) return jsonError("Bạn chưa được giao nhà máy này.", 403);
+    const picked = await clockTarget(gate.supabase, gate.user.id, body);
+    if ("error" in picked) return jsonError(picked.error, picked.status);
+    const project = picked.project;
+    const customer = picked.customer;
     const punchDb = gpsWriter(gate.supabase);
     const listed = await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at").eq("worker_id", worker.id).eq("project_id", project.id).eq("work_date", today).order("punched_at");
     if (listed.error) return jsonError(missingSql(listed.error.message) ? "Chưa chạy file SQL chấm nhân viên trên Supabase." : listed.error.message, 400);
@@ -124,12 +125,24 @@ export async function POST(request: Request) {
     let inserted = await punchDb.from("staff_punches").insert({
       worker_id: worker.id,
       project_id: project.id,
+      customer_id: customer?.id || null,
       work_date: today,
       kind,
       clock_hm: clock,
       created_by: gate.user.id,
       note: kind === "tan" && noteOffered(clock) ? note || null : null,
     }).select("id").single();
+    if (inserted.error && /customer_id|note|schema cache|column/i.test(inserted.error.message)) {
+      inserted = await punchDb.from("staff_punches").insert({
+        worker_id: worker.id,
+        project_id: project.id,
+        work_date: today,
+        kind,
+        clock_hm: clock,
+        created_by: gate.user.id,
+        note: kind === "tan" && noteOffered(clock) ? note || null : null,
+      }).select("id").single();
+    }
     if (inserted.error && /note|schema cache|column/i.test(inserted.error.message)) {
       inserted = await punchDb.from("staff_punches").insert({
         worker_id: worker.id,
@@ -148,11 +161,15 @@ export async function POST(request: Request) {
     const lng = num(body?.lng);
     const accuracy = num(body?.accuracy);
     const lastGps = await previousFix(gate.supabase, prior);
+    const point = customer && customer.site_lat != null && customer.site_lng != null
+      ? { lat: Number(customer.site_lat), lng: Number(customer.site_lng), radius: Number(customer.clock_radius_m) || 300 }
+      : null;
     const mark = gpsMark({
       lat,
       lng,
       accuracy,
       ring,
+      point,
       previous: lastGps,
       at: Date.now(),
     });
@@ -326,30 +343,98 @@ function num(value: unknown) {
   return Number.isFinite(next) ? next : null;
 }
 
-async function clockSites(supabase: Db, userId: string) {
+type ClockSite = {
+  id: string;
+  name: string;
+  project_id: string;
+  project_code: string;
+  site_lat: number | null;
+  site_lng: number | null;
+  clock_radius_m: number;
+};
+
+type ClockCustomerRow = {
+  id: string;
+  name: string;
+  site_lat?: number | null;
+  site_lng?: number | null;
+  clock_radius_m?: number | null;
+};
+
+async function clockSites(supabase: Db, userId: string): Promise<ClockSite[]> {
   const access = await loadAccess(supabase, userId);
   const office = access.role === "admin" || access.duties.includes("quan_ly");
   const scope = office ? null : await assignedIds(supabase, userId);
   const db = office ? gpsWriter(supabase) : supabase;
-  const projects = await db.from("projects").select("id, code, name, customer, site_address").order("name");
-  if (projects.error && /customer|site_address|schema cache|column/i.test(projects.error.message)) {
-    const plain = await db.from("projects").select("id, code, name").order("name");
-    if (plain.error) throw new Error(plain.error.message);
-    return ((plain.data || []) as { id: string; code: string; name: string }[])
-      .filter((row) => seesProject(scope, row.id))
-      .map((row) => ({ ...row, customer: "", site_address: "" }));
+  const rich = await db.from("projects").select("id, code, name, customer, customer_id").order("name");
+  const projects = rich.error && /customer_id|customer|schema cache|column/i.test(rich.error.message)
+    ? await db.from("projects").select("id, code, name, customer").order("name")
+    : rich;
+  const plain = projects.error && /customer|schema cache|column/i.test(projects.error.message)
+    ? await db.from("projects").select("id, code, name").order("name")
+    : projects;
+  if (plain.error) throw new Error(plain.error.message);
+  const rows = ((plain.data || []) as { id: string; code: string; name: string; customer?: string | null; customer_id?: string | null }[])
+    .filter((row) => seesProject(scope, row.id));
+  const grouped = clockCustomers(rows);
+  const ids = grouped.map((row) => row.id).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  let locations = new Map<string, ClockCustomerRow>();
+  if (ids.length) {
+    const found = await gpsWriter(supabase).from("customers").select("id, name, site_lat, site_lng, clock_radius_m").in("id", ids);
+    const plainCustomers = found.error && missingLocation(found.error.message)
+      ? await gpsWriter(supabase).from("customers").select("id, name").in("id", ids)
+      : found;
+    if (!plainCustomers.error) {
+      locations = new Map(((plainCustomers.data || []) as ClockCustomerRow[]).map((row) => [row.id, row]));
+    }
   }
-  if (projects.error) throw new Error(projects.error.message);
-  const rows = ((projects.data || []) as { id: string; code: string; name: string; customer?: string | null; site_address?: string | null }[])
-    .filter((row) => seesProject(scope, row.id))
-    .map((row) => ({
+  return grouped.map((row) => {
+    const loc = locations.get(row.id);
+    return {
       id: row.id,
-      code: row.code,
-      name: row.name,
-      customer: row.customer || "",
-      site_address: row.site_address || "",
-    }));
-  return rows;
+      name: loc?.name || row.name,
+      project_id: row.project_id,
+      project_code: row.project_code,
+      site_lat: loc?.site_lat == null ? null : Number(loc.site_lat),
+      site_lng: loc?.site_lng == null ? null : Number(loc.site_lng),
+      clock_radius_m: Number(loc?.clock_radius_m) || 300,
+    };
+  });
+}
+
+async function clockTarget(
+  supabase: Db,
+  userId: string,
+  body: Record<string, unknown> | null,
+): Promise<
+  | { project: { id: string; code: string; name: string }; customer: ClockCustomerRow | null }
+  | { error: string; status: number }
+> {
+  const sites = await clockSites(supabase, userId);
+  const customerId = String(body?.customer_id || "").trim();
+  const code = String(body?.project_code || "").trim();
+  const site = customerId
+    ? sites.find((row) => row.id === customerId)
+    : sites.find((row) => row.project_code === code || row.id === code);
+  if (!site) return { error: "Chọn khách hàng.", status: 400 };
+  const found = await gpsWriter(supabase).from("projects").select("id, code, name").eq("id", site.project_id).maybeSingle();
+  if (found.error) return { error: found.error.message, status: 400 };
+  const project = found.data as { id: string; code: string; name: string } | null;
+  if (!project) return { error: "Khách này chưa có công trình để ghi công.", status: 400 };
+  const access = await loadAccess(supabase, userId);
+  const office = access.role === "admin" || access.duties.includes("quan_ly");
+  const member = await supabase.from("project_members").select("project_id").eq("project_id", project.id).eq("user_id", userId).maybeSingle();
+  if (!office && !member.data) return { error: "Bạn chưa được giao khách hàng này.", status: 403 };
+  return {
+    project,
+    customer: {
+      id: site.id,
+      name: site.name,
+      site_lat: site.site_lat,
+      site_lng: site.site_lng,
+      clock_radius_m: site.clock_radius_m,
+    },
+  };
 }
 
 function gpsWriter(fallback: Db) {
