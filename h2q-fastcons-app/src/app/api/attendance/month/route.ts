@@ -253,7 +253,7 @@ async function resyncStaffDay(supabase: Db, workerId: string, projectId: string,
     status: day.status,
     start_time: day.start || null,
     end_time: day.end || null,
-    review_status: day.present ? "dong_y" : "phu_quyet",
+    review_status: day.start ? "dong_y" : "phu_quyet",
   }).eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate).eq("shift_kind", "ca");
   await supabase.from("attendance").update({
     start_time: day.otStart || null,

@@ -218,6 +218,33 @@ test("khảo sát của sổ chỉ đọc, chép dự toán đi đường POST s
   assert.equal(desk.includes("throw new ApiError(copyBody.message"), false);
 });
 
+test("máy tính xem chấm công theo bảng cột, điện thoại giữ thẻ", () => {
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /<table/);
+  assert.match(month, /Người/);
+  assert.match(month, /Ngày/);
+  assert.match(month, /Khách/);
+  assert.match(month, />Vào</);
+  assert.match(month, />Ra</);
+  assert.match(month, />Công</);
+  assert.match(month, /hidden lg:block/);
+  assert.match(month, /lg:hidden/);
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /<table/);
+  assert.match(mine, />Ngày</);
+  assert.match(mine, />Vào</);
+  assert.match(mine, />Ra</);
+  assert.match(mine, />Công</);
+});
+
+test("tự chấm hỏi xác nhận bằng tên người trước khi ghi công", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /clockCheer/);
+  assert.match(mine, /Xác nhận/);
+  assert.match(mine, /Quay lại/);
+  assert.match(mine, /full_name/);
+});
+
 test("nhãn ô và đề mục dùng màu cam đậm", () => {
   const css = read("app/globals.css");
   assert.match(css, /\.field-label/);

@@ -191,67 +191,192 @@ function statusLabel(status?: string) {
 function DayTable({ rows, seeGps, canEdit, busy, onSave }: { rows: Row[]; seeGps: boolean; canEdit: boolean; busy: boolean; onSave: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Tháng này chưa có dòng chấm.</p>;
   return (
-    <ul className="list-rows space-y-2">
-      {rows.map((row) => (
-        <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-          <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}</p>
-          <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
-          {row.note ? <p className="text-slate-600">{row.note}</p> : null}
-          {seeGps && row.punches.length ? <p className="text-slate-600">{row.punches.map((punch) => punch.gpsLabel).filter(Boolean).join(" · ")}</p> : null}
-          {canEdit ? <EditDay row={row} busy={busy} onSave={onSave} /> : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+        <table className="w-full min-w-[52rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Người</th>
+              <th className="px-3 py-2">Ngày</th>
+              <th className="px-3 py-2">Khách</th>
+              <th className="px-3 py-2">Vào</th>
+              <th className="px-3 py-2">Ra</th>
+              <th className="px-3 py-2">Công</th>
+              <th className="px-3 py-2">Tăng ca</th>
+              <th className="px-3 py-2">Ghi chú</th>
+              {canEdit ? <th className="px-3 py-2">Sửa</th> : null}
+            </tr>
+          </thead>
+          <tbody className="list-rows">
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-slate-100 align-top">
+                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}<span className="mt-0.5 block text-xs font-normal text-slate-500">{row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"}</span></td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
+                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "—"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Tăng ca">{row.ot_minutes ? `${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : "—"}</td>
+                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || (seeGps && row.punches.length ? row.punches.map((punch) => punch.gpsLabel).filter(Boolean).join(" · ") : "—")}</td>
+                {canEdit ? <td className="px-3 py-2" data-label="Sửa"><EditDay row={row} busy={busy} onSave={onSave} /></td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="list-rows space-y-2 lg:hidden">
+        {rows.map((row) => (
+          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+            <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}</p>
+            <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"}</p>
+            <p className="text-slate-600">{row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
+            {row.note ? <p className="text-slate-600">{row.note}</p> : null}
+            {seeGps && row.punches.length ? <p className="text-slate-600">{row.punches.map((punch) => punch.gpsLabel).filter(Boolean).join(" · ")}</p> : null}
+            {canEdit ? <EditDay row={row} busy={busy} onSave={onSave} /> : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên tự chấm trong tháng này.</p>;
   return (
-    <ul className="list-rows space-y-2">
-      {rows.map((row) => (
-        <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
-          <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date} · {row.project_name}</p>
-          <p className="text-sm text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"} · {statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</p>
-          {row.note ? <p className="text-sm text-slate-600">{row.note}</p> : null}
-          {row.punches.map((punch) => (
-            <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <span>{labelOf(punch.kind)} {punch.at}</span>
-              <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-              {seeGps ? <span className="text-slate-600">{punch.gpsLabel || "Thiếu vị trí"}</span> : null}
-              {canVeto ? (
-                <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-                  {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-                </button>
-              ) : null}
-            </div>
-          ))}
-          {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+        <table className="w-full min-w-[52rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Người</th>
+              <th className="px-3 py-2">Ngày</th>
+              <th className="px-3 py-2">Khách</th>
+              <th className="px-3 py-2">Vào</th>
+              <th className="px-3 py-2">Ra</th>
+              <th className="px-3 py-2">Công</th>
+              <th className="px-3 py-2">Ghi chú</th>
+              <th className="px-3 py-2">Lần chấm</th>
+            </tr>
+          </thead>
+          <tbody className="list-rows">
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-slate-100 align-top">
+                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
+                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "chưa tan ca"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</td>
+                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
+                <td className="px-3 py-2" data-label="Lần chấm">
+                  <div className="space-y-2">
+                    {row.punches.map((punch) => (
+                      <div key={punch.id} className="flex flex-wrap items-center gap-2">
+                        <span>{labelOf(punch.kind)} {punch.at}</span>
+                        <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
+                        {seeGps ? <span className="text-slate-600">{punch.gpsLabel || "Thiếu vị trí"}</span> : null}
+                        {canVeto ? (
+                          <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                            {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                    {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="list-rows space-y-2 lg:hidden">
+        {rows.map((row) => (
+          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
+            <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date} · {row.project_name}</p>
+            <p className="text-sm text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"} · {statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</p>
+            {row.note ? <p className="text-sm text-slate-600">{row.note}</p> : null}
+            {row.punches.map((punch) => (
+              <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span>{labelOf(punch.kind)} {punch.at}</span>
+                <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
+                {seeGps ? <span className="text-slate-600">{punch.gpsLabel || "Thiếu vị trí"}</span> : null}
+                {canVeto ? (
+                  <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                    {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+                  </button>
+                ) : null}
+              </div>
+            ))}
+            {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 function WorkerTable({ rows, canVeto, canEdit, busy, onVeto }: { rows: Row[]; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có công nhân được chấm trong tháng này.</p>;
   return (
-    <ul className="list-rows space-y-2">
-      {rows.map((row) => (
-        <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1">{row.worker_name} · {row.work_date} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-            {canVeto ? (
-              <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-                {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-              </button>
-            ) : null}
-          </div>
-          {row.note ? <p className="text-slate-600">{row.note}</p> : null}
-          {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+        <table className="w-full min-w-[48rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Người</th>
+              <th className="px-3 py-2">Ngày</th>
+              <th className="px-3 py-2">Khách</th>
+              <th className="px-3 py-2">Vào</th>
+              <th className="px-3 py-2">Ra</th>
+              <th className="px-3 py-2">Công</th>
+              <th className="px-3 py-2">Ghi chú</th>
+              <th className="px-3 py-2">Duyệt</th>
+            </tr>
+          </thead>
+          <tbody className="list-rows">
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-slate-100 align-top">
+                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
+                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "—"}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}</td>
+                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
+                <td className="px-3 py-2" data-label="Duyệt">
+                  <div className="space-y-2">
+                    <span>{row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
+                    {canVeto ? (
+                      <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                        {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+                      </button>
+                    ) : null}
+                    {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="list-rows space-y-2 lg:hidden">
+        {rows.map((row) => (
+          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1">{row.worker_name} · {row.work_date} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
+              {canVeto ? (
+                <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                  {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+                </button>
+              ) : null}
+            </div>
+            {row.note ? <p className="text-slate-600">{row.note}</p> : null}
+            {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -283,7 +408,7 @@ function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payl
   return (
     <div className="space-y-2">
       <div className="phone-actions flex flex-wrap gap-2">
-        {row.status === "Nửa ngày" ? (
+        {row.status === "Nửa ngày" || (row.status === "Vắng" && row.start) ? (
           <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void onSave({ ...payload, kind: "credit", status: "Có mặt" })}>
             Chấm đúng công
           </button>

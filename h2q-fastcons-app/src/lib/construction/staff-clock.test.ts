@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clockAction,
+  clockCheer,
   clockCustomers,
   clockNowHoChiMinh,
   gpsMark,
@@ -184,6 +185,64 @@ test("lương nửa ngày lấy từ trạng thái Nửa ngày", () => {
   assert.equal(days[0]?.status, "Nửa ngày");
 });
 
+test("vào rồi tan ngay hoặc ở lại dưới 30 phút thì không tính công", () => {
+  assert.equal(shiftCredit({ start: "23:27", end: "23:27" }), "Vắng");
+  assert.equal(shiftCredit({ start: "16:31", end: "16:32" }), "Vắng");
+  assert.equal(shiftCredit({ start: "07:30", end: "07:45" }), "Vắng");
+  assert.equal(shiftCredit({ start: "17:00", end: "07:30" }), "Vắng");
+  const instant = staffDayFromPunches([
+    { kind: "vao", at: "23:27", review: "dong_y" },
+    { kind: "tan", at: "23:27", review: "dong_y" },
+  ]);
+  assert.equal(instant.status, "Vắng");
+  assert.equal(instant.present, false);
+});
+
+test("vào từ 11:30 hoặc chỉ làm chiều thì tối đa nửa ngày", () => {
+  assert.equal(shiftCredit({ start: "15:00", end: "16:30" }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "11:30", end: "17:00" }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "11:29", end: "16:30" }), "Có mặt");
+  assert.equal(shiftCredit({ start: "07:30", end: "08:00" }), "Nửa ngày");
+});
+
+test("vào từ 17:00 rồi quên tan thì không tính nửa ca", () => {
+  assert.equal(shiftCredit({ start: "23:27", end: "" }), "Vắng");
+  assert.equal(shiftCredit({ start: "17:00", end: "" }), "Vắng");
+  assert.equal(shiftCredit({ start: "16:59", end: "" }), "Nửa ngày");
+});
+
+test("cùng ngày nhiều dòng thì lương lấy mức công cao nhất", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "07:28", end_time: "17:05", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-24", status: "Nửa ngày", start_time: "07:30", end_time: "11:30", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+  ]);
+  assert.equal(days.length, 1);
+  assert.equal(days[0]?.status, "Có mặt");
+});
+
+test("ca chính vắng thì tăng ca không cộng lương", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "23:27", end_time: "23:27", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "23:30", end_time: "23:50", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.status, "Vắng");
+  assert.equal(days[0]?.overtimeMinutes, 0);
+  const day = staffDayFromPunches([
+    { kind: "vao", at: "23:27", review: "dong_y" },
+    { kind: "tan", at: "23:27", review: "dong_y" },
+    { kind: "tang_ca_vao", at: "23:30", review: "dong_y" },
+    { kind: "tang_ca_ra", at: "23:50", review: "dong_y" },
+  ]);
+  assert.equal(staffOvertimeMinutes(day), 0);
+});
+
+test("lương dòng cũ 23:27-23:27 ghi đủ ca vẫn thành vắng", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "23:27", end_time: "23:27", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.status, "Vắng");
+});
+
 test("lương vẫn nửa ngày khi dòng cũ ghi đủ ca nhưng chưa tan hoặc tan sớm", () => {
   const missing = payDaysFromAttendance([
     { work_date: "2026-12-24", status: "Có mặt", start_time: "07:30", end_time: null, review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
@@ -233,6 +292,16 @@ test("định vị theo điểm nhà máy khách: trong bán kính là khớp, n
   });
   assert.equal(outside.flag, "lech");
   assert.ok((outside.meters || 0) > 300);
+});
+
+test("câu xác nhận chấm công gọi đúng tên người, không dùng chữ bạn", () => {
+  assert.equal(clockCheer("vao", "Nguyễn Văn Minh", "07:32"), "Chào buổi sáng, Minh. Chúc Minh một ngày làm việc thuận lợi.");
+  assert.equal(clockCheer("vao", "Nguyễn Văn Minh", "13:05"), "Chào Minh. Xác nhận vào ca để bắt đầu buổi làm.");
+  assert.equal(clockCheer("tan", "Nguyễn Văn Minh", "17:02"), "Cảm ơn Minh một ngày cố gắng. Xác nhận tan ca nhé.");
+  assert.equal(clockCheer("tan", "Nguyễn Văn Minh", "15:10"), "Cảm ơn Minh. Hôm nay về sớm, xác nhận tan ca và ghi chú giúp mình.");
+  assert.equal(clockCheer("tang_ca_vao", "Lan", "17:30"), "Lan xác nhận bắt đầu tăng ca nhé.");
+  assert.equal(clockCheer("tang_ca_ra", "Lan", "19:00"), "Cảm ơn Lan. Xác nhận kết thúc tăng ca.");
+  assert.equal(clockCheer("vao", "Nguyễn Văn Minh", "07:32").includes("bạn"), false);
 });
 
 test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {

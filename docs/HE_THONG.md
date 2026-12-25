@@ -4,7 +4,7 @@
 
 ## Việc hằng ngày
 
-- Hiện trường: nhật ký ngày, báo cáo tổng, tài liệu, chấm công. Cán bộ chấm chọn tên khách hàng, không chọn từng công trình. Kho dữ liệu cài vị trí nhà máy của khách để so GPS và khoảng cách nhà cung cấp.
+- Hiện trường: nhật ký ngày, báo cáo tổng, tài liệu, chấm công. Cán bộ chấm chọn tên khách hàng, không chọn từng công trình. Mỗi lần chấm phải xác nhận, câu chào gọi tên người đó. Đủ ca khi vào trước 11:30 và tan từ 16:30. Ở lại dưới 30 phút hoặc vào từ 17:00 rồi quên tan thì không tính công. Vào từ 11:30 trở đi tối đa nửa ca. Kho dữ liệu cài vị trí nhà máy của khách để so GPS và khoảng cách nhà cung cấp.
 - Mở công trình: giao thực địa, tạo chi tiết dự án, hoặc quản lý làm sẵn hạng mục rồi bấm chạy. Thực địa xong thì báo giá trên bảng BOQ của gói; bấm tên vấn đề để xem ảnh, ghi chú và tài liệu. Xác nhận làm dùng lại công trình đã mở và chép khối lượng, đơn giá sang dự toán. Sổ công trình sửa khối lượng trên bảng và vẫn mở được khảo sát. Kỹ sư chỉ thấy hạng mục sau khi chạy, và không thấy đơn giá nếu chưa có quyền báo giá.
 - Văn phòng: kho (nhập ghi sổ ngay, xuất lưu nháp rồi ghi), thiết bị, thanh toán, sổ quỹ.
 - Kế toán: ghi sổ kép, báo cáo kỳ, kiểm soát cho kế toán trưởng và giám đốc.

@@ -25,6 +25,9 @@ export type StaffDay = {
 
 export const HALF_BEFORE = "16:30";
 export const NOTE_BEFORE = "17:00";
+export const MORNING_END = "11:30";
+export const LATE_ABSENT = "17:00";
+export const MIN_STAY = 30;
 
 export type MonthRow = {
   workerId: string;
@@ -72,10 +75,18 @@ export function reviewCounts(status: string | null | undefined) {
 
 export function shiftCredit(input: { start: string; end: string }): ShiftStatus {
   if (!input.start) return "Vắng";
-  if (!input.end) return "Nửa ngày";
+  const arrived = clockMinutes(input.start);
+  const lateAbsent = clockMinutes(LATE_ABSENT);
+  if (!input.end) {
+    if (arrived != null && lateAbsent != null && arrived >= lateAbsent) return "Vắng";
+    return "Nửa ngày";
+  }
   const left = clockMinutes(input.end);
+  if (arrived == null || left == null || left <= arrived || left - arrived < MIN_STAY) return "Vắng";
+  const morning = clockMinutes(MORNING_END);
   const gate = clockMinutes(HALF_BEFORE);
-  if (left == null || gate == null || left < gate) return "Nửa ngày";
+  if (morning == null || arrived >= morning) return "Nửa ngày";
+  if (gate == null || left < gate) return "Nửa ngày";
   return "Có mặt";
 }
 
@@ -111,6 +122,7 @@ export function staffDayFromPunches(punches: PunchIn[]): StaffDay {
 }
 
 export function staffOvertimeMinutes(day: StaffDay) {
+  if (day.status === "Vắng") return 0;
   if (!day.otStart || !day.otEnd) return 0;
   const start = clockMinutes(day.otStart);
   const end = clockMinutes(day.otEnd);
@@ -248,17 +260,23 @@ export function payDaysFromAttendance(rows: {
     }
     const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
     const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
-    current.status = row.status === "Vắng"
+    const next = row.status === "Vắng"
       ? "Vắng"
       : row.admin_edit
         ? row.status
         : shiftCredit({ start, end });
-    if (current.status !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
+    current.status = higherCredit(current.status, next);
+    if (next !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
       current.overtimeMinutes += spanOvertime(row.start_time, row.end_time);
     }
     byDate.set(date, current);
   }
-  return [...byDate.values()];
+  return [...byDate.values()].map((day) => day.status === "Vắng" ? { ...day, overtimeMinutes: 0 } : day);
+}
+
+function higherCredit(current: string, next: string) {
+  const rank = (status: string) => status === "Có mặt" ? 2 : status === "Nửa ngày" ? 1 : 0;
+  return rank(next) > rank(current) ? next : current;
 }
 
 function spanMinutes(start: string | null, end: string | null) {
@@ -277,6 +295,35 @@ function spanOvertime(start: string, end: string) {
 
 export function clockNowHoChiMinh(now = new Date()) {
   return now.toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+export function clockGivenName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return parts[parts.length - 1] || "";
+}
+
+export function clockCheer(kind: string, fullName: string, clock: string) {
+  const name = clockGivenName(fullName);
+  const call = name || "";
+  const hour = clockMinutes(clock);
+  if (kind === "vao") {
+    if (hour != null && hour < 12 * 60) {
+      return call
+        ? `Chào buổi sáng, ${call}. Chúc ${call} một ngày làm việc thuận lợi.`
+        : "Chào buổi sáng. Chúc một ngày làm việc thuận lợi.";
+    }
+    return call ? `Chào ${call}. Xác nhận vào ca để bắt đầu buổi làm.` : "Xác nhận vào ca để bắt đầu buổi làm.";
+  }
+  if (kind === "tan") {
+    if (noteRequired(clock)) {
+      return call
+        ? `Cảm ơn ${call}. Hôm nay về sớm, xác nhận tan ca và ghi chú giúp mình.`
+        : "Hôm nay về sớm, xác nhận tan ca và ghi chú giúp mình.";
+    }
+    return call ? `Cảm ơn ${call} một ngày cố gắng. Xác nhận tan ca nhé.` : "Cảm ơn một ngày cố gắng. Xác nhận tan ca nhé.";
+  }
+  if (kind === "tang_ca_vao") return call ? `${call} xác nhận bắt đầu tăng ca nhé.` : "Xác nhận bắt đầu tăng ca nhé.";
+  return call ? `Cảm ơn ${call}. Xác nhận kết thúc tăng ca.` : "Xác nhận kết thúc tăng ca.";
 }
 
 function clockMinutes(value: string) {

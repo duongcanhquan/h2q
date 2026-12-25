@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { clockAction, clockNowHoChiMinh, noteOffered, noteRequired, otAction } from "@/lib/construction/staff-clock";
+import { clockAction, clockCheer, clockNowHoChiMinh, noteOffered, noteRequired, otAction } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { useGeolocation } from "@/hooks/useGeolocation";
@@ -35,6 +35,8 @@ export function MineClock() {
   const [note, setNote] = useState("");
   const [period, setPeriod] = useState(todayInHoChiMinh().slice(0, 7));
   const [month, setMonth] = useState<MonthDay[]>([]);
+  const [fullName, setFullName] = useState("");
+  const [pendingKind, setPendingKind] = useState("");
 
   const picked = sites.find((site) => site.id === customerId);
   const sitePunches = punches.filter((row) => {
@@ -66,6 +68,7 @@ export function MineClock() {
     setClosed(Boolean(body.closed));
     setOtMinutes(Number(body.otMinutes) || 0);
     setMonth((body.month || []) as MonthDay[]);
+    setFullName(String(body.worker?.full_name || ""));
     setMessage(body.sql || "");
     const saved = typeof window === "undefined" ? "" : window.localStorage.getItem(STORE) || "";
     setCustomerId((current) => {
@@ -88,6 +91,20 @@ export function MineClock() {
     setPicking(false);
     setQuery("");
     window.localStorage.setItem(STORE, id);
+  }
+
+  function askPunch(kind: string) {
+    if (!customerId) {
+      setPicking(true);
+      setMessage(sites.length ? "Chọn khách hàng." : "Bạn chưa được giao khách hàng nào.");
+      return;
+    }
+    if (kind === "tan" && noteRequired(now) && !note.trim()) {
+      setMessage("Tan ca trước 16:30 cần ghi chú.");
+      return;
+    }
+    setMessage("");
+    setPendingKind(kind);
   }
 
   async function punch(kind: string) {
@@ -123,6 +140,7 @@ export function MineClock() {
       return;
     }
     setNote("");
+    setPendingKind("");
     setMessage("");
     await load(period);
   }
@@ -177,15 +195,26 @@ export function MineClock() {
               <textarea className="field mt-1 min-h-20 text-base" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Việc nhà, việc gấp hoặc lý do về sớm" aria-label="Ghi chú tan ca" />
             </label>
           ) : null}
-          {main ? (
-            <button type="button" disabled={busy || closed} onClick={() => void punch(main)} className="btn btn-primary min-h-16 w-full text-xl">
-              {busy ? (gpsLoading ? "Đang lấy vị trí…" : "Đang chấm…") : LABELS[main]}
+          {pendingKind ? (
+            <div className="space-y-3 rounded-2xl bg-[#FFF7ED] px-4 py-4 ring-1 ring-orange-200">
+              <p className="text-sm text-slate-500">{LABELS[pendingKind]} · {now}{picked?.name ? ` · ${picked.name}` : ""}</p>
+              <p className="text-base font-semibold text-slate-950">{clockCheer(pendingKind, fullName, now)}</p>
+              <button type="button" disabled={busy || closed} onClick={() => void punch(pendingKind)} className="btn btn-primary min-h-16 w-full text-xl">
+                {busy ? (gpsLoading ? "Đang lấy vị trí…" : "Đang chấm…") : "Xác nhận"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setPendingKind("")} className="btn btn-secondary min-h-12 w-full">
+                Quay lại
+              </button>
+            </div>
+          ) : main ? (
+            <button type="button" disabled={busy || closed} onClick={() => askPunch(main)} className="btn btn-primary min-h-16 w-full text-xl">
+              {LABELS[main]}
             </button>
           ) : (
             <p className="rounded-2xl bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412]">Đã tan ca hôm nay.</p>
           )}
-          {extra ? (
-            <button type="button" disabled={busy || closed} onClick={() => void punch(extra)} className="btn btn-secondary min-h-12 w-full">
+          {!pendingKind && extra ? (
+            <button type="button" disabled={busy || closed} onClick={() => askPunch(extra)} className="btn btn-secondary min-h-12 w-full">
               {LABELS[extra]}
             </button>
           ) : null}
@@ -212,15 +241,41 @@ export function MineClock() {
         <p className="field-label">Tháng của tôi</p>
         <input type="month" className="field min-h-12" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng của tôi" />
         {month.length === 0 ? <p className="text-sm text-slate-500">Tháng này chưa có ngày chấm.</p> : (
-          <ul className="list-rows space-y-2">
-            {month.map((row) => (
-              <li key={`${row.work_date}-${row.start}`} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-                <p className="font-semibold text-slate-950">{row.work_date} · {row.status === "Nửa ngày" ? "Nửa ca" : row.status === "Có mặt" ? "Đủ ca" : row.status}</p>
-                <p className="text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"}{row.missing ? " · thiếu chấm" : ""}</p>
-                {row.note ? <p className="text-slate-600">{row.note}</p> : null}
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-3 py-2">Ngày</th>
+                    <th className="px-3 py-2">Vào</th>
+                    <th className="px-3 py-2">Ra</th>
+                    <th className="px-3 py-2">Công</th>
+                    <th className="px-3 py-2">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody className="list-rows">
+                  {month.map((row) => (
+                    <tr key={`${row.work_date}-${row.start}`} className="border-b border-slate-100">
+                      <td className="px-3 py-2 whitespace-nowrap font-semibold text-slate-950" data-label="Ngày">{row.work_date}</td>
+                      <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
+                      <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "chưa tan ca"}{row.missing ? " · thiếu chấm" : ""}</td>
+                      <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{row.status === "Nửa ngày" ? "Nửa ca" : row.status === "Có mặt" ? "Đủ ca" : row.status}</td>
+                      <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="list-rows space-y-2 lg:hidden">
+              {month.map((row) => (
+                <li key={`${row.work_date}-${row.start}`} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+                  <p className="font-semibold text-slate-950">{row.work_date} · {row.status === "Nửa ngày" ? "Nửa ca" : row.status === "Có mặt" ? "Đủ ca" : row.status}</p>
+                  <p className="text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"}{row.missing ? " · thiếu chấm" : ""}</p>
+                  {row.note ? <p className="text-slate-600">{row.note}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>
