@@ -162,7 +162,13 @@ export function clockCustomers(sites: ClockProject[]): ClockCustomer[] {
     });
   }
   const grouped = [...map.values()];
-  if (grouped.length) return grouped.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const leftover = sites
+    .filter((site) => {
+      const customerName = (site.customer || "").trim();
+      return !site.customer_id && !customerName;
+    })
+    .map((site) => ({ id: site.id, name: site.name, project_id: site.id, project_code: site.code }));
+  if (grouped.length) return [...grouped, ...leftover].sort((a, b) => a.name.localeCompare(b.name, "vi"));
   return sites
     .map((site) => ({ id: site.id, name: site.name, project_id: site.id, project_code: site.code }))
     .sort((a, b) => a.name.localeCompare(b.name, "vi"));

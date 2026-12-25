@@ -81,13 +81,17 @@ export async function GET(request: Request) {
     }
     if (punchPlain.error) return jsonError(punchPlain.error.message, 400);
     const rows = (punchPlain.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; customer_id?: string | null; note?: string | null }[];
-    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
+    const selected = new URL(request.url).searchParams.get("customer") || "";
+    const siteRows = selected
+      ? rows.filter((row) => (row.customer_id ? row.customer_id === selected : row.project_id === selected || sites.some((site) => site.id === selected && site.project_id === row.project_id)))
+      : rows;
+    const day = staffDayFromPunches(siteRows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
     return NextResponse.json({
       worker,
       today,
       sites,
       punches: rows.map((row) => ({ id: row.id, kind: row.kind, at: String(row.clock_hm).slice(0, 5), review: row.review_status, project_id: row.project_id, customer_id: row.customer_id || "", note: row.note || "" })),
-      next: nextPunch(rows.map((row) => row.kind)),
+      next: nextPunch(siteRows.map((row) => row.kind)),
       day,
       otMinutes: staffOvertimeMinutes(day),
       closed: await monthClosed(gate.supabase, today.slice(0, 7)),

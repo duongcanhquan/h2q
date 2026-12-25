@@ -148,6 +148,8 @@ test("kho dữ liệu cài vị trí nhà máy khách để so điểm danh và 
   const api = read("app/api/directory/route.ts");
   assert.match(api, /site_lat/);
   assert.match(api, /PATCH/);
+  assert.match(api, /locationSqlHint/);
+  assert.equal(read("lib/construction/directory-customer.ts").includes("Vẫn sửa được"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /site_lat/);
   assert.match(catalog, /Cách nhà máy/);

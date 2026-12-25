@@ -208,6 +208,11 @@ test("chấm công gom dự án cùng khách thành một tên khách", () => {
   assert.deepEqual(rows.map((row) => row.name), ["Canon", "Meiko"]);
   assert.equal(rows.find((row) => row.name === "Meiko")?.project_code, "CT-01");
   assert.equal(rows.some((row) => row.name === "Nhà xưởng A" || row.name === "Nhà xe A"), false);
+  const mixed = clockCustomers([
+    { id: "p1", code: "CT-01", name: "Nhà xưởng A", customer: "Meiko", customer_id: "c1" },
+    { id: "p4", code: "CT-04", name: "Kho chưa gắn khách", customer: "", customer_id: null },
+  ]);
+  assert.deepEqual(mixed.map((row) => row.name), ["Kho chưa gắn khách", "Meiko"]);
 });
 
 test("định vị theo điểm nhà máy khách: trong bán kính là khớp, ngoài thì lệch", () => {

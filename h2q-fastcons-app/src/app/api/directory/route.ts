@@ -1,4 +1,14 @@
 import { NextResponse } from "next/server";
+import {
+  coord,
+  customerPatchError,
+  directoryWriteError,
+  locationSqlHint,
+  missingCustomerTable,
+  missingLocation,
+  patchCustomerResult,
+  wantsLocation,
+} from "@/lib/construction/directory-customer";
 import { jsonError } from "@/lib/data/field";
 import { requireAdmin, requireDuty } from "@/lib/data/people";
 import type { CustomerRow, ProfileRow, SubcontractorRow, SupplierRow, WorkerRow } from "@/lib/supabase/database.types";
@@ -8,34 +18,6 @@ export const runtime = "nodejs";
 function text(value: unknown) {
   const trimmed = String(value || "").trim();
   return trimmed || null;
-}
-
-function missingTable(message: string) {
-  return /customers|schema cache|does not exist|relation/i.test(message);
-}
-
-function missingLocation(message: string) {
-  return /site_lat|site_lng|clock_radius_m|map_url|schema cache|column/i.test(message);
-}
-
-function wantsLocation(patch: { site_lat: number | null; site_lng: number | null; map_url: string | null; clock_radius_m: number }) {
-  return patch.site_lat != null || patch.site_lng != null || Boolean(patch.map_url) || patch.clock_radius_m !== 300;
-}
-
-function directoryWriteError(message: string) {
-  if (missingTable(message)) return "Chưa chạy file SQL kho dữ liệu trên Supabase.";
-  if (missingLocation(message)) return "Chưa chạy file SQL vị trí nhà máy khách trên Supabase. Dán file 20261225101000_run_customer_location.sql rồi tải lại.";
-  if (/row-level security|permission denied/i.test(message)) return "Chưa chạy file SQL cho phép quản lý thêm khách hàng và nhân công.";
-  return message;
-}
-
-function coord(value: unknown, kind: "lat" | "lng") {
-  if (value == null || value === "") return null;
-  const next = Number(value);
-  if (!Number.isFinite(next)) return null;
-  if (kind === "lat" && (next < -90 || next > 90)) return null;
-  if (kind === "lng" && (next < -180 || next > 180)) return null;
-  return next;
 }
 
 function radiusOf(value: unknown) {
@@ -81,11 +63,11 @@ export async function GET() {
   const suppliers = suppliersNoted.error && /note|column|schema cache/i.test(suppliersNoted.error.message)
     ? await supabase.from("suppliers").select("id, name, phone, tax_code, trade").order("name")
     : suppliersNoted;
-  const locationMissing = Boolean(customers.error && missingLocation(customers.error.message));
+  const locationMissing = Boolean(customers.error && (missingLocation(customers.error.message) || /schema cache|column/i.test(customers.error.message)));
   const customerRows = locationMissing
     ? await supabase.from("customers").select("id, name, phone, tax_code, address, note").order("name")
     : customers;
-  if (customerRows.error && missingTable(customerRows.error.message)) {
+  if (customerRows.error && missingCustomerTable(customerRows.error.message)) {
     return jsonError("Chưa chạy file SQL kho dữ liệu trên Supabase.", 400);
   }
   for (const result of [customerRows, contractors, suppliers, workersPlain, profiles]) {
@@ -99,9 +81,7 @@ export async function GET() {
   return NextResponse.json({
     can_write: gate.access.role === "admin" || gate.access.duties.includes("quan_ly"),
     location_ready: !locationMissing,
-    sql: locationMissing
-      ? "Chưa chạy file SQL vị trí nhà máy khách. Dán file 20261225101000_run_customer_location.sql trên Supabase rồi tải lại. Vẫn sửa được tên và địa chỉ."
-      : "",
+    sql: locationSqlHint(locationMissing),
     customers: (customerRows.data || []) as Pick<CustomerRow, "id" | "name" | "phone" | "tax_code" | "address" | "note" | "site_lat" | "site_lng" | "clock_radius_m" | "map_url">[],
     contractors: (contractors.data || []) as Pick<SubcontractorRow, "id" | "name" | "phone" | "tax_code">[],
     suppliers: (suppliers.data || []) as Pick<SupplierRow, "id" | "name" | "phone" | "tax_code" | "trade">[],
@@ -125,17 +105,13 @@ export async function POST(request: Request) {
 
   if (kind === "customer") {
     const existing = await supabase.from("customers").select("id, name");
-    if (existing.error) return jsonError(missingTable(existing.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : existing.error.message, 400);
+    if (existing.error) return jsonError(missingCustomerTable(existing.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : existing.error.message, 400);
     if (((existing.data || []) as { name: string }[]).some((row) => row.name.toLocaleLowerCase("vi") === sameName)) {
       return jsonError("Khách hàng này đã có trong kho.", 400);
     }
     const patch = customerPatch(body);
-    if ((body?.site_lat != null && String(body.site_lat).trim() && patch.site_lat == null) || (body?.site_lng != null && String(body.site_lng).trim() && patch.site_lng == null)) {
-      return jsonError("Tọa độ nhà máy không hợp lệ.", 400);
-    }
-    if ((patch.site_lat == null) !== (patch.site_lng == null)) {
-      return jsonError("Nhập đủ vĩ độ và kinh độ nhà máy.", 400);
-    }
+    const patchError = customerPatchError(body, patch);
+    if (patchError) return jsonError(patchError, 400);
     let inserted = await supabase.from("customers").insert(patch).select("id").single();
     if (inserted.error && missingLocation(inserted.error.message)) {
       if (wantsLocation(patch)) {
@@ -225,19 +201,18 @@ export async function PATCH(request: Request) {
   const patch = customerPatch(body);
   if (!id) return jsonError("Chọn khách hàng.", 400);
   if (!patch.name) return jsonError("Nhập tên.", 400);
-  if ((body?.site_lat != null && String(body.site_lat).trim() && patch.site_lat == null) || (body?.site_lng != null && String(body.site_lng).trim() && patch.site_lng == null)) {
-    return jsonError("Tọa độ nhà máy không hợp lệ.", 400);
-  }
-  if ((patch.site_lat == null) !== (patch.site_lng == null)) {
-    return jsonError("Nhập đủ vĩ độ và kinh độ nhà máy.", 400);
-  }
+  const patchError = customerPatchError(body, patch);
+  if (patchError) return jsonError(patchError, 400);
 
   const existing = await gate.supabase.from("customers").select("id, name");
-  if (existing.error) return jsonError(missingTable(existing.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : existing.error.message, 400);
+  if (existing.error) return jsonError(missingCustomerTable(existing.error.message) ? "Chưa chạy file SQL kho dữ liệu trên Supabase." : existing.error.message, 400);
+  const rows = (existing.data || []) as { id: string; name: string }[];
+  const found = rows.some((row) => row.id === id);
   const sameName = patch.name.toLocaleLowerCase("vi");
-  if (((existing.data || []) as { id: string; name: string }[]).some((row) => row.id !== id && row.name.toLocaleLowerCase("vi") === sameName)) {
+  if (rows.some((row) => row.id !== id && row.name.toLocaleLowerCase("vi") === sameName)) {
     return jsonError("Tên khách hàng này đã có trong kho.", 400);
   }
+  if (!found) return jsonError("Không thấy khách hàng.", 400);
 
   let updated = await gate.supabase.from("customers").update(patch).eq("id", id).select("id");
   if (updated.error && missingLocation(updated.error.message)) {
@@ -253,8 +228,11 @@ export async function PATCH(request: Request) {
     }).eq("id", id).select("id");
   }
   if (updated.error) return jsonError(directoryWriteError(updated.error.message), 400);
-  if (!(updated.data || []).length) {
-    return jsonError("Không sửa được khách hàng. Chạy file SQL 20261225101000_run_customer_location.sql để mở quyền sửa, rồi thử lại.", 400);
-  }
+  const blocked = patchCustomerResult({
+    id,
+    found,
+    updatedIds: ((updated.data || []) as { id: string }[]).map((row) => row.id),
+  });
+  if (blocked) return jsonError(blocked, 400);
   return NextResponse.json({ id });
 }

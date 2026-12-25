@@ -171,12 +171,12 @@ export function DirectoryBoard() {
             <p className="field-label">Vị trí nhà máy</p>
             <input className="field text-sm" placeholder="Địa chỉ" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
             <div className="grid grid-cols-2 gap-2">
-              <input className="field text-sm" placeholder="Vĩ độ" inputMode="decimal" value={form.site_lat} onChange={(event) => setForm({ ...form, site_lat: event.target.value })} aria-label="Vĩ độ nhà máy" />
-              <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => setForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" />
+              <input className="field text-sm" placeholder="Vĩ độ" inputMode="decimal" value={form.site_lat} onChange={(event) => setForm({ ...form, site_lat: event.target.value })} aria-label="Vĩ độ nhà máy" disabled={data?.location_ready === false} />
+              <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => setForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" disabled={data?.location_ready === false} />
             </div>
-            <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => setForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" />
-            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => setForm({ ...form, map_url: event.target.value })} />
-            <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
+            <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => setForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" disabled={data?.location_ready === false} />
+            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => setForm({ ...form, map_url: event.target.value })} disabled={data?.location_ready === false} />
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()} disabled={data?.location_ready === false}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
             {gpsError ? <p className="text-sm text-amber-800">{gpsError}</p> : null}
           </>
         ) : null}

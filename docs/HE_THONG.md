@@ -31,6 +31,6 @@ Project mới chạy bốn file trong `h2q-fastcons-app/supabase/migrations`, th
 - `20261224100000_staff_clock.sql` — chấm công nhân viên
 - `20261224110000_supplier_catalog.sql` — sổ nhà cung cấp
 - `20261224120000_clock_credit.sql` — nửa ca, ghi chú tan ca, admin sửa công
-- `20261225100000_customer_location.sql` — vị trí nhà máy khách hàng để so điểm danh và nhà cung cấp
+- `20261225101000_run_customer_location.sql` — vị trí nhà máy khách hàng để so điểm danh và nhà cung cấp
 
 Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Cơ sở đang chạy chỉ dán các file `*_run_*.sql` chưa chạy: `20261220180000_run_gate_sql.sql`, `20261222121000_run_lock_access.sql`, `20261224101000_run_staff_clock.sql`, `20261224111000_run_supplier_catalog.sql`, `20261224121000_run_clock_credit.sql`, `20261225101000_run_customer_location.sql`.
