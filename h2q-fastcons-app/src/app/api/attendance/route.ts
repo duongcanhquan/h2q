@@ -20,6 +20,7 @@ type Row = {
   checked_at: string | null;
   source?: string | null;
   shift_kind?: string | null;
+  admin_edit?: boolean | null;
 };
 
 function hours(minutes: number) {
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
   try {
     const project = code ? await projectByCode(gate.supabase, code, gate.user.id) : null;
     if (code && !project) return jsonError("Không tìm thấy công trình.", 404);
-    let query = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at, source, shift_kind").order("work_date", { ascending: false }).limit(400);
+    let query = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at, source, shift_kind, admin_edit").order("work_date", { ascending: false }).limit(400);
     if (project) query = query.eq("project_id", project.id);
     if (/^\d{4}-\d{2}$/.test(month)) {
       query = query.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
@@ -72,14 +73,22 @@ export async function GET(request: Request) {
         ? gate.supabase.from("project_members").select("member_role").eq("project_id", project.id).eq("user_id", gate.user.id).maybeSingle()
         : Promise.resolve({ data: { member_role: "admin" }, error: null }),
     ]);
-    const stampRows = rows.error && /source|shift_kind|schema cache|column/i.test(rows.error.message)
+    const stampMid = rows.error && /source|shift_kind|admin_edit|schema cache|column/i.test(rows.error.message)
+      ? await (() => {
+          let fallback = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at, source, shift_kind").order("work_date", { ascending: false }).limit(400);
+          if (project) fallback = fallback.eq("project_id", project.id);
+          if (/^\d{4}-\d{2}$/.test(month)) fallback = fallback.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
+          return fallback;
+        })()
+      : rows;
+    const stampRows = stampMid.error && /source|shift_kind|schema cache|column/i.test(stampMid.error.message)
       ? await (() => {
           let fallback = gate.supabase.from("attendance").select("id, project_id, worker_id, work_date, status, start_time, end_time, note, checked_by, checked_at").order("work_date", { ascending: false }).limit(400);
           if (project) fallback = fallback.eq("project_id", project.id);
           if (/^\d{4}-\d{2}$/.test(month)) fallback = fallback.gte("work_date", `${month}-01`).lt("work_date", monthEnd(month));
           return fallback;
         })()
-      : rows;
+      : stampMid;
     if (stampRows.error) return jsonError(stampRows.error.message, 400);
     if (member.error) return jsonError(member.error.message, 400);
     if (project && !member.data) return jsonError("Bạn không được xem chấm công công trình này.", 403);
@@ -107,14 +116,18 @@ export async function GET(request: Request) {
     const assigned = Boolean(project) && !staff.error;
     const assignedRole = new Map(staffRows.map((row) => [row.worker_id, row.role]));
     const names = new Map(people.map((row) => [row.id, row]));
-    const lines = boardRows.map((row) => ({
-      ...row,
-      start_time: row.start_time ? String(row.start_time).slice(0, 5) : "",
-      end_time: row.end_time ? String(row.end_time).slice(0, 5) : "",
-      worker_name: names.get(row.worker_id)?.full_name || "",
-      role_title: names.get(row.worker_id)?.role_title || "",
-      ...markOf(row),
-    }));
+    const lines = boardRows.map((row) => {
+      const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
+      const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
+      const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start, end });
+      const next = { ...row, status, start_time: start, end_time: end };
+      return {
+        ...next,
+        worker_name: names.get(row.worker_id)?.full_name || "",
+        role_title: names.get(row.worker_id)?.role_title || "",
+        ...markOf(next),
+      };
+    });
     const totals = lines.reduce(
       (sum, line) => {
         sum.workedHours += line.workedHours;

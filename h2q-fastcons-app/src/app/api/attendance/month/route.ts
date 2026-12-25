@@ -75,13 +75,15 @@ export async function GET(request: Request) {
     }
     const staffDays = new Map<string, typeof punchRows>();
     for (const row of punchRows) {
-      const key = `${row.worker_id}|${row.work_date}|${row.project_id}`;
+      const key = `${row.worker_id}|${String(row.work_date).slice(0, 10)}`;
       staffDays.set(key, [...(staffDays.get(key) || []), row]);
     }
     const staff = [...staffDays.entries()].map(([key, rows]) => {
-      const [workerId, workDate, siteId] = key.split("|");
+      const [workerId, workDate] = key.split("|");
+      const siteId = rows[0]?.project_id || "";
       const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
-      const stamp = stampRows.find((row) => row.worker_id === workerId && String(row.work_date).slice(0, 10) === workDate && row.project_id === siteId && row.source === "tu_cham" && row.shift_kind !== "tang_ca");
+      const stamp = stampRows.find((row) => row.worker_id === workerId && String(row.work_date).slice(0, 10) === workDate && row.source === "tu_cham" && row.shift_kind !== "tang_ca" && (row.admin_edit || row.project_id === siteId))
+        || stampRows.find((row) => row.worker_id === workerId && String(row.work_date).slice(0, 10) === workDate && row.source === "tu_cham" && row.shift_kind !== "tang_ca");
       const edited = Boolean(stamp?.admin_edit);
       const person = names.get(workerId || "");
       const site = sites.get(siteId || "");
@@ -111,6 +113,7 @@ export async function GET(request: Request) {
         worker_name: person?.full_name || "",
         role_title: person?.role_title || "",
         project_id: siteId,
+        project_ids: [...new Set(rows.map((row) => row.project_id))],
         project_code: site?.code || "",
         project_name: customerName,
         customer_id: site?.customer_id || "",
@@ -135,8 +138,9 @@ export async function GET(request: Request) {
         const person = names.get(row.worker_id);
         const site = sites.get(row.project_id);
         const customerName = (site?.customer || "").trim() || site?.name || "";
+        const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start: row.start_time ? String(row.start_time).slice(0, 5) : "", end: row.end_time ? String(row.end_time).slice(0, 5) : "" });
         let ot = 0;
-        if (row.status !== "Vắng" && row.start_time && row.end_time) {
+        if (status !== "Vắng" && row.start_time && row.end_time) {
           try {
             ot = workShift(String(row.start_time).slice(0, 5), String(row.end_time).slice(0, 5)).overtimeMinutes;
           } catch {
@@ -150,6 +154,7 @@ export async function GET(request: Request) {
           worker_name: person?.full_name || "",
           role_title: person?.role_title || "",
           project_id: row.project_id,
+          project_ids: [row.project_id],
           project_code: site?.code || "",
           project_name: customerName,
           customer_id: site?.customer_id || "",
@@ -159,9 +164,9 @@ export async function GET(request: Request) {
           ot_start: "",
           ot_end: "",
           ot_minutes: ot,
-          missing: row.status !== "Vắng" && (!row.start_time || !row.end_time),
-          present: row.status !== "Vắng",
-          status: row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start: row.start_time ? String(row.start_time).slice(0, 5) : "", end: row.end_time ? String(row.end_time).slice(0, 5) : "" }),
+          missing: status !== "Vắng" && (!row.start_time || !row.end_time),
+          present: status !== "Vắng",
+          status,
           note: row.note || "",
           attendance_id: row.id,
           review: row.review_status === "phu_quyet" ? "phu_quyet" : "dong_y",
@@ -169,7 +174,7 @@ export async function GET(request: Request) {
         };
       });
     const all = [...staff, ...workerRows].filter((row) => {
-      if (projectId && row.project_id !== projectId && row.project_code !== projectId && row.customer_id !== projectId && row.project_name !== projectId) return false;
+      if (projectId && row.project_id !== projectId && row.project_code !== projectId && row.customer_id !== projectId && row.project_name !== projectId && !(row.project_ids || []).some((id) => id === projectId || sites.get(id)?.customer_id === projectId || sites.get(id)?.code === projectId || ((sites.get(id)?.customer || "").trim() || sites.get(id)?.name) === projectId)) return false;
       if (group && row.group !== group) return false;
       if (query && !foldSearch(`${row.worker_name} ${row.project_name} ${row.project_code}`).includes(query)) return false;
       if (status === "thieu" && !row.missing) return false;
@@ -239,11 +244,11 @@ export async function POST(request: Request) {
   }
 }
 
-async function resyncStaffDay(supabase: Db, workerId: string, projectId: string, workDate: string) {
-  const listed = await supabase.from("staff_punches").select("kind, clock_hm, review_status").eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate);
+async function resyncStaffDay(supabase: Db, workerId: string, _projectId: string, workDate: string) {
+  const listed = await supabase.from("staff_punches").select("kind, clock_hm, review_status").eq("worker_id", workerId).eq("work_date", workDate);
   if (listed.error) throw new Error(listed.error.message);
-  const locked = await supabase.from("attendance").select("id, admin_edit").eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate).eq("shift_kind", "ca").limit(1);
-  if ((locked.data?.[0] as { admin_edit?: boolean } | undefined)?.admin_edit) return;
+  const locked = await supabase.from("attendance").select("id, admin_edit").eq("worker_id", workerId).eq("work_date", workDate).eq("shift_kind", "ca").limit(5);
+  if (((locked.data || []) as { admin_edit?: boolean }[]).some((row) => row.admin_edit)) return;
   const day = staffDayFromPunches(((listed.data || []) as { kind: string; clock_hm: string; review_status: string }[]).map((row) => ({
     kind: row.kind as "vao",
     at: String(row.clock_hm).slice(0, 5),
@@ -254,12 +259,12 @@ async function resyncStaffDay(supabase: Db, workerId: string, projectId: string,
     start_time: day.start || null,
     end_time: day.end || null,
     review_status: day.start ? "dong_y" : "phu_quyet",
-  }).eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate).eq("shift_kind", "ca");
+  }).eq("worker_id", workerId).eq("work_date", workDate).eq("shift_kind", "ca");
   await supabase.from("attendance").update({
     start_time: day.otStart || null,
     end_time: day.otEnd || null,
     review_status: day.otStart && day.otEnd ? "dong_y" : "phu_quyet",
-  }).eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate).eq("shift_kind", "tang_ca");
+  }).eq("worker_id", workerId).eq("work_date", workDate).eq("shift_kind", "tang_ca");
 }
 
 async function editDay(body: Record<string, unknown>) {

@@ -17,6 +17,14 @@ test("lương tháng trừ ngày vắng, tăng ca ngày thường và cuối tu�
   assert.equal(slip.missing, false);
 });
 
+test("làm bù thứ bảy vẫn một ngày công, tăng ca nhân hệ số cuối tuần", () => {
+  const slip = payrollFor(month, [
+    { date: "2026-12-26", status: "Có mặt", overtimeMinutes: 90 },
+  ]);
+  assert.equal(slip.dayUnits, 1);
+  assert.equal(slip.overtime, Math.round((26_000_000 / 26 / 8) * 1.5 * 2));
+});
+
 test("lương ngày và nửa ngày", () => {
   const slip = payrollFor({ ...month, payKind: "ngay", basePay: 500_000 }, [
     { date: "2026-12-16", status: "Có mặt", overtimeMinutes: 0 },

@@ -81,17 +81,13 @@ export async function GET(request: Request) {
     }
     if (punchPlain.error) return jsonError(punchPlain.error.message, 400);
     const rows = (punchPlain.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; customer_id?: string | null; note?: string | null }[];
-    const selected = new URL(request.url).searchParams.get("customer") || "";
-    const siteRows = selected
-      ? rows.filter((row) => (row.customer_id ? row.customer_id === selected : row.project_id === selected || sites.some((site) => site.id === selected && site.project_id === row.project_id)))
-      : rows;
-    const day = staffDayFromPunches(siteRows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
+    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
     return NextResponse.json({
       worker,
       today,
       sites,
       punches: rows.map((row) => ({ id: row.id, kind: row.kind, at: String(row.clock_hm).slice(0, 5), review: row.review_status, project_id: row.project_id, customer_id: row.customer_id || "", note: row.note || "" })),
-      next: nextPunch(siteRows.map((row) => row.kind)),
+      next: nextPunch(rows.map((row) => row.kind)),
       day,
       otMinutes: staffOvertimeMinutes(day),
       closed: await monthClosed(gate.supabase, today.slice(0, 7)),
@@ -118,15 +114,7 @@ export async function POST(request: Request) {
     const customer = picked.customer;
     const punchDb = gpsWriter(gate.supabase);
     const customerUuid = customer && /^[0-9a-f-]{36}$/i.test(customer.id) ? customer.id : "";
-    let listed = customerUuid
-      ? await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at, project_id").eq("worker_id", worker.id).eq("customer_id", customerUuid).eq("work_date", today).order("punched_at")
-      : await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at, project_id").eq("worker_id", worker.id).eq("project_id", picked.project.id).eq("work_date", today).order("punched_at");
-    if (listed.error && customerUuid && /customer_id|schema cache|column/i.test(listed.error.message)) {
-      listed = await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at, project_id").eq("worker_id", worker.id).eq("project_id", picked.project.id).eq("work_date", today).order("punched_at");
-    }
-    if (!listed.error && customerUuid && !(listed.data || []).length) {
-      listed = await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at, project_id").eq("worker_id", worker.id).eq("project_id", picked.project.id).eq("work_date", today).order("punched_at");
-    }
+    const listed = await punchDb.from("staff_punches").select("id, kind, clock_hm, review_status, punched_at, project_id").eq("worker_id", worker.id).eq("work_date", today).order("punched_at");
     if (listed.error) return jsonError(missingSql(listed.error.message) ? "Chưa chạy file SQL chấm nhân viên trên Supabase." : listed.error.message, 400);
     const prior = (listed.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; punched_at: string; project_id: string }[];
     const projectId = prior[0]?.project_id || picked.project.id;
@@ -166,7 +154,7 @@ export async function POST(request: Request) {
         created_by: gate.user.id,
       }).select("id").single();
     }
-    if (inserted.error) return jsonError(inserted.error.message, 400);
+    if (inserted.error) return jsonError(/duplicate|unique/i.test(inserted.error.message) ? "Hôm nay đã chấm bước này rồi." : inserted.error.message, 400);
     const punchId = (inserted.data as { id: string }).id;
     const site = await gate.supabase.from("projects").select("geofence").eq("id", projectId).maybeSingle();
     const ring = geofenceRing((site.data as { geofence?: unknown } | null)?.geofence as never);
@@ -221,9 +209,9 @@ async function previousFix(supabase: Db, prior: { id: string; punched_at: string
 }
 
 async function syncAttendance(supabase: Db, userId: string, workerId: string, projectId: string, workDate: string) {
-  const listed = await supabase.from("staff_punches").select("kind, clock_hm, review_status, note").eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate);
+  const listed = await supabase.from("staff_punches").select("kind, clock_hm, review_status, note").eq("worker_id", workerId).eq("work_date", workDate);
   const punchRows = listed.error && /note|schema cache|column/i.test(listed.error.message)
-    ? await supabase.from("staff_punches").select("kind, clock_hm, review_status").eq("worker_id", workerId).eq("project_id", projectId).eq("work_date", workDate)
+    ? await supabase.from("staff_punches").select("kind, clock_hm, review_status").eq("worker_id", workerId).eq("work_date", workDate)
     : listed;
   if (punchRows.error) throw new Error(punchRows.error.message);
   const punches = (punchRows.data || []) as { kind: string; clock_hm: string; review_status: string; note?: string | null }[];
@@ -323,13 +311,14 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
     .filter((row) => row.source === "tu_cham" && row.shift_kind !== "tang_ca");
   const grouped = new Map<string, { kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; note?: string | null }[]>();
   for (const row of (punchRows.data || []) as { kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; note?: string | null }[]) {
-    const key = `${String(row.work_date).slice(0, 10)}|${row.project_id}`;
+    const key = String(row.work_date).slice(0, 10);
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
-  return [...grouped.entries()].map(([key, rows]) => {
-    const [workDate, projectId] = key.split("|");
+  return [...grouped.entries()].map(([workDate, rows]) => {
+    const projectId = rows[0]?.project_id || "";
     const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
-    const stamp = stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate && row.project_id === projectId);
+    const stamp = stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate && (row.admin_edit || row.project_id === projectId))
+      || stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate);
     const edited = Boolean(stamp?.admin_edit);
     return {
       work_date: workDate,

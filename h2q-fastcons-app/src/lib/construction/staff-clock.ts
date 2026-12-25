@@ -254,7 +254,10 @@ export function payDaysFromAttendance(rows: {
     const date = String(row.work_date).slice(0, 10);
     const current = byDate.get(date) || { date, status: "Vắng", overtimeMinutes: 0 };
     if (row.shift_kind === "tang_ca") {
-      current.overtimeMinutes += spanMinutes(row.start_time, row.end_time);
+      const span = spanMinutes(row.start_time, row.end_time);
+      current.overtimeMinutes = row.source === "tu_cham"
+        ? Math.max(current.overtimeMinutes, span)
+        : current.overtimeMinutes + span;
       byDate.set(date, current);
       continue;
     }

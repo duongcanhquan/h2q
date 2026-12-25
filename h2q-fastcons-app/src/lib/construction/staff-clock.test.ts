@@ -304,6 +304,25 @@ test("câu xác nhận chấm công gọi đúng tên người, không dùng ch�
   assert.equal(clockCheer("vao", "Nguyễn Văn Minh", "07:32").includes("bạn"), false);
 });
 
+test("cùng ngày hai dòng tăng ca không cộng đôi giờ", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "07:30", end_time: "17:00", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "17:30", end_time: "19:00", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "17:30", end_time: "19:00", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.overtimeMinutes, 90);
+});
+
+test("cuối tuần làm bù vẫn tính đủ ca như ngày thường", () => {
+  assert.equal(shiftCredit({ start: "07:30", end: "16:30" }), "Có mặt");
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "07:30", end_time: "17:00", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "17:30", end_time: "19:00", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.status, "Có mặt");
+  assert.equal(days[0]?.overtimeMinutes, 90);
+});
+
 test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {
   const { workerBoardStamp } = await import("./staff-clock.ts");
   assert.equal(workerBoardStamp({ source: "tu_cham", shift_kind: "ca" }), false);

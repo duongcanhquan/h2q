@@ -165,7 +165,7 @@ test("điện thoại nút to, chấm công theo khách hàng, tháng chốt th�
   const mineApi = read("app/api/attendance/mine/route.ts");
   assert.match(mineApi, /clockCustomers/);
   assert.match(mineApi, /customer_id/);
-  assert.match(mineApi, /eq\("customer_id"/);
+  assert.match(mineApi, /eq\("worker_id", worker\.id\)\.eq\("work_date", today\)/);
   assert.match(mineApi, /eq\("project_id"/);
   const workerApi = read("app/api/attendance/route.ts");
   assert.match(workerApi, /attendance_closes/);
@@ -235,6 +235,33 @@ test("máy tính xem chấm công theo bảng cột, điện thoại giữ thẻ
   assert.match(mine, />Vào</);
   assert.match(mine, />Ra</);
   assert.match(mine, />Công</);
+});
+
+test("đổi khách trong ngày không mở lại lần vào ca", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /const done = punches\.map/);
+  assert.equal(mine.includes("const done = sitePunches.map"), false);
+  assert.match(mine, /punches\.map\(\(row\) =>/);
+  assert.equal(mine.includes("sitePunches.map((row) =>"), false);
+  const mineApi = read("app/api/attendance/mine/route.ts");
+  assert.match(mineApi, /nextPunch\(prior\.map/);
+  assert.match(mineApi, /nextPunch\(rows\.map/);
+  assert.equal(mineApi.includes("nextPunch(siteRows.map"), false);
+  assert.match(mineApi, /eq\("worker_id", worker\.id\)\.eq\("work_date", today\)/);
+  assert.match(mineApi, /eq\("worker_id", workerId\)\.eq\("work_date", workDate\)/);
+  const monthApi = read("app/api/attendance/month/route.ts");
+  assert.match(monthApi, /\$\{row\.worker_id\}\|\$\{String\(row\.work_date\)\.slice\(0, 10\)\}/);
+  assert.equal(monthApi.includes("${row.worker_id}|${row.work_date}|${row.project_id}"), false);
+});
+
+test("tổng kết tháng lấy ngày công theo trạng thái đã tính lại", () => {
+  const monthApi = read("app/api/attendance/month/route.ts");
+  assert.match(monthApi, /present: status !== "Vắng"/);
+  const workerApi = read("app/api/attendance/route.ts");
+  const getAt = workerApi.indexOf("export async function GET");
+  const postAt = workerApi.indexOf("export async function POST");
+  assert.ok(getAt >= 0 && postAt > getAt);
+  assert.match(workerApi.slice(getAt, postAt), /shiftCredit/);
 });
 
 test("tự chấm hỏi xác nhận bằng tên người trước khi ghi công", () => {

@@ -39,12 +39,7 @@ export function MineClock() {
   const [pendingKind, setPendingKind] = useState("");
 
   const picked = sites.find((site) => site.id === customerId);
-  const sitePunches = punches.filter((row) => {
-    if (!picked) return true;
-    if (row.customer_id) return row.customer_id === picked.id;
-    return !picked.project_id || row.project_id === picked.project_id;
-  });
-  const done = sitePunches.map((row) => row.kind);
+  const done = punches.map((row) => row.kind);
   const main = clockAction(done);
   const extra = otAction(done);
   const shown = useMemo(() => {
@@ -220,14 +215,14 @@ export function MineClock() {
           ) : null}
         </>
       ) : null}
-      {sitePunches.length ? (
+      {punches.length ? (
         <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => setShowLog((open) => !open)}>
-          {showLog ? "Ẩn lần chấm hôm nay" : `Hôm nay đã chấm ${sitePunches.length} lần`}
+          {showLog ? "Ẩn lần chấm hôm nay" : `Hôm nay đã chấm ${punches.length} lần`}
         </button>
       ) : null}
       {showLog ? (
         <ul className="list-rows space-y-2">
-          {sitePunches.map((row) => (
+          {punches.map((row) => (
             <li key={row.id} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
               <b>{LABELS[row.kind] || row.kind}</b> · {row.at}
               {row.review === "phu_quyet" ? " · Phủ quyết" : ""}
