@@ -6,8 +6,8 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { useGeolocation } from "@/hooks/useGeolocation";
 
-type Site = { id: string; code: string; name: string; customer?: string; site_address?: string };
-type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string };
+type Site = { id: string; name: string; project_id?: string; project_code?: string };
+type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string; customer_id?: string };
 type MonthDay = { work_date: string; start: string; end: string; status: string; note: string; missing: boolean };
 
 const LABELS: Record<string, string> = {
@@ -17,16 +17,12 @@ const LABELS: Record<string, string> = {
   tang_ca_ra: "Kết thúc tăng ca",
 };
 
-const STORE = "h2q-clock-site";
-
-function pickedId(sites: Site[], code: string) {
-  return sites.find((site) => site.code === code)?.id || "";
-}
+const STORE = "h2q-clock-customer";
 
 export function MineClock() {
   const { fix, loading: gpsLoading, error: gpsError, capture } = useGeolocation();
   const [sites, setSites] = useState<Site[]>([]);
-  const [project, setProject] = useState("");
+  const [customerId, setCustomerId] = useState("");
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -40,16 +36,20 @@ export function MineClock() {
   const [period, setPeriod] = useState(todayInHoChiMinh().slice(0, 7));
   const [month, setMonth] = useState<MonthDay[]>([]);
 
-  const sitePunches = punches.filter((row) => !pickedId(sites, project) || row.project_id === pickedId(sites, project));
+  const picked = sites.find((site) => site.id === customerId);
+  const sitePunches = punches.filter((row) => {
+    if (!picked) return true;
+    if (row.customer_id) return row.customer_id === picked.id;
+    return !picked.project_id || row.project_id === picked.project_id;
+  });
   const done = sitePunches.map((row) => row.kind);
   const main = clockAction(done);
   const extra = otAction(done);
   const shown = useMemo(() => {
     const needle = foldSearch(query);
     if (!needle) return sites;
-    return sites.filter((site) => foldSearch(`${site.name} ${site.code} ${site.customer || ""} ${site.site_address || ""}`).includes(needle));
+    return sites.filter((site) => foldSearch(site.name).includes(needle));
   }, [query, sites]);
-  const picked = sites.find((site) => site.code === project);
   const choosing = picking || !picked;
   const askNote = main === "tan" && noteOffered(now);
 
@@ -68,10 +68,10 @@ export function MineClock() {
     setMonth((body.month || []) as MonthDay[]);
     setMessage(body.sql || "");
     const saved = typeof window === "undefined" ? "" : window.localStorage.getItem(STORE) || "";
-    setProject((current) => {
-      if (current && list.some((site) => site.code === current)) return current;
-      if (saved && list.some((site) => site.code === saved)) return saved;
-      return list.length === 1 ? list[0].code : "";
+    setCustomerId((current) => {
+      if (current && list.some((site) => site.id === current)) return current;
+      if (saved && list.some((site) => site.id === saved)) return saved;
+      return list.length === 1 ? list[0].id : "";
     });
     if (list.length === 1) setPicking(false);
   }
@@ -83,17 +83,17 @@ export function MineClock() {
     return () => window.clearInterval(timer);
   }, [capture, period]);
 
-  function choose(code: string) {
-    setProject(code);
+  function choose(id: string) {
+    setCustomerId(id);
     setPicking(false);
     setQuery("");
-    window.localStorage.setItem(STORE, code);
+    window.localStorage.setItem(STORE, id);
   }
 
   async function punch(kind: string) {
-    if (!project) {
+    if (!customerId) {
       setPicking(true);
-      setMessage(sites.length ? "Chọn nhà máy hoặc công trình." : "Bạn chưa được giao nhà máy nào.");
+      setMessage(sites.length ? "Chọn khách hàng." : "Bạn chưa được giao khách hàng nào.");
       return;
     }
     if (kind === "tan" && noteRequired(now) && !note.trim()) {
@@ -108,7 +108,8 @@ export function MineClock() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         kind,
-        project_code: project,
+        customer_id: customerId,
+        project_code: picked?.project_code || "",
         note: kind === "tan" ? note.trim() : "",
         lat: fresh?.lat ?? fix?.lat,
         lng: fresh?.lng ?? fix?.lng,
@@ -136,22 +137,21 @@ export function MineClock() {
       </div>
       {choosing ? (
         <section className="space-y-2">
-          <p className="field-label">Chọn nhà máy</p>
+          <p className="field-label">Chọn khách hàng</p>
           {sites.length > 5 ? (
-            <input className="field min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm nhà máy" aria-label="Tìm nhà máy" />
+            <input className="field min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm khách hàng" aria-label="Tìm khách hàng" />
           ) : null}
-          {sites.length === 0 ? <p className="text-sm text-slate-600">Chưa có nhà máy để chấm. Nhờ quản lý giao công trình.</p> : null}
+          {sites.length === 0 ? <p className="text-sm text-slate-600">Chưa có khách hàng để chấm. Nhờ quản lý giao công trình.</p> : null}
           <div className="grid gap-2">
             {shown.map((site) => (
               <button
                 key={site.id}
                 type="button"
-                aria-pressed={project === site.code}
-                onClick={() => choose(site.code)}
-                className={`min-h-14 rounded-2xl px-4 py-3 text-left ring-1 ${project === site.code ? "bg-[#EA580C] font-semibold text-[#111111] ring-[#EA580C]" : "bg-white text-slate-900 ring-slate-200"}`}
+                aria-pressed={customerId === site.id}
+                onClick={() => choose(site.id)}
+                className={`min-h-14 rounded-2xl px-4 py-3 text-left ring-1 ${customerId === site.id ? "bg-[#EA580C] font-semibold text-[#111111] ring-[#EA580C]" : "bg-white text-slate-900 ring-slate-200"}`}
               >
                 <span className="block text-base">{site.name}</span>
-                <span className="mt-0.5 block text-sm opacity-80">{[site.customer, site.site_address].filter(Boolean).join(" · ") || site.code}</span>
               </button>
             ))}
           </div>
@@ -159,10 +159,10 @@ export function MineClock() {
       ) : (
         <button type="button" onClick={() => setPicking(true)} className="flex min-h-14 w-full items-center justify-between rounded-2xl bg-white px-4 text-left ring-1 ring-slate-200">
           <span>
-            <span className="block text-xs text-slate-500">Nhà máy</span>
+            <span className="block text-xs text-slate-500">Khách hàng</span>
             <span className="block text-base font-semibold text-slate-950">{picked?.name}</span>
           </span>
-          <span className="text-sm font-semibold text-[#9A3412]">Đổi nhà máy</span>
+          <span className="text-sm font-semibold text-[#9A3412]">Đổi khách hàng</span>
         </button>
       )}
       {!choosing ? (

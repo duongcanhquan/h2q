@@ -4,7 +4,7 @@
 
 ## Việc hằng ngày
 
-- Hiện trường: nhật ký ngày, báo cáo tổng, tài liệu, chấm công.
+- Hiện trường: nhật ký ngày, báo cáo tổng, tài liệu, chấm công. Cán bộ chấm chọn tên khách hàng, không chọn từng công trình. Kho dữ liệu cài vị trí nhà máy của khách để so GPS và khoảng cách nhà cung cấp.
 - Mở công trình: giao thực địa, tạo chi tiết dự án, hoặc quản lý làm sẵn hạng mục rồi bấm chạy. Thực địa xong thì báo giá trên cùng gói, xem file kỹ thuật và ảnh ghi chú. Xác nhận làm dùng lại công trình đã mở. Kỹ sư chỉ thấy hạng mục sau khi chạy, và không thấy đơn giá nếu chưa có quyền báo giá.
 - Văn phòng: kho (nhập ghi sổ ngay, xuất lưu nháp rồi ghi), thiết bị, thanh toán, sổ quỹ.
 - Kế toán: ghi sổ kép, báo cáo kỳ, kiểm soát cho kế toán trưởng và giám đốc.
@@ -26,5 +26,11 @@ Project mới chạy bốn file trong `h2q-fastcons-app/supabase/migrations`, th
 - `20261217120000_worker_care.sql` — chăm sóc nhân công
 - `20261220150000_survey_reuse_project.sql` — triển khai dùng lại công trình đã mở lúc giao thực địa; người báo giá đọc file kỹ thuật của gói
 - `20261220160000_site_papers.sql` — ô quyền admin hiện trường và an toàn, giấy vào cổng, danh sách người và xe theo ngày
+- `20261220170000_fix_new_systems.sql` — sửa hệ thống mới
+- `20261222120000_lock_access.sql` — khóa quyền đọc sổ tiền và ảnh
+- `20261224100000_staff_clock.sql` — chấm công nhân viên
+- `20261224110000_supplier_catalog.sql` — sổ nhà cung cấp
+- `20261224120000_clock_credit.sql` — nửa ca, ghi chú tan ca, admin sửa công
+- `20261225100000_customer_location.sql` — vị trí nhà máy khách hàng để so điểm danh và nhà cung cấp
 
-Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Chỉ chạy các file tháng 12 nếu chưa chạy, kể cả file tốc độ, file chăm sóc nhân công, file dùng lại công trình thực địa và file hồ sơ vào cổng.
+Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Cơ sở đang chạy chỉ dán các file `*_run_*.sql` chưa chạy: `20261220180000_run_gate_sql.sql`, `20261222121000_run_lock_access.sql`, `20261224101000_run_staff_clock.sql`, `20261224111000_run_supplier_catalog.sql`, `20261224121000_run_clock_credit.sql`, `20261225101000_run_customer_location.sql`.

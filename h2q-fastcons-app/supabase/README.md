@@ -11,7 +11,7 @@ Supabase là nơi giữ tài khoản, công trình, phiếu khối lượng, nh�
 
 ## 2. Chạy SQL
 
-Với project mới, mở **SQL Editor** và chạy các file trong `migrations` theo tên: `20261102120000_base.sql`, rồi sổ cái, thiết bị, lương, `20261216240000_load_speed.sql`, `20261217120000_worker_care.sql`, `20261220150000_survey_reuse_project.sql`, `20261220160000_site_papers.sql` và `20261220170000_fix_new_systems.sql`. File gốc tạo bảng, quyền theo dòng, bucket `site-photos`, và trigger: user đầu tiên là `admin`. Cơ sở đã chạy bản file rời thì không chạy lại file gốc. Cơ sở đang chạy vẫn cần chạy file tốc độ, file chăm sóc nhân công, file dùng lại công trình thực địa, file hồ sơ vào cổng và file sửa hệ thống mới nếu chưa chạy.
+Với project mới, mở **SQL Editor** và chạy các file trong `migrations` theo tên: `20261102120000_base.sql`, rồi sổ cái, thiết bị, lương, `20261216240000_load_speed.sql`, `20261217120000_worker_care.sql`, `20261220150000_survey_reuse_project.sql`, `20261220160000_site_papers.sql`, `20261220170000_fix_new_systems.sql`, `20261222120000_lock_access.sql`, `20261224100000_staff_clock.sql`, `20261224110000_supplier_catalog.sql`, `20261224120000_clock_credit.sql` và `20261225101000_run_customer_location.sql`. File gốc tạo bảng, quyền theo dòng, bucket `site-photos`, và trigger: user đầu tiên là `admin`. Cơ sở đã chạy bản file rời thì không chạy lại file gốc. Cơ sở đang chạy chỉ dán các file `*_run_*.sql` chưa chạy, cuối cùng là `20261225101000_run_customer_location.sql`.
 
 ## 3. Dữ liệu tối thiểu
 

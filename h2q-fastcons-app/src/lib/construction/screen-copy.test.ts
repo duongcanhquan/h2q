@@ -40,7 +40,8 @@ test("thanh điện thoại có nút chấm công", () => {
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /clockAction/);
   assert.equal(mine.includes("Tăng ca vào"), true);
-  assert.match(mine, /Chọn nhà máy/);
+  assert.match(mine, /Chọn khách hàng/);
+  assert.equal(mine.includes("Chọn nhà máy"), false);
   assert.equal(mine.includes("<select"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /Chọn khách/);
@@ -53,7 +54,8 @@ test("thanh điện thoại có nút chấm công", () => {
 
 test("điện thoại chọn xong thì thu danh sách, còn nút đổi", () => {
   const mine = read("components/manage/MineClock.tsx");
-  assert.match(mine, /Đổi nhà máy/);
+  assert.match(mine, /Đổi khách hàng/);
+  assert.equal(mine.includes("Đổi nhà máy"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /Đổi khách/);
   const time = read("components/manage/TimeBoard.tsx");
@@ -135,7 +137,23 @@ test("nửa ca hiện ghi chú, tháng của tôi và nút chấm đúng công",
   assert.match(workerApi, /noteRequired/);
 });
 
-test("điện thoại nút to, chấm công theo nhà máy, tháng chốt thì khóa", () => {
+test("kho dữ liệu cài vị trí nhà máy khách để so điểm danh và nhà cung cấp", () => {
+  const directory = read("components/admin/DirectoryBoard.tsx");
+  assert.match(directory, /Vị trí nhà máy/);
+  assert.match(directory, /site_lat/);
+  assert.match(directory, /site_lng/);
+  assert.match(directory, /clock_radius_m/);
+  assert.match(directory, /Chọn để sửa địa chỉ/);
+  assert.match(directory, /Tìm khách hàng cũ/);
+  const api = read("app/api/directory/route.ts");
+  assert.match(api, /site_lat/);
+  assert.match(api, /PATCH/);
+  const catalog = read("components/manage/CatalogDesk.tsx");
+  assert.match(catalog, /site_lat/);
+  assert.match(catalog, /Cách nhà máy/);
+});
+
+test("điện thoại nút to, chấm công theo khách hàng, tháng chốt thì khóa", () => {
   const css = read("app/globals.css");
   assert.match(css, /@media \(max-width: 1023px\)[\s\S]*\.btn[\s\S]*min-height:\s*48px/);
   const shell = read("components/layout/AppShell.tsx");
@@ -143,6 +161,9 @@ test("điện thoại nút to, chấm công theo nhà máy, tháng chốt thì k
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /project_id/);
   const mineApi = read("app/api/attendance/mine/route.ts");
+  assert.match(mineApi, /clockCustomers/);
+  assert.match(mineApi, /customer_id/);
+  assert.match(mineApi, /eq\("customer_id"/);
   assert.match(mineApi, /eq\("project_id"/);
   const workerApi = read("app/api/attendance/route.ts");
   assert.match(workerApi, /attendance_closes/);

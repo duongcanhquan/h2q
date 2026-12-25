@@ -71,6 +71,20 @@ test("file nửa ca thêm ghi chú lần chấm và cờ admin sửa", () => {
   assert.match(run, /admin_edit/);
 });
 
+test("file vị trí khách thêm toạ độ nhà máy và khách của lần chấm", () => {
+  const text = sql("20261225100000_customer_location.sql");
+  assert.match(text, /customers add column if not exists site_lat/);
+  assert.match(text, /customers add column if not exists site_lng/);
+  assert.match(text, /clock_radius_m/);
+  assert.match(text, /staff_punches add column if not exists customer_id/);
+  assert.match(text, /customers_update_office/);
+  assert.match(text, /grant select, insert, update on public.customers/);
+  const run = sql("20261225101000_run_customer_location.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.match(run, /site_lat/);
+  assert.match(run, /grant select, insert, update on public.customers/);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");
