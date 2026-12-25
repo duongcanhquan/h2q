@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaMatch, foldSearch, rankOffers, SEED_GROUPS } from "./supplier-catalog.ts";
+import { areaMatch, foldSearch, mapPoint, metersApart, rankOffers, SEED_GROUPS } from "./supplier-catalog.ts";
 
 test("gõ không dấu vẫn khớp hạng mục", () => {
   assert.equal(foldSearch("Sắt thép").includes(foldSearch("sat thep")), true);
@@ -36,6 +36,14 @@ test("không có quyền báo giá thì xếp theo tên, không theo giá", () =
     { supplierName: "Nhà A", itemName: "Xi măng", price: 9, assigned: true, areaHit: false, deal: "ban" },
   ], { showRates: false, deal: "ban" });
   assert.deepEqual(ranked.map((row) => row.supplierName), ["Nhà A", "Nhà B"]);
+});
+
+test("lấy toạ độ từ link bản đồ để so khoảng cách nhà máy khách", () => {
+  assert.deepEqual(mapPoint("https://maps.google.com/?q=21.0285,105.8542"), { lat: 21.0285, lng: 105.8542 });
+  assert.deepEqual(mapPoint("https://www.google.com/maps/@10.7769,106.7009,17z"), { lat: 10.7769, lng: 106.7009 });
+  assert.equal(mapPoint(""), null);
+  const near = metersApart({ lat: 21.0285, lng: 105.8542 }, { lat: 21.0286, lng: 105.8543 });
+  assert.ok(near != null && near < 50);
 });
 
 test("hạng mục sẵn có vật liệu và máy móc", () => {

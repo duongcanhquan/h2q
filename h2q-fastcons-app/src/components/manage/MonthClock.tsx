@@ -125,14 +125,14 @@ export function MonthClock() {
         <input className="field mt-1 min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Tìm tên" />
       </label>
       <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => setFilterOpen((open) => !open)}>
-        {filterOpen ? "Xong lọc" : "Lọc nhà máy và tình trạng"}
+        {filterOpen ? "Xong lọc" : "Lọc khách hàng và tình trạng"}
       </button>
       {filterOpen ? (
         <>
           <section className="space-y-2">
-            <p className="field-label">Nhà máy</p>
+            <p className="field-label">Khách hàng</p>
             <div className="grid gap-2">
-              <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi nhà máy</button>
+              <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi khách hàng</button>
               {(pack?.projects || []).map((site) => (
                 <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
               ))}

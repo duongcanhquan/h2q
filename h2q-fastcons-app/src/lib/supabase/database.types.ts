@@ -226,6 +226,10 @@ export type CustomerRow = {
   tax_code: string | null;
   address: string | null;
   note: string | null;
+  site_lat?: number | null;
+  site_lng?: number | null;
+  clock_radius_m?: number | null;
+  map_url?: string | null;
   created_at: string;
 };
 
@@ -549,6 +553,7 @@ export type StaffPunchRow = {
   id: string;
   worker_id: string;
   project_id: string;
+  customer_id?: string | null;
   work_date: string;
   kind: string;
   punched_at: string;

@@ -12,6 +12,7 @@ export type OfferRow = {
   assigned: boolean;
   areaHit: boolean;
   deal: DealKind | "";
+  meters?: number | null;
 };
 
 export const SEED_GROUPS: SeedGroup[] = [
@@ -51,6 +52,38 @@ SEED_GROUPS.push(
   ].map((name, index) => ({ kind: "may_moc" as const, name, sort_no: index + 1 })),
 );
 
+export type MapPoint = { lat: number; lng: number };
+
+export function mapPoint(value: string | null | undefined): MapPoint | null {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const patterns = [
+    /[?&]q=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i,
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&]ll=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i,
+    /(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+  ];
+  for (const pattern of patterns) {
+    const hit = pattern.exec(text);
+    if (!hit) continue;
+    const lat = Number(hit[1]);
+    const lng = Number(hit[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat, lng };
+    }
+  }
+  return null;
+}
+
+export function metersApart(from: MapPoint | null, to: MapPoint | null) {
+  if (!from || !to) return null;
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
 export function foldSearch(value: string) {
   return value
     .normalize("NFD")
@@ -76,6 +109,11 @@ export function rankOffers<T extends OfferRow>(rows: T[], input: { showRates: bo
   return [...kept].sort((left, right) => {
     if (left.assigned !== right.assigned) return left.assigned ? -1 : 1;
     if (left.areaHit !== right.areaHit) return left.areaHit ? -1 : 1;
+    const leftMeters = left.meters;
+    const rightMeters = right.meters;
+    if (leftMeters != null && rightMeters != null && leftMeters !== rightMeters) return leftMeters - rightMeters;
+    if (leftMeters != null && rightMeters == null) return -1;
+    if (leftMeters == null && rightMeters != null) return 1;
     if (input.showRates && left.price !== right.price) return left.price - right.price;
     return left.supplierName.localeCompare(right.supplierName, "vi") || left.itemName.localeCompare(right.itemName, "vi");
   });

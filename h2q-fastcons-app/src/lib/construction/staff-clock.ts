@@ -133,11 +133,47 @@ export function monthSummary(rows: MonthRow[]) {
   };
 }
 
+export type ClockProject = {
+  id: string;
+  code: string;
+  name: string;
+  customer?: string | null;
+  customer_id?: string | null;
+};
+
+export type ClockCustomer = {
+  id: string;
+  name: string;
+  project_id: string;
+  project_code: string;
+};
+
+export function clockCustomers(sites: ClockProject[]): ClockCustomer[] {
+  const map = new Map<string, ClockCustomer>();
+  for (const site of sites) {
+    const customerName = (site.customer || "").trim();
+    const key = site.customer_id || (customerName ? `name:${customerName.toLocaleLowerCase("vi")}` : "");
+    if (!key || map.has(key)) continue;
+    map.set(key, {
+      id: site.customer_id || key,
+      name: customerName || site.name,
+      project_id: site.id,
+      project_code: site.code,
+    });
+  }
+  const grouped = [...map.values()];
+  if (grouped.length) return grouped.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  return sites
+    .map((site) => ({ id: site.id, name: site.name, project_id: site.id, project_code: site.code }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+
 export function gpsMark(input: {
   lat: number | null;
   lng: number | null;
   accuracy: number | null;
   ring: Array<[number, number]> | null;
+  point?: { lat: number; lng: number; radius: number } | null;
   previous?: { lat: number; lng: number; at: number } | null;
   at?: number;
 }) {
@@ -154,7 +190,12 @@ export function gpsMark(input: {
       return { flag: "nghi_ao" as GpsFlag, meters: Math.round(jumped), label: "Nghi ảo" };
     }
   }
-  const meters = input.ring && input.ring.length >= 3 ? metersFromRing(input.lat, input.lng, input.ring) : null;
+  const point = input.point && Number.isFinite(input.point.lat) && Number.isFinite(input.point.lng) ? input.point : null;
+  const meters = point
+    ? Math.round(metersBetween(input.lat, input.lng, point.lat, point.lng))
+    : input.ring && input.ring.length >= 3
+      ? metersFromRing(input.lat, input.lng, input.ring)
+      : null;
   if (meters == null) {
     return {
       flag: input.accuracy > 200 ? "yeu" as GpsFlag : "khop" as GpsFlag,
@@ -162,7 +203,8 @@ export function gpsMark(input: {
       label: input.accuracy > 200 ? "GPS yếu" : "Đã lấy vị trí",
     };
   }
-  if (meters > 0) return { flag: "lech" as GpsFlag, meters, label: `Lệch ${meters} m` };
+  const gate = point ? Math.max(50, point.radius || 300) : 0;
+  if (meters > gate) return { flag: "lech" as GpsFlag, meters, label: `Lệch ${meters} m` };
   if (input.accuracy > 200) return { flag: "yeu" as GpsFlag, meters: 0, label: "GPS yếu" };
   return { flag: "khop" as GpsFlag, meters: 0, label: "Khớp vùng" };
 }

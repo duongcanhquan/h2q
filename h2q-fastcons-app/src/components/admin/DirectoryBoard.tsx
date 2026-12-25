@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
+import { useGeolocation } from "@/hooks/useGeolocation";
 
 const TABS = [
   ["customer", "Khách hàng"],
@@ -18,7 +19,19 @@ const TABS = [
 type Kind = (typeof TABS)[number][0];
 
 type Person = { id: string; full_name: string; phone: string | null; role_title: string | null; profile_id: string | null; note?: string | null };
-type Party = { id: string; name: string; phone: string | null; tax_code?: string | null; address?: string | null; trade?: string | null; note?: string | null };
+type Party = {
+  id: string;
+  name: string;
+  phone: string | null;
+  tax_code?: string | null;
+  address?: string | null;
+  trade?: string | null;
+  note?: string | null;
+  site_lat?: number | null;
+  site_lng?: number | null;
+  clock_radius_m?: number | null;
+  map_url?: string | null;
+};
 type Account = { id: string; full_name: string | null; email: string | null };
 
 type Payload = {
@@ -31,15 +44,17 @@ type Payload = {
   accounts: Account[];
 };
 
-const empty = { name: "", phone: "", tax_code: "", address: "", trade: "", note: "", role_title: "", profile_id: "" };
+const empty = { name: "", phone: "", tax_code: "", address: "", trade: "", note: "", role_title: "", profile_id: "", site_lat: "", site_lng: "", clock_radius_m: "300", map_url: "" };
 
 export function DirectoryBoard() {
   const [tab, setTab] = useState<Kind>("customer");
   const [data, setData] = useState<Payload | null>(null);
   const [form, setForm] = useState(empty);
+  const [editId, setEditId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const { capture, loading: gpsLoading, error: gpsError } = useGeolocation();
 
   async function reload(force = false) {
     const response = await getJson("/api/directory", force);
@@ -52,20 +67,49 @@ export function DirectoryBoard() {
     reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được kho dữ liệu.")).finally(() => setLoading(false));
   }, []);
 
+  function startEdit(row: Party) {
+    setEditId(row.id);
+    setForm({
+      ...empty,
+      name: row.name,
+      phone: row.phone || "",
+      tax_code: row.tax_code || "",
+      address: row.address || "",
+      note: row.note || "",
+      site_lat: row.site_lat == null ? "" : String(row.site_lat),
+      site_lng: row.site_lng == null ? "" : String(row.site_lng),
+      clock_radius_m: String(row.clock_radius_m || 300),
+      map_url: row.map_url || "",
+    });
+  }
+
+  async function pinHere() {
+    const fix = await capture(true);
+    if (!fix) return;
+    setForm((current) => ({
+      ...current,
+      site_lat: String(fix.lat),
+      site_lng: String(fix.lng),
+      map_url: current.map_url || `https://maps.google.com/?q=${fix.lat},${fix.lng}`,
+    }));
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
+      const editing = tab === "customer" && editId;
       const response = await fetch("/api/directory", {
-        method: "POST",
+        method: editing ? "PATCH" : "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: tab, ...form }),
+        body: JSON.stringify({ kind: tab, id: editId, ...form }),
       });
       const body = (await response.json().catch(() => ({}))) as { message?: string };
       if (!response.ok) throw new ApiError(body.message || "Không lưu được.", response.status);
       setForm(empty);
+      setEditId("");
       invalidate("/api/directory");
       await reload(true);
     } catch (err) {
@@ -82,7 +126,7 @@ export function DirectoryBoard() {
       {error ? <ErrorBanner message={error} /> : null}
       <div role="tablist" className="desk-tabs">
         {TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={tab === id ? "is-on" : ""}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setEditId(""); setForm(empty); }} className={tab === id ? "is-on" : ""}>
             {label}
           </button>
         ))}
@@ -96,7 +140,20 @@ export function DirectoryBoard() {
         {tab === "customer" || tab === "contractor" || tab === "supplier" ? (
           <input className="field text-sm" placeholder="Mã số thuế" value={form.tax_code} onChange={(event) => setForm({ ...form, tax_code: event.target.value })} />
         ) : null}
-        {tab === "customer" ? <input className="field text-sm" placeholder="Địa chỉ" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /> : null}
+        {tab === "customer" ? (
+          <>
+            <p className="field-label">Vị trí nhà máy</p>
+            <input className="field text-sm" placeholder="Địa chỉ" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+            <div className="grid grid-cols-2 gap-2">
+              <input className="field text-sm" placeholder="Vĩ độ" inputMode="decimal" value={form.site_lat} onChange={(event) => setForm({ ...form, site_lat: event.target.value })} aria-label="Vĩ độ nhà máy" />
+              <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => setForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" />
+            </div>
+            <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => setForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" />
+            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => setForm({ ...form, map_url: event.target.value })} />
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
+            {gpsError ? <p className="text-sm text-amber-800">{gpsError}</p> : null}
+          </>
+        ) : null}
         {tab === "supplier" ? <input className="field text-sm" placeholder="Ngành hàng" value={form.trade} onChange={(event) => setForm({ ...form, trade: event.target.value })} /> : null}
         {tab === "worker" ? <input className="field text-sm" placeholder="Việc làm" value={form.role_title} onChange={(event) => setForm({ ...form, role_title: event.target.value })} /> : null}
         {tab === "engineer" ? (
@@ -108,17 +165,25 @@ export function DirectoryBoard() {
             onPick={(option) => setForm({ ...form, profile_id: option.id })}
           />
         ) : null}
-        <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : "Thêm vào kho"}</button>
+        <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : editId ? "Lưu khách hàng" : "Thêm vào kho"}</button>
+        {editId ? <button type="button" className="btn btn-secondary text-sm" onClick={() => { setEditId(""); setForm(empty); }}>Hủy sửa</button> : null}
       </form> : null}
       <ul className="list-rows overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {rows.length === 0 ? <li className="px-4 py-6 text-sm text-slate-500">Chưa có dòng nào.</li> : null}
         {rows.map((row) => {
           const person = "full_name" in row ? row : null;
           const party = "name" in row ? row : null;
+          const located = party && party.site_lat != null && party.site_lng != null;
           return (
             <li key={row.id} className="border-b border-slate-100 px-4 py-3 last:border-0">
               <p className="font-semibold text-slate-950">{person ? person.full_name : party?.name}</p>
               <p className="mt-0.5 text-sm text-slate-600">{(person?.note || party?.note || "").trim() || "Chưa có mô tả"}</p>
+              {tab === "customer" && party ? (
+                <p className="mt-0.5 text-sm text-slate-600">{located ? `Nhà máy ${party.site_lat}, ${party.site_lng} · bán kính ${party.clock_radius_m || 300} m` : party.address || "Chưa cài vị trí nhà máy"}</p>
+              ) : null}
+              {tab === "customer" && data?.can_write && party ? (
+                <button type="button" className="mt-2 text-sm font-semibold text-[#9A3412]" onClick={() => startEdit(party)}>Sửa vị trí</button>
+              ) : null}
             </li>
           );
         })}

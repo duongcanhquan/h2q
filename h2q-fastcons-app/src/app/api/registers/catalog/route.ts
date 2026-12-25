@@ -20,23 +20,26 @@ export async function GET() {
   try {
     const showRates = await ratesVisible(gate.supabase, gate.user.id);
     const [customers, projectsFirst, suppliers] = await Promise.all([
-      gate.supabase.from("customers").select("id, name, address, phone").order("name"),
+      gate.supabase.from("customers").select("id, name, address, phone, site_lat, site_lng, clock_radius_m, map_url").order("name"),
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, site_address").order("name"),
       gate.supabase.from("suppliers").select("id, name, tax_code, phone, trade, note, address, area, map_url").order("name"),
     ]);
+    const customersPlain = customers.error && /site_lat|site_lng|clock_radius_m|map_url|schema cache|column/i.test(customers.error.message)
+      ? await gate.supabase.from("customers").select("id, name, address, phone").order("name")
+      : customers;
     const projects = projectsFirst.error && /customer_id|schema cache|column/i.test(projectsFirst.error.message)
       ? await gate.supabase.from("projects").select("id, code, name, customer, site_address").order("name")
       : projectsFirst;
     const supplierRows = suppliers.error && /address|area|map_url|schema cache|column/i.test(suppliers.error.message)
       ? await gate.supabase.from("suppliers").select("id, name, tax_code, phone, trade, note").order("name")
       : suppliers;
-    for (const result of [customers, projects, supplierRows]) {
+    for (const result of [customersPlain, projects, supplierRows]) {
       if (result.error) return jsonError(result.error.message, 400);
     }
     let groups = await gate.supabase.from("catalog_groups").select("*").order("sort_no");
     if (groups.error && missingSql(groups.error.message)) {
       return NextResponse.json({
-        customers: customers.data || [],
+        customers: customersPlain.data || [],
         projects: projects.data || [],
         suppliers: supplierRows.data || [],
         groups: [],
@@ -61,7 +64,7 @@ export async function GET() {
       if (result.error) return jsonError(missingSql(result.error.message) ? SQL_HINT : result.error.message, 400);
     }
     return NextResponse.json({
-      customers: (customers.data || []) as Pick<CustomerRow, "id" | "name" | "address" | "phone">[],
+      customers: (customersPlain.data || []) as Pick<CustomerRow, "id" | "name" | "address" | "phone" | "site_lat" | "site_lng" | "clock_radius_m" | "map_url">[],
       projects: projects.data || [],
       suppliers: (supplierRows.data || []) as SupplierRow[],
       groups: (groups.data || []) as CatalogGroupRow[],

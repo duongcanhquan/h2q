@@ -3,10 +3,10 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Copy, MapPin, Phone, Search } from "lucide-react";
 import { uploadQuotePhoto } from "@/lib/api/client";
-import { areaMatch, foldSearch, matchesQuery, rankOffers, type DealKind, type GroupKind } from "@/lib/construction/supplier-catalog";
+import { areaMatch, foldSearch, mapPoint, matchesQuery, metersApart, rankOffers, type DealKind, type GroupKind } from "@/lib/construction/supplier-catalog";
 import { SupplyBoard } from "@/components/manage/SupplyBoard";
 
-type Customer = { id: string; name: string; address: string | null; phone: string | null };
+type Customer = { id: string; name: string; address: string | null; phone: string | null; site_lat?: number | null; site_lng?: number | null; clock_radius_m?: number | null; map_url?: string | null };
 type Project = { id: string; code: string; name: string; customer: string | null; customer_id?: string | null; site_address?: string | null };
 type Supplier = { id: string; name: string; phone: string | null; address?: string | null; area?: string | null; map_url?: string | null; tax_code?: string | null; note?: string | null };
 type Group = { id: string; kind: GroupKind; name: string; sort_no: number };
@@ -89,6 +89,9 @@ export function CatalogDesk() {
     if (!latest.has(quote.item_id)) latest.set(quote.item_id, quote);
   }
 
+  const factory = customer?.site_lat != null && customer?.site_lng != null
+    ? { lat: Number(customer.site_lat), lng: Number(customer.site_lng) }
+    : mapPoint(customer?.map_url);
   const cards = useMemo(() => {
     const rows = items.flatMap((item) => {
       const group = (pack?.groups || []).find((row) => row.id === item.group_id);
@@ -104,6 +107,7 @@ export function CatalogDesk() {
       if (!customerId && !query) return [];
       if (customerId && !assigned && !areaHit && !query) return [];
       if (customerId && query && !assigned && !areaHit && !matchesQuery(query, [supplier.name])) return [];
+      const meters = metersApart(factory, mapPoint(supplier.map_url));
       return [{
         item,
         supplier,
@@ -111,6 +115,7 @@ export function CatalogDesk() {
         quote,
         assigned,
         areaHit,
+        meters,
         supplierName: supplier.name,
         itemName: item.name,
         price: Number(quote?.price) || 0,
@@ -118,7 +123,7 @@ export function CatalogDesk() {
       }];
     });
     return rankOffers(rows, { showRates: !pack?.ratesHidden, deal: kind === "may_moc" ? deal : "ban" });
-  }, [addresses, customerId, deal, groupId, items, kind, pack?.groups, pack?.ratesHidden, query, suppliers, ticks]);
+  }, [addresses, customerId, deal, factory, groupId, items, kind, pack?.groups, pack?.ratesHidden, query, suppliers, ticks]);
 
   const open = suppliers.find((row) => row.id === openId);
 
@@ -194,6 +199,11 @@ export function CatalogDesk() {
             </span>
             <span className="text-sm font-semibold text-[#9A3412]">Đổi khách</span>
           </button>
+          <p className="text-sm text-slate-600">
+            {factory
+              ? `Nhà máy ${factory.lat}, ${factory.lng}${customer?.clock_radius_m ? ` · bán kính ${customer.clock_radius_m} m` : ""}`
+              : customer?.address || "Chưa cài vị trí nhà máy. Vào Kho dữ liệu để ghim toạ độ."}
+          </p>
           {customerProjects.length ? (
             <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-white px-4 text-left ring-1 ring-slate-200" onClick={() => setPickSite(true)}>
               <span className="text-sm text-slate-700">{project ? project.name : "Mọi công trình của khách"}</span>
@@ -228,6 +238,7 @@ export function CatalogDesk() {
                   <p className="text-base font-semibold text-slate-950">{card.supplier.name}</p>
                   <p className="text-sm text-slate-700">{card.item.name}{card.item.unit ? ` · ${card.item.unit}` : ""}{card.item.deal === "thue" ? " · Thuê" : ""}</p>
                   {pack?.ratesHidden ? <p className="text-sm text-slate-500">Giá ẩn</p> : card.quote ? <p className="text-sm font-semibold">{money(card.quote.price)}</p> : <p className="text-sm text-slate-500">Chưa khảo giá</p>}
+                  {card.meters != null ? <p className="text-sm text-slate-600">Cách nhà máy {card.meters >= 1000 ? `${(card.meters / 1000).toFixed(1)} km` : `${card.meters} m`}</p> : null}
                 </button>
               </li>
             ))}
