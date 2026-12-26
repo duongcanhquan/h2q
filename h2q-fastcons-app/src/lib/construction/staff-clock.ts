@@ -215,22 +215,16 @@ export function gpsMark(input: {
       ? metersFromRing(input.lat, input.lng, input.ring)
       : null;
   const weak = input.accuracy > 200;
-  const weakNote = weak ? " · GPS yếu" : "";
   if (meters == null) {
     return {
       flag: weak ? "yeu" as GpsFlag : "khop" as GpsFlag,
       meters: null,
-      label: `Chưa cài vị trí nhà máy${weakNote}`,
+      label: "Chưa cài vị trí nhà máy",
     };
   }
   const gate = point ? Math.max(50, point.radius || 300) : 0;
-  if (meters > gate) return { flag: "lech" as GpsFlag, meters, label: `Lệch ${meters} m${weakNote}` };
-  const near = point ? ` · cách nhà máy ${meters} m` : "";
-  return { flag: "khop" as GpsFlag, meters: point ? meters : 0, label: `Khớp vùng${near}${weakNote}` };
-}
-
-function coordText(value: number) {
-  return String(Math.round(value * 1e6) / 1e6);
+  if (meters > gate) return { flag: "lech" as GpsFlag, meters, label: `Lệch ${meters} m` };
+  return { flag: "khop" as GpsFlag, meters: point ? meters : 0, label: `Lệch ${point ? meters : 0} m` };
 }
 
 export function gpsCheckText(input: {
@@ -238,14 +232,7 @@ export function gpsCheckText(input: {
   factory?: { lat: number; lng: number } | null;
   punch?: { lat: number; lng: number } | null;
 }) {
-  const parts = [input.label];
-  if (input.factory && Number.isFinite(input.factory.lat) && Number.isFinite(input.factory.lng)) {
-    parts.push(`nhà máy ${coordText(input.factory.lat)}, ${coordText(input.factory.lng)}`);
-  }
-  if (input.punch && Number.isFinite(input.punch.lat) && Number.isFinite(input.punch.lng)) {
-    parts.push(`check-in ${coordText(input.punch.lat)}, ${coordText(input.punch.lng)}`);
-  }
-  return parts.join(" · ");
+  return input.label;
 }
 
 export function workerBoardStamp(row: { source?: string | null; shift_kind?: string | null }) {

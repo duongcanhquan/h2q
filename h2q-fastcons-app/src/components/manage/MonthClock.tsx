@@ -217,7 +217,7 @@ function DayTable({ rows, seeGps, canEdit, busy, onSave }: { rows: Row[]; seeGps
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "—"}</td>
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</td>
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Tăng ca">{row.ot_minutes ? `${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : "—"}</td>
-                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}{seeGps && row.punches.length ? ` · Đối chiếu nhà máy: ${row.punches.map((punch) => punch.gpsLabel).filter(Boolean).join(" · ")}` : ""}</td>
+                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{noteText(row, seeGps)}</td>
                 {canEdit ? <td className="px-3 py-2" data-label="Sửa"><EditDay row={row} busy={busy} onSave={onSave} /></td> : null}
               </tr>
             ))}
@@ -230,8 +230,7 @@ function DayTable({ rows, seeGps, canEdit, busy, onSave }: { rows: Row[]; seeGps
             <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}</p>
             <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"}</p>
             <p className="text-slate-600">{row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
-            {row.note ? <p className="text-slate-600">{row.note}</p> : null}
-            {seeGps && row.punches.length ? <p className="text-slate-600">Đối chiếu nhà máy: {row.punches.map((punch) => punch.gpsLabel || (punch.gpsLat != null ? `check-in ${punch.gpsLat}, ${punch.gpsLng}` : "")).filter(Boolean).join(" · ")}</p> : null}
+            <p className="text-slate-600">{noteText(row, seeGps)}</p>
             {canEdit ? <EditDay row={row} busy={busy} onSave={onSave} /> : null}
           </li>
         ))}
@@ -274,7 +273,7 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
                       <div key={punch.id} className="flex flex-wrap items-center gap-2">
                         <span>{labelOf(punch.kind)} {punch.at}</span>
                         <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-                        {seeGps ? <span className="text-slate-600">Đối chiếu nhà máy: {punch.gpsLabel || "Thiếu vị trí"}{punch.gpsLat != null && punch.gpsLng != null && !(punch.gpsLabel || "").includes("check-in") ? ` · check-in ${punch.gpsLat}, ${punch.gpsLng}` : ""}</span> : null}
+                        {seeGps ? <span className="text-slate-600">{gpsNote(punch)}</span> : null}
                         {canVeto ? (
                           <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
                             {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
@@ -300,7 +299,7 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
               <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{labelOf(punch.kind)} {punch.at}</span>
                 <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-                {seeGps ? <span className="block w-full text-slate-600">Đối chiếu nhà máy: {punch.gpsLabel || "Thiếu vị trí"}{punch.gpsLat != null && punch.gpsLng != null && !(punch.gpsLabel || "").includes("check-in") ? ` · check-in ${punch.gpsLat}, ${punch.gpsLng}` : ""}</span> : null}
+                {seeGps ? <span className="block w-full text-slate-600">{gpsNote(punch)}</span> : null}
                 {canVeto ? (
                   <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
                     {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
@@ -445,6 +444,16 @@ function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payl
       ) : null}
     </div>
   );
+}
+
+function gpsNote(punch: Punch) {
+  if (punch.gpsMeters != null) return `Lệch ${punch.gpsMeters} m`;
+  return punch.gpsLabel || "";
+}
+
+function noteText(row: Row, seeGps: boolean) {
+  const meters = seeGps ? row.punches.map(gpsNote).filter(Boolean).join(" · ") : "";
+  return [row.note, meters].filter(Boolean).join(" · ") || "—";
 }
 
 function labelOf(kind: string) {

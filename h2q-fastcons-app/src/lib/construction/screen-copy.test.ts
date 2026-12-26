@@ -275,8 +275,11 @@ test("tháng chấm công đối chiếu GPS nhà máy với GPS check-in", () =
   assert.match(monthApi, /site_lat/);
   assert.match(monthApi, /lat, lng, accuracy/);
   const month = read("components/manage/MonthClock.tsx");
-  assert.match(month, /gpsLat/);
-  assert.match(month, /nhà máy/);
+  assert.match(month, /gpsMeters/);
+  assert.match(month, /Lệch/);
+  assert.equal(month.includes("Đối chiếu nhà máy"), false);
+  assert.equal(month.includes("check-in"), false);
+  assert.match(month, /row\.note/);
 });
 
 test("tự chấm hỏi xác nhận bằng tên người trước khi ghi công", () => {
