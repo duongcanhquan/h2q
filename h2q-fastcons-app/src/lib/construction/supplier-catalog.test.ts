@@ -41,6 +41,8 @@ test("không có quyền báo giá thì xếp theo tên, không theo giá", () =
 test("lấy toạ độ từ link bản đồ để so khoảng cách nhà máy khách", () => {
   assert.deepEqual(mapPoint("https://maps.google.com/?q=21.0285,105.8542"), { lat: 21.0285, lng: 105.8542 });
   assert.deepEqual(mapPoint("https://www.google.com/maps/@10.7769,106.7009,17z"), { lat: 10.7769, lng: 106.7009 });
+  assert.deepEqual(mapPoint("https://www.google.com/maps/place/Meiko+Electronics/@21.007976,105.6284943,17z/data=!3m1!4b1!4m6!3m5!1s0x313451234dfe13d5:0xfb95a74f910ffe15!8m2!3d21.007976!4d105.6284943"), { lat: 21.007976, lng: 105.6284943 });
+  assert.deepEqual(mapPoint("https://www.google.com/maps/place/Meiko/data=!3d21.007976!4d105.6284943"), { lat: 21.007976, lng: 105.6284943 });
   assert.equal(mapPoint(""), null);
   const near = metersApart({ lat: 21.0285, lng: 105.8542 }, { lat: 21.0286, lng: 105.8543 });
   assert.ok(near != null && near < 50);

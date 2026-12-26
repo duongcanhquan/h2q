@@ -7,7 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import { useGeolocation } from "@/hooks/useGeolocation";
-import { foldSearch } from "@/lib/construction/supplier-catalog";
+import { foldSearch, mapPoint } from "@/lib/construction/supplier-catalog";
 
 const TABS = [
   ["customer", "Khách hàng"],
@@ -84,6 +84,9 @@ export function DirectoryBoard() {
   }, []);
 
   function startEdit(row: Party) {
+    const mapped = row.site_lat != null && row.site_lng != null
+      ? { lat: row.site_lat, lng: row.site_lng }
+      : mapPoint(row.map_url);
     const next = {
       ...empty,
       name: row.name,
@@ -91,8 +94,8 @@ export function DirectoryBoard() {
       tax_code: row.tax_code || "",
       address: row.address || "",
       note: row.note || "",
-      site_lat: row.site_lat == null ? "" : String(row.site_lat),
-      site_lng: row.site_lng == null ? "" : String(row.site_lng),
+      site_lat: mapped ? String(mapped.lat) : "",
+      site_lng: mapped ? String(mapped.lng) : "",
       clock_radius_m: String(row.clock_radius_m || 300),
       map_url: row.map_url || "",
     };
@@ -248,7 +251,11 @@ export function DirectoryBoard() {
               <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => writeForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" disabled={data?.location_ready === false} />
             </div>
             <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => writeForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" disabled={data?.location_ready === false} />
-            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => writeForm({ ...form, map_url: event.target.value })} disabled={data?.location_ready === false} />
+            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => {
+              const map_url = event.target.value;
+              const point = mapPoint(map_url);
+              writeForm(point && !form.site_lat && !form.site_lng ? { ...form, map_url, site_lat: String(point.lat), site_lng: String(point.lng) } : { ...form, map_url });
+            }} disabled={data?.location_ready === false} />
             <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()} disabled={data?.location_ready === false || gpsLoading || saving}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
             {gpsError ? <p className="text-sm text-amber-800">{gpsError}</p> : null}
           </>
@@ -276,7 +283,10 @@ export function DirectoryBoard() {
           {shown.map((row) => {
             const person = "full_name" in row ? row : null;
             const party = "name" in row ? row : null;
-            const located = Boolean(party && party.site_lat != null && party.site_lng != null);
+            const mapped = party && party.site_lat != null && party.site_lng != null
+              ? { lat: party.site_lat, lng: party.site_lng }
+              : mapPoint(party?.map_url);
+            const located = Boolean(mapped);
             const selectable = tab === "customer" && data?.can_write && party;
             const on = Boolean(party && editId === party.id);
             return (
@@ -285,7 +295,7 @@ export function DirectoryBoard() {
                   <button type="button" className="w-full px-4 py-3 text-left" onClick={() => startEdit(party)} aria-pressed={on}>
                     <p className="font-semibold text-slate-950">{party.name}</p>
                     <p className="mt-0.5 text-sm text-slate-600">{(party.note || "").trim() || "Chưa có mô tả"}</p>
-                    <p className="mt-0.5 text-sm text-slate-600">{located ? `${party.address || "Nhà máy"} · ${party.site_lat}, ${party.site_lng} · bán kính ${party.clock_radius_m || 300} m` : party.address || "Chưa cài vị trí nhà máy"}</p>
+                    <p className="mt-0.5 text-sm text-slate-600">{located && mapped ? `${party.address || "Nhà máy"} · ${mapped.lat}, ${mapped.lng} · bán kính ${party.clock_radius_m || 300} m` : party.address || "Chưa cài vị trí nhà máy"}</p>
                     <span className="mt-2 inline-block text-sm font-semibold text-[#9A3412]">{on ? "Đang sửa" : "Chọn để sửa địa chỉ / định vị"}</span>
                   </button>
                 ) : (

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   customerPatchError,
   directoryWriteError,
+  fillFactoryPoint,
   locationSqlHint,
   missingLocation,
   patchCustomerResult,
@@ -68,4 +69,19 @@ test("tọa độ nhà máy phải đủ cặp và nằm trong khoảng", () => 
   assert.equal(customerPatchError({ site_lat: "abc", site_lng: "105" }, { site_lat: null, site_lng: 105 }), "Tọa độ nhà máy không hợp lệ.");
   assert.equal(customerPatchError({ site_lat: "21", site_lng: "" }, { site_lat: 21, site_lng: null }), "Nhập đủ vĩ độ và kinh độ nhà máy.");
   assert.equal(customerPatchError({ site_lat: "", site_lng: "" }, { site_lat: null, site_lng: null }), null);
+});
+
+test("dán link Google Maps thì lấy được toạ độ nhà máy", () => {
+  assert.deepEqual(
+    fillFactoryPoint({ site_lat: null, site_lng: null, map_url: "https://www.google.com/maps/place/Meiko+Electronics/@21.007976,105.6284943,17z" }),
+    { site_lat: 21.007976, site_lng: 105.6284943 },
+  );
+  assert.deepEqual(
+    fillFactoryPoint({ site_lat: 21.02, site_lng: 105.85, map_url: "https://maps.google.com/?q=10.7,106.7" }),
+    { site_lat: 21.02, site_lng: 105.85 },
+  );
+  assert.deepEqual(
+    fillFactoryPoint({ site_lat: null, site_lng: null, map_url: "" }),
+    { site_lat: null, site_lng: null },
+  );
 });

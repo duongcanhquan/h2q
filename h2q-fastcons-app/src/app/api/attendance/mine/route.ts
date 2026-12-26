@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
@@ -53,7 +54,14 @@ export async function GET(request: Request) {
   try {
     const worker = await workerOf(gate.supabase, gate.user.id);
     const today = todayInHoChiMinh();
-    const period = new URL(request.url).searchParams.get("period") || today.slice(0, 7);
+    const url = new URL(request.url);
+    const period = url.searchParams.get("period") || today.slice(0, 7);
+    const wantMonth = url.searchParams.get("month") === "1";
+    if (wantMonth) {
+      return NextResponse.json({
+        month: worker ? await monthOf(gate.supabase, worker.id, period) : [],
+      });
+    }
     const sites = await clockSites(gate.supabase, gate.user.id);
     if (!worker) {
       return NextResponse.json({
@@ -91,7 +99,7 @@ export async function GET(request: Request) {
       day,
       otMinutes: staffOvertimeMinutes(day),
       closed: await monthClosed(gate.supabase, today.slice(0, 7)),
-      month: await monthOf(gate.supabase, worker.id, period),
+      month: [],
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được chấm công.", 400);
@@ -162,8 +170,11 @@ export async function POST(request: Request) {
     const lng = num(body?.lng);
     const accuracy = num(body?.accuracy);
     const lastGps = await previousFix(gate.supabase, prior);
-    const point = customer && customer.site_lat != null && customer.site_lng != null
-      ? { lat: Number(customer.site_lat), lng: Number(customer.site_lng), radius: Number(customer.clock_radius_m) || 300 }
+    const mapped = customer?.site_lat != null && customer?.site_lng != null
+      ? { lat: Number(customer.site_lat), lng: Number(customer.site_lng) }
+      : mapPoint(customer?.map_url);
+    const point = mapped
+      ? { lat: mapped.lat, lng: mapped.lng, radius: Number(customer?.clock_radius_m) || 300 }
       : null;
     const mark = gpsMark({
       lat,
@@ -357,6 +368,7 @@ type ClockSite = {
   site_lat: number | null;
   site_lng: number | null;
   clock_radius_m: number;
+  map_url: string | null;
 };
 
 type ClockCustomerRow = {
@@ -365,6 +377,7 @@ type ClockCustomerRow = {
   site_lat?: number | null;
   site_lng?: number | null;
   clock_radius_m?: number | null;
+  map_url?: string | null;
 };
 
 async function clockSites(supabase: Db, userId: string): Promise<ClockSite[]> {
@@ -386,10 +399,13 @@ async function clockSites(supabase: Db, userId: string): Promise<ClockSite[]> {
   const ids = grouped.map((row) => row.id).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   let locations = new Map<string, ClockCustomerRow>();
   if (ids.length) {
-    const found = await gpsWriter(supabase).from("customers").select("id, name, site_lat, site_lng, clock_radius_m").in("id", ids);
-    const plainCustomers = found.error && missingLocation(found.error.message)
-      ? await gpsWriter(supabase).from("customers").select("id, name").in("id", ids)
+    const found = await gpsWriter(supabase).from("customers").select("id, name, site_lat, site_lng, clock_radius_m, map_url").in("id", ids);
+    const withGps = found.error && /map_url|schema cache|column/i.test(found.error.message)
+      ? await gpsWriter(supabase).from("customers").select("id, name, site_lat, site_lng, clock_radius_m").in("id", ids)
       : found;
+    const plainCustomers = withGps.error && missingLocation(withGps.error.message)
+      ? await gpsWriter(supabase).from("customers").select("id, name").in("id", ids)
+      : withGps;
     if (!plainCustomers.error) {
       locations = new Map(((plainCustomers.data || []) as ClockCustomerRow[]).map((row) => [row.id, row]));
     }
@@ -404,6 +420,7 @@ async function clockSites(supabase: Db, userId: string): Promise<ClockSite[]> {
       site_lat: loc?.site_lat == null ? null : Number(loc.site_lat),
       site_lng: loc?.site_lng == null ? null : Number(loc.site_lng),
       clock_radius_m: Number(loc?.clock_radius_m) || 300,
+      map_url: loc?.map_url || null,
     };
   });
 }
@@ -439,6 +456,7 @@ async function clockTarget(
       site_lat: site.site_lat,
       site_lng: site.site_lng,
       clock_radius_m: site.clock_radius_m,
+      map_url: site.map_url,
     },
   };
 }

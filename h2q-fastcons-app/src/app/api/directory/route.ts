@@ -3,6 +3,7 @@ import {
   coord,
   customerPatchError,
   directoryWriteError,
+  fillFactoryPoint,
   locationSqlHint,
   missingCustomerTable,
   missingLocation,
@@ -28,14 +29,19 @@ function radiusOf(value: unknown) {
 }
 
 function customerPatch(body: Record<string, unknown> | null) {
+  const point = fillFactoryPoint({
+    site_lat: coord(body?.site_lat, "lat"),
+    site_lng: coord(body?.site_lng, "lng"),
+    map_url: text(body?.map_url),
+  });
   return {
     name: String(body?.name || "").trim(),
     phone: text(body?.phone),
     tax_code: text(body?.tax_code),
     address: text(body?.address),
     note: text(body?.note),
-    site_lat: coord(body?.site_lat, "lat"),
-    site_lng: coord(body?.site_lng, "lng"),
+    site_lat: point.site_lat,
+    site_lng: point.site_lng,
     clock_radius_m: radiusOf(body?.clock_radius_m),
     map_url: text(body?.map_url),
   };

@@ -60,6 +60,7 @@ export function mapPoint(value: string | null | undefined): MapPoint | null {
   const patterns = [
     /[?&]q=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i,
     /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /[?&]ll=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i,
     /(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
   ];

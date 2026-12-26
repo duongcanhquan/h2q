@@ -39,7 +39,7 @@ test("thanh điện thoại có nút chấm công", () => {
   assert.match(shell, /PHONE_TABS[\s\S]*href: "\/attendance"/);
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /clockAction/);
-  assert.equal(mine.includes("Tăng ca vào"), true);
+  assert.equal(mine.includes("Tăng ca"), true);
   assert.match(mine, /Chọn khách hàng/);
   assert.equal(mine.includes("Chọn nhà máy"), false);
   assert.equal(mine.includes("<select"), false);
@@ -112,6 +112,28 @@ test("điện thoại bấm chọn, không dùng ô sổ khó", () => {
   assert.match(catalog, /Sửa nhà/);
 });
 
+test("tháng của tôi chỉ tải khi bấm nút", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /Tháng của tôi/);
+  assert.match(mine, /showMonth/);
+  assert.match(mine, /month=1/);
+  assert.equal(mine.includes("/api/attendance/mine?period="), false);
+  const mineApi = read("app/api/attendance/mine/route.ts");
+  assert.match(mineApi, /searchParams.get\("month"\) === "1"/);
+  assert.match(mineApi, /if \(wantMonth\)/);
+});
+
+test("màn chấm công điện thoại chữ to, nút to, ít chữ", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /min-h-20/);
+  assert.match(mine, /text-2xl/);
+  assert.match(mine, /text-5xl/);
+  assert.equal(mine.includes("Giờ hiện tại"), false);
+  assert.equal(mine.includes("Sẵn sàng chấm"), false);
+  assert.match(mine, /monthBusy/);
+  assert.match(mine, /Đang tải/);
+});
+
 test("nửa ca hiện ghi chú, tháng của tôi và nút chấm đúng công", () => {
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /Ghi chú tan ca/);
@@ -158,6 +180,8 @@ test("kho dữ liệu cài vị trí nhà máy khách để so điểm danh và 
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /site_lat/);
   assert.match(catalog, /Cách nhà máy/);
+  assert.match(directory, /mapPoint/);
+  assert.match(api, /fillFactoryPoint/);
 });
 
 test("điện thoại nút to, chấm công theo khách hàng, tháng chốt thì khóa", () => {
@@ -273,7 +297,11 @@ test("tháng chấm công đối chiếu GPS nhà máy với GPS check-in", () =
   const monthApi = read("app/api/attendance/month/route.ts");
   assert.match(monthApi, /gpsMark/);
   assert.match(monthApi, /site_lat/);
+  assert.match(monthApi, /map_url/);
   assert.match(monthApi, /lat, lng, accuracy/);
+  const mineApi = read("app/api/attendance/mine/route.ts");
+  assert.match(mineApi, /map_url/);
+  assert.match(mineApi, /mapPoint/);
   const month = read("components/manage/MonthClock.tsx");
   assert.match(month, /gpsMeters/);
   assert.match(month, /Lệch/);

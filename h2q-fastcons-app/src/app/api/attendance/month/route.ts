@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { gpsCheckText, gpsMark, hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import type { Db } from "@/lib/data/field";
 import { workShift } from "@/lib/construction/rules";
-import { foldSearch } from "@/lib/construction/supplier-catalog";
+import { foldSearch, mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser } from "@/lib/data/field";
 import { loadAccess, requirePeopleDesk } from "@/lib/data/people";
 
@@ -80,11 +80,17 @@ export async function GET(request: Request) {
       const gps = await gate.supabase.from("staff_punch_gps").select("punch_id, lat, lng, accuracy, flag, meters, label").in("punch_id", punchRows.map((row) => row.id));
       if (gps.error && !missingSql(gps.error.message)) return jsonError(gps.error.message, 400);
       gpsOf = new Map(((gps.data || []) as { punch_id: string; lat: number | null; lng: number | null; flag: string; meters: number | null; accuracy: number | null; label: string }[]).map((row) => [row.punch_id, row]));
-      const located = await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m");
-      if (!located.error) {
-        for (const row of (located.data || []) as { id: string; name: string; site_lat?: number | null; site_lng?: number | null; clock_radius_m?: number | null }[]) {
-          if (row.site_lat == null || row.site_lng == null) continue;
-          const point = { lat: Number(row.site_lat), lng: Number(row.site_lng), radius: Number(row.clock_radius_m) || 300 };
+      const located = await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m, map_url");
+      const locatedPlain = located.error && /map_url|schema cache|column/i.test(located.error.message)
+        ? await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m")
+        : located;
+      if (!locatedPlain.error) {
+        for (const row of (locatedPlain.data || []) as { id: string; name: string; site_lat?: number | null; site_lng?: number | null; clock_radius_m?: number | null; map_url?: string | null }[]) {
+          const mapped = row.site_lat != null && row.site_lng != null
+            ? { lat: Number(row.site_lat), lng: Number(row.site_lng) }
+            : mapPoint(row.map_url);
+          if (!mapped) continue;
+          const point = { lat: mapped.lat, lng: mapped.lng, radius: Number(row.clock_radius_m) || 300 };
           factoryOf.set(row.id, point);
           factoryByName.set(row.name.trim().toLocaleLowerCase("vi"), point);
         }

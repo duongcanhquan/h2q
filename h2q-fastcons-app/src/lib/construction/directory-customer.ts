@@ -1,3 +1,5 @@
+import { mapPoint } from "./supplier-catalog.ts";
+
 const LOCATION_SQL = "20261225101000_run_customer_location.sql";
 
 export function missingLocation(message: string) {
@@ -53,6 +55,15 @@ export function customerPatchError(
   if ((latText && patch.site_lat == null) || (lngText && patch.site_lng == null)) return "Tọa độ nhà máy không hợp lệ.";
   if ((patch.site_lat == null) !== (patch.site_lng == null)) return "Nhập đủ vĩ độ và kinh độ nhà máy.";
   return null;
+}
+
+export function fillFactoryPoint(input: { site_lat: number | null; site_lng: number | null; map_url?: string | null }) {
+  if (input.site_lat != null && input.site_lng != null) {
+    return { site_lat: input.site_lat, site_lng: input.site_lng };
+  }
+  const point = mapPoint(input.map_url);
+  if (!point) return { site_lat: input.site_lat, site_lng: input.site_lng };
+  return { site_lat: point.lat, site_lng: point.lng };
 }
 
 export function coord(value: unknown, kind: "lat" | "lng") {
