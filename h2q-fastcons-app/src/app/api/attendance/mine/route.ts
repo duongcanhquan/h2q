@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clockCustomers, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
+import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
@@ -182,7 +182,11 @@ export async function POST(request: Request) {
       accuracy,
       meters: mark.meters,
       flag: mark.flag,
-      label: mark.label,
+      label: gpsCheckText({
+        label: mark.label,
+        factory: point,
+        punch: lat != null && lng != null ? { lat, lng } : null,
+      }),
     });
     try {
       await syncAttendance(gpsWriter(gate.supabase), gate.user.id, worker.id, projectId, today);

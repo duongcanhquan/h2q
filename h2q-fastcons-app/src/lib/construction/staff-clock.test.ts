@@ -5,6 +5,7 @@ import {
   clockCheer,
   clockCustomers,
   clockNowHoChiMinh,
+  gpsCheckText,
   gpsMark,
   hideGps,
   monthSummary,
@@ -292,6 +293,52 @@ test("định vị theo điểm nhà máy khách: trong bán kính là khớp, n
   });
   assert.equal(outside.flag, "lech");
   assert.ok((outside.meters || 0) > 300);
+});
+
+test("GPS yếu vẫn đối chiếu check-in với nhà máy, không nuốt khoảng cách", () => {
+  const inside = gpsMark({
+    lat: 21.0286,
+    lng: 105.8543,
+    accuracy: 350,
+    ring: null,
+    point: { lat: 21.0285, lng: 105.8542, radius: 300 },
+  });
+  assert.equal(inside.flag, "khop");
+  assert.ok((inside.meters || 0) > 0);
+  assert.match(inside.label, /Khớp/);
+  assert.match(inside.label, /cách nhà máy/);
+  assert.match(inside.label, /GPS yếu/);
+  const outside = gpsMark({
+    lat: 21.04,
+    lng: 105.8542,
+    accuracy: 350,
+    ring: null,
+    point: { lat: 21.0285, lng: 105.8542, radius: 300 },
+  });
+  assert.equal(outside.flag, "lech");
+  assert.match(outside.label, /Lệch/);
+  assert.match(outside.label, /GPS yếu/);
+});
+
+test("chưa cài vị trí nhà máy thì báo rõ, không chỉ ghi GPS yếu", () => {
+  const missing = gpsMark({
+    lat: 21.0286,
+    lng: 105.8543,
+    accuracy: 350,
+    ring: null,
+    point: null,
+  });
+  assert.match(missing.label, /Chưa cài vị trí nhà máy/);
+});
+
+test("nhãn kiểm tra hiện toạ độ nhà máy và toạ độ check-in", () => {
+  const text = gpsCheckText({
+    label: "Khớp vùng · cách nhà máy 14 m · GPS yếu",
+    factory: { lat: 21.0285, lng: 105.8542 },
+    punch: { lat: 21.0286, lng: 105.8543 },
+  });
+  assert.match(text, /nhà máy 21\.0285, 105\.8542/);
+  assert.match(text, /check-in 21\.0286, 105\.8543/);
 });
 
 test("câu xác nhận chấm công gọi đúng tên người, không dùng chữ bạn", () => {

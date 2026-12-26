@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
+import { gpsCheckText, gpsMark, hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import type { Db } from "@/lib/data/field";
 import { workShift } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { geofenceRing, jsonError, requireUser } from "@/lib/data/field";
 import { loadAccess, requirePeopleDesk } from "@/lib/data/people";
 
 export const runtime = "nodejs";
@@ -34,15 +34,18 @@ export async function GET(request: Request) {
     const from = `${period}-01`;
     const to = monthEnd(period);
     const [punches, stamps, workers, projects, closed] = await Promise.all([
-      gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false }),
+      gate.supabase.from("staff_punches").select("id, worker_id, project_id, customer_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false }),
       gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lt("work_date", to),
       gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id"),
-      gate.supabase.from("projects").select("id, code, name, customer, customer_id"),
+      gate.supabase.from("projects").select("id, code, name, customer, customer_id, geofence"),
       gate.supabase.from("attendance_closes").select("period, closed_at").eq("period", period).maybeSingle(),
     ]);
-    const punchFirst = punches.error && /note|schema cache|column/i.test(punches.error.message)
-      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
+    const punchNoted = punches.error && /customer_id|note|schema cache|column/i.test(punches.error.message)
+      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
       : punches;
+    const punchFirst = punchNoted.error && /note|schema cache|column/i.test(punchNoted.error.message)
+      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
+      : punchNoted;
     if (punchFirst.error && missingSql(punchFirst.error.message)) return jsonError("Chưa chạy file SQL chấm nhân viên trên Supabase.", 400);
     if (punchFirst.error) return jsonError(punchFirst.error.message, 400);
     const stampPack = stamps.error && missingSql(stamps.error.message)
@@ -51,27 +54,41 @@ export async function GET(request: Request) {
     if (stampPack.error && missingSql(stampPack.error.message)) return jsonError("Chưa chạy file SQL chấm nhân viên trên Supabase.", 400);
     if (stampPack.error) return jsonError(stampPack.error.message, 400);
     if (workers.error) return jsonError(workers.error.message, 400);
-    const projectRows = projects.error && /customer_id|customer|schema cache|column/i.test(projects.error.message)
-      ? await gate.supabase.from("projects").select("id, code, name, customer")
+    const projectRows = projects.error && /geofence|customer_id|customer|schema cache|column/i.test(projects.error.message)
+      ? await gate.supabase.from("projects").select("id, code, name, customer, customer_id")
       : projects;
-    const projectPlain = projectRows.error && /customer|schema cache|column/i.test(projectRows.error.message)
-      ? await gate.supabase.from("projects").select("id, code, name")
+    const projectNamed = projectRows.error && /customer_id|customer|schema cache|column/i.test(projectRows.error.message)
+      ? await gate.supabase.from("projects").select("id, code, name, customer")
       : projectRows;
+    const projectPlain = projectNamed.error && /customer|schema cache|column/i.test(projectNamed.error.message)
+      ? await gate.supabase.from("projects").select("id, code, name")
+      : projectNamed;
     if (projectPlain.error) return jsonError(projectPlain.error.message, 400);
     const names = new Map(((workers.data || []) as { id: string; full_name: string; role_title: string | null; kind?: string | null; profile_id: string | null }[]).map((row) => [row.id, row]));
-    const sites = new Map(((projectPlain.data || []) as { id: string; code: string; name: string; customer?: string | null; customer_id?: string | null }[]).map((row) => [row.id, row]));
+    const sites = new Map(((projectPlain.data || []) as { id: string; code: string; name: string; customer?: string | null; customer_id?: string | null; geofence?: unknown }[]).map((row) => [row.id, row]));
     const customers = [...new Map([...sites.values()].map((row) => {
       const name = (row.customer || "").trim() || row.name;
       const id = row.customer_id || name;
       return [id, { id, name }];
     })).values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
-    const punchRows = (punchFirst.data || []) as { id: string; worker_id: string; project_id: string; work_date: string; kind: string; clock_hm: string; review_status: string; note?: string | null }[];
+    const punchRows = (punchFirst.data || []) as { id: string; worker_id: string; project_id: string; customer_id?: string | null; work_date: string; kind: string; clock_hm: string; review_status: string; note?: string | null }[];
     const stampRows = (stampPack.data || []) as { id: string; worker_id: string; project_id: string; work_date: string; status: string; start_time: string | null; end_time: string | null; review_status?: string | null; source?: string | null; shift_kind?: string | null; note?: string | null; admin_edit?: boolean | null }[];
-    let gpsOf = new Map<string, { flag: string; meters: number | null; accuracy: number | null; label: string }>();
+    let gpsOf = new Map<string, { lat: number | null; lng: number | null; flag: string; meters: number | null; accuracy: number | null; label: string }>();
+    const factoryOf = new Map<string, { lat: number; lng: number; radius: number }>();
+    const factoryByName = new Map<string, { lat: number; lng: number; radius: number }>();
     if (seeGps && punchRows.length) {
-      const gps = await gate.supabase.from("staff_punch_gps").select("punch_id, flag, meters, accuracy, label").in("punch_id", punchRows.map((row) => row.id));
+      const gps = await gate.supabase.from("staff_punch_gps").select("punch_id, lat, lng, accuracy, flag, meters, label").in("punch_id", punchRows.map((row) => row.id));
       if (gps.error && !missingSql(gps.error.message)) return jsonError(gps.error.message, 400);
-      gpsOf = new Map(((gps.data || []) as { punch_id: string; flag: string; meters: number | null; accuracy: number | null; label: string }[]).map((row) => [row.punch_id, row]));
+      gpsOf = new Map(((gps.data || []) as { punch_id: string; lat: number | null; lng: number | null; flag: string; meters: number | null; accuracy: number | null; label: string }[]).map((row) => [row.punch_id, row]));
+      const located = await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m");
+      if (!located.error) {
+        for (const row of (located.data || []) as { id: string; name: string; site_lat?: number | null; site_lng?: number | null; clock_radius_m?: number | null }[]) {
+          if (row.site_lat == null || row.site_lng == null) continue;
+          const point = { lat: Number(row.site_lat), lng: Number(row.site_lng), radius: Number(row.clock_radius_m) || 300 };
+          factoryOf.set(row.id, point);
+          factoryByName.set(row.name.trim().toLocaleLowerCase("vi"), point);
+        }
+      }
     }
     const staffDays = new Map<string, typeof punchRows>();
     for (const row of punchRows) {
@@ -90,15 +107,39 @@ export async function GET(request: Request) {
       const customerName = (site?.customer || "").trim() || site?.name || "";
       const punchesOut = rows.map((row) => {
         const gps = gpsOf.get(row.id);
+        const site = sites.get(row.project_id);
+        const factory = (row.customer_id && factoryOf.get(row.customer_id))
+          || (site?.customer_id && factoryOf.get(site.customer_id))
+          || factoryByName.get(((site?.customer || "").trim() || site?.name || "").toLocaleLowerCase("vi"))
+          || null;
+        const punchLat = gps?.lat == null ? null : Number(gps.lat);
+        const punchLng = gps?.lng == null ? null : Number(gps.lng);
+        const mark = gps
+          ? gpsMark({
+            lat: punchLat,
+            lng: punchLng,
+            accuracy: gps.accuracy == null ? null : Number(gps.accuracy),
+            ring: geofenceRing(site?.geofence as never),
+            point: factory,
+          })
+          : null;
         return hideGps({
           id: row.id,
           kind: row.kind,
           at: String(row.clock_hm).slice(0, 5),
           review: row.review_status,
-          gpsFlag: gps?.flag || "",
-          gpsMeters: gps?.meters ?? null,
+          gpsFlag: mark?.flag || gps?.flag || "",
+          gpsMeters: mark?.meters ?? gps?.meters ?? null,
           gpsAccuracy: gps?.accuracy ?? null,
-          gpsLabel: gps?.label || "",
+          gpsLat: punchLat,
+          gpsLng: punchLng,
+          gpsLabel: mark
+            ? gpsCheckText({
+              label: mark.label,
+              factory,
+              punch: punchLat != null && punchLng != null ? { lat: punchLat, lng: punchLng } : null,
+            })
+            : gps?.label || "",
         }, seeGps);
       });
       const review = rows.some((row) => row.review_status === "phu_quyet") && rows.every((row) => row.review_status === "phu_quyet" || !reviewCounts(row.review_status))

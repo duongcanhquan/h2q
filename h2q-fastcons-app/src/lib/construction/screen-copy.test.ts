@@ -269,6 +269,16 @@ test("tổng kết tháng lấy ngày công theo trạng thái đã tính lại"
   assert.match(workerApi.slice(getAt, postAt), /shiftCredit/);
 });
 
+test("tháng chấm công đối chiếu GPS nhà máy với GPS check-in", () => {
+  const monthApi = read("app/api/attendance/month/route.ts");
+  assert.match(monthApi, /gpsMark/);
+  assert.match(monthApi, /site_lat/);
+  assert.match(monthApi, /lat, lng, accuracy/);
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /gpsLat/);
+  assert.match(month, /nhà máy/);
+});
+
 test("tự chấm hỏi xác nhận bằng tên người trước khi ghi công", () => {
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /clockCheer/);
