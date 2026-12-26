@@ -58,8 +58,11 @@ export function DirectoryBoard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const { capture, loading: gpsLoading, error: gpsError } = useGeolocation();
   const formRef = useRef<HTMLFormElement>(null);
+  const valuesRef = useRef(empty);
+  const editIdRef = useRef("");
 
   async function reload(force = false) {
     const response = await getJson("/api/directory", force);
@@ -69,6 +72,11 @@ export function DirectoryBoard() {
   }
 
   useEffect(() => {
+    valuesRef.current = form;
+    editIdRef.current = editId;
+  }, [form, editId]);
+
+  useEffect(() => {
     const t = window.setTimeout(() => {
       reload().catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được kho dữ liệu.")).finally(() => setLoading(false));
     }, 0);
@@ -76,8 +84,7 @@ export function DirectoryBoard() {
   }, []);
 
   function startEdit(row: Party) {
-    setEditId(row.id);
-    setForm({
+    const next = {
       ...empty,
       name: row.name,
       phone: row.phone || "",
@@ -88,40 +95,105 @@ export function DirectoryBoard() {
       site_lng: row.site_lng == null ? "" : String(row.site_lng),
       clock_radius_m: String(row.clock_radius_m || 300),
       map_url: row.map_url || "",
-    });
+    };
+    setEditId(row.id);
+    editIdRef.current = row.id;
+    writeForm(next);
     setError("");
+    setNotice("");
     window.setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  }
+
+  function writeForm(next: typeof empty) {
+    valuesRef.current = next;
+    setForm(next);
+  }
+
+  async function persistCustomer(nextForm: typeof empty, id: string) {
+    const editing = tab === "customer" && Boolean(id);
+    const response = await fetch("/api/directory", {
+      method: editing ? "PATCH" : "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: tab, id, ...nextForm }),
+    });
+    const body = (await response.json().catch(() => ({}))) as { message?: string; customer?: Party };
+    if (!response.ok) throw new ApiError(body.message || "Không lưu được.", response.status);
+    if (editing && nextForm.site_lat && nextForm.site_lng && (body.customer?.site_lat == null || body.customer?.site_lng == null)) {
+      throw new ApiError("Chưa lưu được vị trí nhà máy.", 400);
+    }
+    if (body.customer?.id) {
+      setData((current) => current ? {
+        ...current,
+        customers: current.customers.map((row) => row.id === body.customer?.id ? { ...row, ...body.customer } : row),
+      } : current);
+    }
+    invalidate("/api/directory");
+    await reload(true);
+    return body.customer || null;
   }
 
   async function pinHere() {
     const fix = await capture(true);
     if (!fix) return;
-    setForm((current) => ({
+    const current = valuesRef.current;
+    const next = {
       ...current,
       site_lat: String(fix.lat),
       site_lng: String(fix.lng),
       map_url: current.map_url || `https://maps.google.com/?q=${fix.lat},${fix.lng}`,
-    }));
+    };
+    writeForm(next);
+    const id = editIdRef.current;
+    if (tab !== "customer" || !id || !next.name.trim()) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await persistCustomer(next, id);
+      writeForm(next);
+      setNotice("Đã lưu vị trí nhà máy.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không lưu được vị trí nhà máy.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (gpsLoading) {
+      setError("Đang lấy vị trí. Đợi xong rồi lưu.");
+      return;
+    }
     setSaving(true);
     setError("");
+    setNotice("");
     try {
-      const editing = tab === "customer" && Boolean(editId);
-      const response = await fetch("/api/directory", {
-        method: editing ? "PATCH" : "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: tab, id: editId, ...form }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) throw new ApiError(body.message || "Không lưu được.", response.status);
-      setForm(empty);
+      const nextForm = valuesRef.current;
+      const id = editIdRef.current;
+      const editing = tab === "customer" && Boolean(id);
+      const saved = await persistCustomer(nextForm, id);
+      if (editing && saved) {
+        startEdit({
+          id,
+          name: saved.name || nextForm.name,
+          phone: saved.phone ?? (nextForm.phone || null),
+          tax_code: saved.tax_code ?? (nextForm.tax_code || null),
+          address: saved.address ?? (nextForm.address || null),
+          note: saved.note ?? (nextForm.note || null),
+          site_lat: saved.site_lat ?? null,
+          site_lng: saved.site_lng ?? null,
+          clock_radius_m: saved.clock_radius_m ?? (Number(nextForm.clock_radius_m) || 300),
+          map_url: saved.map_url ?? (nextForm.map_url || null),
+        });
+        setError("");
+        setNotice(saved.site_lat != null && saved.site_lng != null ? "Đã lưu vị trí nhà máy." : "Đã lưu khách hàng.");
+        return;
+      }
+      writeForm(empty);
       setEditId("");
-      invalidate("/api/directory");
-      await reload(true);
+      setNotice(nextForm.site_lat && nextForm.site_lng ? "Đã lưu vị trí nhà máy." : "Đã lưu.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không lưu được.");
     } finally {
@@ -146,10 +218,11 @@ export function DirectoryBoard() {
   return (
     <div className="space-y-4">
       {error ? <ErrorBanner message={error} /> : null}
+      {notice ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">{notice}</p> : null}
       {data?.sql ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{data.sql}</p> : null}
       <div role="tablist" className="desk-tabs">
         {TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setEditId(""); setForm(empty); setQuery(""); }} className={tab === id ? "is-on" : ""}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setEditId(""); editIdRef.current = ""; writeForm(empty); setQuery(""); }} className={tab === id ? "is-on" : ""}>
             {label}
           </button>
         ))}
@@ -160,39 +233,39 @@ export function DirectoryBoard() {
         {tab === "customer" ? (
           <p className="text-sm text-slate-600">{editId ? "Đang sửa khách hàng đã chọn. Bổ sung địa chỉ và định vị nhà máy rồi lưu." : "Chọn khách hàng cũ trong danh sách để sửa, hoặc nhập form này để thêm mới."}</p>
         ) : null}
-        <input className="field text-sm" placeholder="Tên" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
-        <input className="field text-sm" placeholder="Mô tả" value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
-        <input className="field text-sm" placeholder="Điện thoại" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+        <input className="field text-sm" placeholder="Tên" value={form.name} onChange={(event) => writeForm({ ...form, name: event.target.value })} required />
+        <input className="field text-sm" placeholder="Mô tả" value={form.note} onChange={(event) => writeForm({ ...form, note: event.target.value })} />
+        <input className="field text-sm" placeholder="Điện thoại" value={form.phone} onChange={(event) => writeForm({ ...form, phone: event.target.value })} />
         {tab === "customer" || tab === "contractor" || tab === "supplier" ? (
-          <input className="field text-sm" placeholder="Mã số thuế" value={form.tax_code} onChange={(event) => setForm({ ...form, tax_code: event.target.value })} />
+          <input className="field text-sm" placeholder="Mã số thuế" value={form.tax_code} onChange={(event) => writeForm({ ...form, tax_code: event.target.value })} />
         ) : null}
         {tab === "customer" ? (
           <>
             <p className="field-label">Vị trí nhà máy</p>
-            <input className="field text-sm" placeholder="Địa chỉ" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+            <input className="field text-sm" placeholder="Địa chỉ" value={form.address} onChange={(event) => writeForm({ ...form, address: event.target.value })} />
             <div className="grid grid-cols-2 gap-2">
-              <input className="field text-sm" placeholder="Vĩ độ" inputMode="decimal" value={form.site_lat} onChange={(event) => setForm({ ...form, site_lat: event.target.value })} aria-label="Vĩ độ nhà máy" disabled={data?.location_ready === false} />
-              <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => setForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" disabled={data?.location_ready === false} />
+              <input className="field text-sm" placeholder="Vĩ độ" inputMode="decimal" value={form.site_lat} onChange={(event) => writeForm({ ...form, site_lat: event.target.value })} aria-label="Vĩ độ nhà máy" disabled={data?.location_ready === false} />
+              <input className="field text-sm" placeholder="Kinh độ" inputMode="decimal" value={form.site_lng} onChange={(event) => writeForm({ ...form, site_lng: event.target.value })} aria-label="Kinh độ nhà máy" disabled={data?.location_ready === false} />
             </div>
-            <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => setForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" disabled={data?.location_ready === false} />
-            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => setForm({ ...form, map_url: event.target.value })} disabled={data?.location_ready === false} />
-            <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()} disabled={data?.location_ready === false}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
+            <input className="field text-sm" placeholder="Bán kính chấm công (m)" inputMode="numeric" value={form.clock_radius_m} onChange={(event) => writeForm({ ...form, clock_radius_m: event.target.value })} aria-label="Bán kính chấm công" disabled={data?.location_ready === false} />
+            <input className="field text-sm" placeholder="Link bản đồ" value={form.map_url} onChange={(event) => writeForm({ ...form, map_url: event.target.value })} disabled={data?.location_ready === false} />
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => void pinHere()} disabled={data?.location_ready === false || gpsLoading || saving}>{gpsLoading ? "Đang lấy vị trí…" : "Lấy vị trí hiện tại"}</button>
             {gpsError ? <p className="text-sm text-amber-800">{gpsError}</p> : null}
           </>
         ) : null}
-        {tab === "supplier" ? <input className="field text-sm" placeholder="Ngành hàng" value={form.trade} onChange={(event) => setForm({ ...form, trade: event.target.value })} /> : null}
-        {tab === "worker" ? <input className="field text-sm" placeholder="Việc làm" value={form.role_title} onChange={(event) => setForm({ ...form, role_title: event.target.value })} /> : null}
+        {tab === "supplier" ? <input className="field text-sm" placeholder="Ngành hàng" value={form.trade} onChange={(event) => writeForm({ ...form, trade: event.target.value })} /> : null}
+        {tab === "worker" ? <input className="field text-sm" placeholder="Việc làm" value={form.role_title} onChange={(event) => writeForm({ ...form, role_title: event.target.value })} /> : null}
         {tab === "engineer" ? (
           <LookupField
             label="Tài khoản đăng nhập"
             placeholder="Gõ tên tài khoản"
             text={(data?.accounts || []).find((account) => account.id === form.profile_id)?.full_name || (data?.accounts || []).find((account) => account.id === form.profile_id)?.email || ""}
             options={(data?.accounts || []).map((account) => ({ id: account.id, label: account.full_name || account.email || "Không tên", hint: account.email || "" }))}
-            onPick={(option) => setForm({ ...form, profile_id: option.id })}
+            onPick={(option) => writeForm({ ...form, profile_id: option.id })}
           />
         ) : null}
-        <button type="submit" disabled={saving} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : editId ? "Lưu khách hàng" : "Thêm vào kho"}</button>
-        {editId ? <button type="button" className="btn btn-secondary text-sm" onClick={() => { setEditId(""); setForm(empty); }}>Hủy sửa</button> : null}
+        <button type="submit" disabled={saving || gpsLoading} className="btn btn-primary text-sm">{saving ? "Đang lưu…" : gpsLoading ? "Đang lấy vị trí…" : editId ? "Lưu khách hàng" : "Thêm vào kho"}</button>
+        {editId ? <button type="button" className="btn btn-secondary text-sm" onClick={() => { setEditId(""); editIdRef.current = ""; writeForm(empty); }}>Hủy sửa</button> : null}
       </form> : null}
       <div className="order-1 space-y-2 xl:order-2">
         {tab === "customer" ? (

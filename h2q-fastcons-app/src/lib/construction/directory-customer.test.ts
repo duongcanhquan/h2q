@@ -6,6 +6,7 @@ import {
   locationSqlHint,
   missingLocation,
   patchCustomerResult,
+  savedLocationResult,
   wantsLocation,
 } from "./directory-customer.ts";
 
@@ -14,6 +15,7 @@ test("thiếu cột vị trí thì nhận ra để báo chạy SQL nhà máy kh�
   assert.equal(missingLocation("Could not find the 'map_url' column of 'customers' in the schema cache"), true);
   assert.equal(missingLocation("permission denied for table customers"), false);
   assert.equal(missingLocation("relation customers does not exist"), false);
+  assert.equal(missingLocation("column workers.kind does not exist"), false);
 });
 
 test("lưu GPS khi chưa có cột thì đòi file vị trí khách, không bảo vẫn sửa được", () => {
@@ -36,6 +38,30 @@ test("sửa khách: không thấy dòng thì báo không thấy, dòng có mà k
   assert.equal(patchCustomerResult({ id: "c1", found: false, updatedIds: [] }), "Không thấy khách hàng.");
   assert.match(patchCustomerResult({ id: "c1", found: true, updatedIds: [] }) || "", /20261225101000_run_customer_location\.sql/);
   assert.equal(patchCustomerResult({ id: "c1", found: true, updatedIds: ["c1"] }), null);
+});
+
+test("gửi toạ độ nhà máy mà dòng lưu vẫn trống thì báo chưa lưu được", () => {
+  assert.equal(
+    savedLocationResult(
+      { site_lat: 21.02, site_lng: 105.85 },
+      { site_lat: null, site_lng: null },
+    ),
+    "Chưa lưu được vị trí nhà máy.",
+  );
+  assert.equal(
+    savedLocationResult(
+      { site_lat: 21.02, site_lng: 105.85 },
+      { site_lat: 21.02, site_lng: 105.85 },
+    ),
+    null,
+  );
+  assert.equal(
+    savedLocationResult(
+      { site_lat: null, site_lng: null },
+      { site_lat: null, site_lng: null },
+    ),
+    null,
+  );
 });
 
 test("tọa độ nhà máy phải đủ cặp và nằm trong khoảng", () => {

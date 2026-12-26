@@ -145,10 +145,15 @@ test("kho dữ liệu cài vị trí nhà máy khách để so điểm danh và 
   assert.match(directory, /clock_radius_m/);
   assert.match(directory, /Chọn để sửa địa chỉ/);
   assert.match(directory, /Tìm khách hàng cũ/);
+  assert.match(directory, /gpsLoading/);
+  assert.match(directory, /disabled=\{saving \|\| gpsLoading\}/);
   const api = read("app/api/directory/route.ts");
   assert.match(api, /site_lat/);
   assert.match(api, /PATCH/);
   assert.match(api, /locationSqlHint/);
+  assert.match(api, /missingLocation\(customers\.error\.message\)/);
+  assert.equal(/customers\.error && \(missingLocation[\s\S]{0,80}schema cache\|column/.test(api), false);
+  assert.match(directory, /Đã lưu vị trí nhà máy/);
   assert.equal(read("lib/construction/directory-customer.ts").includes("Vẫn sửa được"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /site_lat/);

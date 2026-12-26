@@ -2,7 +2,24 @@ type Hit = { at: number; status: number; body: unknown };
 
 const memory = new Map<string, Hit>();
 const flights = new Map<string, { id: number; promise: Promise<{ ok: boolean; status: number; body: unknown }> }>();
+const generations = new Map<string, number>();
 let flightSeq = 0;
+
+function generationOf(url: string) {
+  return generations.get(url) || 0;
+}
+
+function bump(url: string) {
+  generations.set(url, generationOf(url) + 1);
+}
+
+function dropFlights(match: (key: string) => boolean) {
+  for (const key of [...flights.keys()]) {
+    if (!match(key)) continue;
+    bump(key);
+    flights.delete(key);
+  }
+}
 
 /** A hit younger than this is shown as-is. Older hits still paint immediately, then refresh behind the screen. */
 const FRESH_MS = 90_000;
@@ -59,6 +76,7 @@ export function peek(url: string) {
 
 export function clearDiskCache(store?: { removeItem(key: string): void }) {
   memory.clear();
+  dropFlights(() => true);
   flights.clear();
   if (typeof window !== "undefined") window.clearTimeout(persistTimer);
   const target = store || (typeof sessionStorage === "undefined" ? null : sessionStorage);
@@ -72,11 +90,15 @@ export function clearDiskCache(store?: { removeItem(key: string): void }) {
 export function invalidate(url?: string) {
   if (!url) {
     memory.clear();
+    dropFlights(() => true);
     return;
   }
+  const match = (key: string) => key === url || key.startsWith(`${url}?`) || key.startsWith(`${url}/`);
   for (const key of memory.keys()) {
-    if (key === url || key.startsWith(`${url}?`) || key.startsWith(`${url}/`)) memory.delete(key);
+    if (match(key)) memory.delete(key);
   }
+  dropFlights(match);
+  bump(url);
 }
 
 /** Invalidate only the families touched by a mutation — avoid wiping unrelated caches. */
@@ -120,14 +142,19 @@ export function invalidateAfterMutation(path: string) {
   }
 }
 
-function load(url: string) {
+function load(url: string, fresh = false) {
   const pending = flights.get(url);
-  if (pending) return pending.promise;
+  if (pending && !fresh) return pending.promise;
+  if (pending && fresh) {
+    bump(url);
+    flights.delete(url);
+  }
+  const gen = generationOf(url);
   const id = ++flightSeq;
   const job = (async () => {
     const response = await fetch(url, { credentials: "include" });
     const body = (await response.json().catch(() => ({}))) as unknown;
-    if (response.ok) remember(url, response.status, body);
+    if (response.ok && generationOf(url) === gen) remember(url, response.status, body);
     return { ok: response.ok, status: response.status, body };
   })().finally(() => {
     const current = flights.get(url);
@@ -148,7 +175,7 @@ export async function getJson(url: string, force = false) {
       return pack(hit);
     }
   }
-  return load(url);
+  return load(url, force);
 }
 
 export function warm(url: string) {

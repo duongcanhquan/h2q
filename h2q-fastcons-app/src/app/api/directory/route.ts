@@ -7,6 +7,7 @@ import {
   missingCustomerTable,
   missingLocation,
   patchCustomerResult,
+  savedLocationResult,
   wantsLocation,
 } from "@/lib/construction/directory-customer";
 import { jsonError } from "@/lib/data/field";
@@ -63,7 +64,7 @@ export async function GET() {
   const suppliers = suppliersNoted.error && /note|column|schema cache/i.test(suppliersNoted.error.message)
     ? await supabase.from("suppliers").select("id, name, phone, tax_code, trade").order("name")
     : suppliersNoted;
-  const locationMissing = Boolean(customers.error && (missingLocation(customers.error.message) || /schema cache|column/i.test(customers.error.message)));
+  const locationMissing = Boolean(customers.error && missingLocation(customers.error.message));
   const customerRows = locationMissing
     ? await supabase.from("customers").select("id, name, phone, tax_code, address, note").order("name")
     : customers;
@@ -112,7 +113,10 @@ export async function POST(request: Request) {
     const patch = customerPatch(body);
     const patchError = customerPatchError(body, patch);
     if (patchError) return jsonError(patchError, 400);
-    let inserted = await supabase.from("customers").insert(patch).select("id").single();
+    let inserted = await supabase.from("customers").insert(patch).select("id, name, phone, tax_code, address, note, site_lat, site_lng, clock_radius_m, map_url").single() as {
+      data: unknown;
+      error: { message: string } | null;
+    };
     if (inserted.error && missingLocation(inserted.error.message)) {
       if (wantsLocation(patch)) {
         return jsonError("Chưa chạy file SQL vị trí nhà máy khách trên Supabase. Dán file 20261225101000_run_customer_location.sql rồi lưu lại toạ độ.", 400);
@@ -123,12 +127,15 @@ export async function POST(request: Request) {
         tax_code: tax,
         address: text(body?.address),
         note: text(body?.note),
-      }).select("id").single();
+      }).select("id, name, phone, tax_code, address, note").single();
     }
     if (inserted.error) {
       return jsonError(directoryWriteError(inserted.error.message), 400);
     }
-    return NextResponse.json({ id: (inserted.data as { id: string }).id });
+    const saved = inserted.data as { id: string; site_lat?: number | null; site_lng?: number | null };
+    const lost = savedLocationResult(patch, saved);
+    if (lost) return jsonError(lost, 400);
+    return NextResponse.json({ id: saved.id, customer: saved });
   }
   if (kind === "contractor") {
     const existing = await supabase.from("subcontractors").select("name");
@@ -214,7 +221,10 @@ export async function PATCH(request: Request) {
   }
   if (!found) return jsonError("Không thấy khách hàng.", 400);
 
-  let updated = await gate.supabase.from("customers").update(patch).eq("id", id).select("id");
+  let updated = await gate.supabase.from("customers").update(patch).eq("id", id).select("id, name, phone, tax_code, address, note, site_lat, site_lng, clock_radius_m, map_url") as {
+    data: unknown;
+    error: { message: string } | null;
+  };
   if (updated.error && missingLocation(updated.error.message)) {
     if (wantsLocation(patch)) {
       return jsonError("Chưa chạy file SQL vị trí nhà máy khách trên Supabase. Dán file 20261225101000_run_customer_location.sql rồi lưu lại toạ độ.", 400);
@@ -225,14 +235,17 @@ export async function PATCH(request: Request) {
       tax_code: patch.tax_code,
       address: patch.address,
       note: patch.note,
-    }).eq("id", id).select("id");
+    }).eq("id", id).select("id, name, phone, tax_code, address, note");
   }
   if (updated.error) return jsonError(directoryWriteError(updated.error.message), 400);
+  const savedRows = (updated.data || []) as { id: string; name?: string; phone?: string | null; tax_code?: string | null; address?: string | null; note?: string | null; site_lat?: number | null; site_lng?: number | null; clock_radius_m?: number | null; map_url?: string | null }[];
   const blocked = patchCustomerResult({
     id,
     found,
-    updatedIds: ((updated.data || []) as { id: string }[]).map((row) => row.id),
+    updatedIds: savedRows.map((row) => row.id),
   });
   if (blocked) return jsonError(blocked, 400);
-  return NextResponse.json({ id });
+  const lost = savedLocationResult(patch, savedRows[0] || null);
+  if (lost) return jsonError(lost, 400);
+  return NextResponse.json({ id, customer: savedRows[0] || { id } });
 }

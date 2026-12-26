@@ -24,7 +24,7 @@ export async function GET() {
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, site_address").order("name"),
       gate.supabase.from("suppliers").select("id, name, tax_code, phone, trade, note, address, area, map_url").order("name"),
     ]);
-    const customersPlain = customers.error && /site_lat|site_lng|clock_radius_m|map_url|schema cache|column/i.test(customers.error.message)
+    const customersPlain = customers.error && /site_lat|site_lng|clock_radius_m|map_url/i.test(customers.error.message)
       ? await gate.supabase.from("customers").select("id, name, address, phone").order("name")
       : customers;
     const projects = projectsFirst.error && /customer_id|schema cache|column/i.test(projectsFirst.error.message)

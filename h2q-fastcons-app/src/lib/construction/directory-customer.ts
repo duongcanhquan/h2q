@@ -35,6 +35,15 @@ export function patchCustomerResult(input: { id: string; found: boolean; updated
   return null;
 }
 
+export function savedLocationResult(
+  patch: { site_lat: number | null; site_lng: number | null },
+  saved: { site_lat?: number | null; site_lng?: number | null } | null,
+) {
+  if (patch.site_lat == null || patch.site_lng == null) return null;
+  if (saved?.site_lat == null || saved?.site_lng == null) return "Chưa lưu được vị trí nhà máy.";
+  return null;
+}
+
 export function customerPatchError(
   body: { site_lat?: unknown; site_lng?: unknown } | null,
   patch: { site_lat: number | null; site_lng: number | null },
