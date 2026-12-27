@@ -127,9 +127,10 @@ export function staffPay(profile: PayProfile, month: PayMonth, setup: PaySetup):
   if (!profile.contractType) return empty;
 
   const days = setup.standardDays > 0 ? setup.standardDays : 26;
-  const paid = month.workDays + month.paidLeaveDays;
-  const workRatio = ratio(month.workDays, days);
-  const paidRatio = Math.min(1, ratio(paid, days));
+  const fixed = profile.khoi === "quan_tri";
+  const paid = fixed ? days : month.workDays + month.paidLeaveDays;
+  const workRatio = fixed ? 1 : ratio(month.workDays, days);
+  const paidRatio = fixed ? 1 : Math.min(1, ratio(paid, days));
   const k = Number.isFinite(month.kpiK) ? month.kpiK : 1;
   const policy = profile.otPolicy || setup.otPolicy;
   const rate = factors(setup, policy);
@@ -144,14 +145,14 @@ export function staffPay(profile: PayProfile, month: PayMonth, setup: PaySetup):
   if (profile.contractType === "OFFICIAL") {
     base = money(profile.p1 * paidRatio);
     meal = money(Math.min(profile.meal, setup.mealCap) * workRatio);
-    const fieldDays = profile.camp ? 0 : month.fieldDays + (setup.fieldOnExtra ? month.extraDaysNormal + month.extraDaysWeekend + month.extraDaysHoliday : 0);
-    field = money(profile.camp ? 0 : profile.fieldDaily * fieldDays);
+    const fieldDays = profile.camp || fixed ? 0 : month.fieldDays + (setup.fieldOnExtra ? month.extraDaysNormal + month.extraDaysWeekend + month.extraDaysHoliday : 0);
+    field = money(profile.camp || fixed ? 0 : profile.fieldDaily * fieldDays);
     phone = money((profile.phone + profile.responsibility) * workRatio);
     p3 = money(profile.p3 * workRatio * k);
   } else if (profile.contractType === "PROBATION") {
     base = money(profile.probationSalary * paidRatio);
   } else {
-    base = money(profile.dailyRate * month.workDays);
+    base = money(profile.dailyRate * (fixed ? days : month.workDays));
   }
 
   const holidayPay = policy === "STATUTORY" ? dRate * month.extraDaysHoliday : 0;
@@ -166,10 +167,10 @@ export function staffPay(profile: PayProfile, month: PayMonth, setup: PaySetup):
     + month.otHolidayHrs * rate.hl
   );
   const night = hRate * month.nightHrs * rate.night;
-  const overtime = money(extraDays + extraHours + night);
+  const overtime = fixed ? 0 : money(extraDays + extraHours + night);
   const fullHour = hRate * (month.otWeekdayHrs + month.otWeekendHrs + month.otHolidayHrs);
   const fullDay = dRate * (month.extraDaysNormal + month.extraDaysWeekend + month.extraDaysHoliday);
-  const otTaxFree = policy === "NORMAL" ? 0 : money(Math.max(0, overtime - fullHour - fullDay));
+  const otTaxFree = fixed || policy === "NORMAL" ? 0 : money(Math.max(0, overtime - fullHour - fullDay));
 
   const bonus = money(month.bonus);
   const gross = money(base + meal + field + phone + p3 + overtime + bonus);
@@ -189,7 +190,7 @@ export function staffPay(profile: PayProfile, month: PayMonth, setup: PaySetup):
   const cut = money(month.deduction + month.advance);
   const net = Math.max(0, gross - bhxhWorker - tax - cut);
   return {
-    dayUnits: month.workDays,
+    dayUnits: fixed ? days : month.workDays,
     base,
     meal,
     field,

@@ -114,6 +114,23 @@ test("P1 dưới sàn BHXH thì đóng trên sàn", () => {
   assert.equal(slip.bhxhCompany, Math.round(0.215 * 5_310_000));
 });
 
+test("khối quản trị nhận đủ lương tháng dù không có ngày công", () => {
+  const setup = { ...defaultPaySetup(), standardDays: 26 };
+  const slip = staffPay(
+    { ...official, khoi: "quan_tri", fieldDaily: 150_000 },
+    { ...fullMonth, workDays: 0, paidLeaveDays: 0, fieldDays: 10, extraDaysWeekend: 2, otWeekdayHrs: 8, nightHrs: 1 },
+    setup,
+  );
+  assert.equal(slip.missing, false);
+  assert.equal(slip.base, 6_500_000);
+  assert.equal(slip.meal, 1_200_000);
+  assert.equal(slip.phone, 500_000);
+  assert.equal(slip.p3, 5_050_000);
+  assert.equal(slip.field, 0);
+  assert.equal(slip.overtime, 0);
+  assert.equal(slip.gross, 13_250_000);
+});
+
 test("công nhân chưa gắn thời vụ vẫn ra lương theo công thức cũ", () => {
   const terms: PayTerms = { payKind: "thang", basePay: 26_000_000, standardDays: 26, otWeekday: 1.5, otWeekend: 2 };
   const slip = payrollFor(terms, [

@@ -230,7 +230,8 @@ export function UserGuide() {
             <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>. Kế toán không sửa giấy hiện trường.</li>
             <li>Admin hiện trường mở <b>Hồ sơ vào cổng</b>. Bấm <b>Lấy người và máy đang gắn</b> để điền danh sách. Chụp ảnh, tải ảnh hoặc tải file scan. Tab <b>Theo ngày</b> lấy hạng mục và người có mặt, rồi ghi xe trong ngày. Thiếu giấy không chặn chạy việc.</li>
             <li>Mở <b>Cài đặt lương</b> để sửa ngày công chuẩn, ca, làm thêm, BHXH, thuế và ngày lễ. Mặc định theo luật.</li>
-            <li>Lương nhân viên tính theo hồ sơ 3P sau khi chốt chấm công. Công nhân chưa gắn thời vụ giữ công thức tháng hoặc ngày cũ. Chỉ giờ làm thêm đã duyệt mới vào lương.</li>
+            <li>Hồ sơ và lương xếp theo Khối quản trị, Khối kỹ thuật, Khối văn phòng, Khối công nhân. Bấm một dòng để mở cửa sổ sửa hồ sơ hoặc xem lương tháng.</li>
+            <li>Khối quản trị nhận lương cố định, không tính chấm công. Lương nhân viên khác tính theo hồ sơ 3P sau khi chốt chấm công. Công nhân chưa gắn thời vụ giữ công thức tháng hoặc ngày cũ. Chỉ giờ làm thêm đã duyệt mới vào lương.</li>
             <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
           </ol>
         </article>

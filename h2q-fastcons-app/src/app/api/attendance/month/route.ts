@@ -8,6 +8,7 @@ import { geofenceRing, jsonError, readPages, requireUser } from "@/lib/data/fiel
 import { loadAccess, requirePeopleDesk } from "@/lib/data/people";
 import { loadPaySetup } from "@/lib/data/pay";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
+import { isKhoi, resolveKhoi } from "@/lib/construction/khoi";
 
 export const runtime = "nodejs";
 
@@ -257,7 +258,7 @@ export async function GET(request: Request) {
     })));
     const staffPeople = ((workers.data || []) as { id: string; full_name: string; kind?: string | null; profile_id: string | null }[])
       .filter((row) => row.profile_id || row.kind !== "nhan_cong")
-      .map((row) => ({ id: row.id, name: row.full_name, khoi: khoiOf.get(row.id) || "" }));
+      .map((row) => ({ id: row.id, name: row.full_name, khoi: resolveKhoi({ khoi: khoiOf.get(row.id), kind: row.kind, profileId: row.profile_id }) }));
     const staffDayRows = staff.filter((row) => reviewCounts(row.review === "mot_phan" ? "dong_y" : row.review)).map((row) => ({
       workerId: row.worker_id || "",
       date: row.work_date || "",
@@ -448,7 +449,7 @@ async function closeMonth(body: Record<string, unknown>) {
   if (!terms.error && !workers.error) {
     const khoiOf = new Map(((terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
     const missing = ((workers.data || []) as { id: string; profile_id: string | null; kind?: string | null }[])
-      .filter((row) => row.profile_id && row.kind !== "nhan_cong" && !khoiOf.get(row.id));
+      .filter((row) => row.profile_id && row.kind !== "nhan_cong" && !isKhoi(khoiOf.get(row.id)));
     if (missing.length) return jsonError("Còn người chưa chọn khối. Không chốt tháng.", 400);
   }
   const saved = await gate.supabase.from("attendance_closes").upsert({

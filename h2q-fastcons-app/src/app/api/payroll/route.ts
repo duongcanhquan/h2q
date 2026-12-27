@@ -10,6 +10,7 @@ import { claimHours, creditUnits, extraDayUnits, nightMinutes, paidLeaveOf, spli
 import { loadPaySetup } from "@/lib/data/pay";
 import { weekdayOf } from "@/lib/construction/staff-clock";
 import { canLockPayroll, canRunPayroll } from "@/lib/construction/duties";
+import { isFixedPay, isKhoi, resolveKhoi } from "@/lib/construction/khoi";
 import { canEditPersonPapers, canSeePayrollSafety, inferPaperKind, isPersonPaperKind, keepPaperFile, paperKindLabel, pickPaperForKind } from "@/lib/construction/papers";
 import { payDaysFromAttendance, shiftCredit } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh, workShift } from "@/lib/construction/rules";
@@ -219,11 +220,12 @@ export async function GET(request: Request) {
     const otWeekendHrs = approved.filter((row) => weekdayOf(String(row.work_date).slice(0, 10)) === 0 && !holidaySet.has(String(row.work_date).slice(0, 10))).reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
     const otHolidayHrs = approved.filter((row) => holidaySet.has(String(row.work_date).slice(0, 10))).reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
     const nightHrs = approved.reduce((sum, row) => sum + nightMinutes(String(row.time_from || "").slice(0, 5), String(row.time_to || "").slice(0, 5)) / 60, 0);
-    const fieldDays = monthIn?.field_days != null ? Number(monthIn.field_days) : file?.khoi === "ky_thuat" && !file.use_camp ? days.reduce((sum, row) => sum + creditUnits(row.status), 0) : 0;
-    const paidLeave = paidLeaveOf(monthIn ? monthIn.paid_leave_days : null, [...holidaySet].filter((day) => !days.some((row) => row.date === day && row.status !== "Vắng")).length);
+    const khoi = resolveKhoi({ khoi: file?.khoi, kind: worker.kind, profileId: worker.profile_id });
+    const fieldDays = isFixedPay(khoi) ? 0 : monthIn?.field_days != null ? Number(monthIn.field_days) : khoi === "ky_thuat" && !file?.use_camp ? days.reduce((sum, row) => sum + creditUnits(row.status), 0) : 0;
+    const paidLeave = isFixedPay(khoi) ? 0 : paidLeaveOf(monthIn ? monthIn.paid_leave_days : null, [...holidaySet].filter((day) => !days.some((row) => row.date === day && row.status !== "Vắng")).length);
     const profile: PayProfile = {
       contractType: contract,
-      khoi: file?.khoi || "",
+      khoi,
       p1: Number(file?.p1_base) || 0,
       meal: Number(file?.p2_meal) || 0,
       fieldDaily: Number(file?.p2_field_daily) || 0,
@@ -271,7 +273,7 @@ export async function GET(request: Request) {
       kind: worker.kind || "",
       profileId: worker.profile_id || "",
       ...pay,
-      khoi: file?.khoi || "",
+      khoi,
       contractType: contract,
       probationEnd: file?.probation_end || "",
       p1: Number(file?.p1_base) || 0,
@@ -432,7 +434,7 @@ export async function POST(request: Request) {
       if (base < 0 || days < 1 || days > 31 || weekday < 0 || weekday > 5 || weekend < 0 || weekend > 5) {
         return jsonError("Lương, ngày công chuẩn hoặc hệ số tăng ca chưa hợp lệ.", 400);
       }
-      const khoi = body.khoi === "van_phong" || body.khoi === "ky_thuat" ? body.khoi : null;
+      const khoi = body.khoi === "quan_tri" || body.khoi === "ky_thuat" || body.khoi === "van_phong" || body.khoi === "cong_nhan" ? body.khoi : isKhoi(String(body.khoi || "")) ? String(body.khoi) : null;
       const contract = body.contract_type === "OFFICIAL" || body.contract_type === "PROBATION" || body.contract_type === "SEASONAL" ? body.contract_type : null;
       const row = {
         worker_id: workerId,

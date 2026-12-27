@@ -47,6 +47,16 @@ test("tổng kết một dòng một người kể cả người chưa chấm", 
   assert.equal(rows[0]?.missingDays, 0);
 });
 
+test("khối quản trị không bị nhắc thiếu khối và không tính thiếu chấm", () => {
+  const rows = staffMonthSummary({
+    people: [{ id: "a", name: "An", khoi: "quan_tri" }],
+    days: [{ workerId: "a", date: "2026-12-26", status: "Vắng", sunday: false, saturday: true, missing: true }],
+    claims: [],
+  });
+  assert.equal(rows[0]?.missingKhoi, false);
+  assert.equal(rows[0]?.missingDays, 0);
+});
+
 test("cuối tháng lấy đúng ngày cuối, không lấy ngày 31", () => {
   assert.equal(monthEnd("2026-02"), "2026-02-28");
   assert.equal(monthEnd("2026-12"), "2026-12-31");

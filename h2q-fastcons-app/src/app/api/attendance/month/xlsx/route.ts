@@ -6,6 +6,7 @@ import { monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
 import { staffDayFromPunches } from "@/lib/construction/staff-clock";
 import { loadPaySetup } from "@/lib/data/pay";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
+import { khoiLabel, resolveKhoi } from "@/lib/construction/khoi";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   const khoiOf = new Map(((terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
   const people = ((workers.data || []) as { id: string; full_name: string; kind?: string | null; profile_id: string | null }[])
     .filter((row) => row.kind !== "nhan_cong" || row.profile_id)
-    .map((row) => ({ id: row.id, name: row.full_name, khoi: khoiOf.get(row.id) || "" }));
+    .map((row) => ({ id: row.id, name: row.full_name, khoi: resolveKhoi({ khoi: khoiOf.get(row.id), kind: row.kind, profileId: row.profile_id }) }));
   const grouped = new Map<string, { kind: string; at: string; review: string }[]>();
   for (const row of (punches.data || []) as { worker_id: string; work_date: string; kind: string; clock_hm: string; review_status: string }[]) {
     const key = `${row.worker_id}|${String(row.work_date).slice(0, 10)}`;
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(summary.map((row) => ({
     "Họ tên": row.name,
-    Khối: row.khoi === "van_phong" ? "Văn phòng" : row.khoi === "ky_thuat" ? "Kỹ thuật" : "Chưa chọn",
+    Khối: khoiLabel(row.khoi),
     Công: row.workDays,
     "Nửa công": row.halfDays,
     "Sáng thứ 7": row.saturday,

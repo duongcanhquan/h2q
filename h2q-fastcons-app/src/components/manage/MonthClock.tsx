@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { DeskTabs } from "@/components/ui/DeskTabs";
+import { groupPeople, isFixedPay, khoiLabel } from "@/lib/construction/khoi";
 
 type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsLat?: number | null; gpsLng?: number | null };
 type Row = {
@@ -216,43 +217,52 @@ export function MonthClock() {
 }
 
 function StaffSummaryTable({ rows }: { rows: StaffSum[] }) {
+  const [picked, setPicked] = useState("");
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên trong tháng này.</p>;
+  const groups = groupPeople(rows);
+  const person = rows.find((row) => row.id === picked) || null;
   return (
-    <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-            <th className="px-3 py-2">Người</th>
-            <th className="px-3 py-2">Khối</th>
-            <th className="px-3 py-2">Công</th>
-            <th className="px-3 py-2">Nửa công</th>
-            <th className="px-3 py-2">Thứ 7</th>
-            <th className="px-3 py-2">Chủ nhật</th>
-            <th className="px-3 py-2">Nghỉ bù</th>
-            <th className="px-3 py-2">Làm thêm</th>
-            <th className="px-3 py-2">Ngày thêm</th>
-            <th className="px-3 py-2">Chờ duyệt</th>
-            <th className="px-3 py-2">Thiếu chấm</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b border-slate-100">
-              <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.name}{row.missingKhoi ? " · thiếu khối" : ""}</td>
-              <td className="px-3 py-2" data-label="Khối">{row.khoi === "van_phong" ? "Văn phòng" : row.khoi === "ky_thuat" ? "Kỹ thuật" : "Chưa chọn"}</td>
-              <td className="px-3 py-2" data-label="Công">{row.workDays}</td>
-              <td className="px-3 py-2" data-label="Nửa công">{row.halfDays}</td>
-              <td className="px-3 py-2" data-label="Thứ 7">{row.saturday}</td>
-              <td className="px-3 py-2" data-label="Chủ nhật">{row.sunday}</td>
-              <td className="px-3 py-2" data-label="Nghỉ bù">{row.restDays}</td>
-              <td className="px-3 py-2" data-label="Làm thêm">{row.otHours}</td>
-              <td className="px-3 py-2" data-label="Ngày thêm">{row.extraDays}</td>
-              <td className="px-3 py-2" data-label="Chờ duyệt">{row.pendingHours}</td>
-              <td className="px-3 py-2" data-label="Thiếu chấm">{row.missingDays}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-3">
+      {groups.map((group) => (
+        <section key={group.id || "none"} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <h2 className="border-b border-slate-100 px-3 py-2 text-sm font-semibold text-[#9A3412]">{group.label} · {group.people.length}</h2>
+          <ul>
+            {group.people.map((row) => (
+              <li key={row.id} className="border-b border-slate-100 last:border-0">
+                <button type="button" className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => setPicked(row.id)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-slate-950">{row.name}{row.missingKhoi ? " · thiếu khối" : ""}</span>
+                    <span className="block text-xs text-slate-500">{isFixedPay(row.khoi) ? "Lương cố định" : `${row.workDays} công`}{row.missingDays ? ` · thiếu ${row.missingDays}` : ""}{row.pendingHours ? ` · chờ ${row.pendingHours} giờ` : ""}</span>
+                  </span>
+                  <span className="text-xs font-semibold text-[#9A3412]">Mở</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {person ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={person.name} onClick={() => setPicked("")}>
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title">{person.name}</h2>
+              <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setPicked("")}>Đóng</button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              <p data-label="Khối">Khối <b>{khoiLabel(person.khoi)}</b></p>
+              <p data-label="Công">Công <b>{isFixedPay(person.khoi) ? "Lương cố định" : person.workDays}</b></p>
+              <p data-label="Nửa công">Nửa công <b>{person.halfDays}</b></p>
+              <p data-label="Thứ 7">Thứ 7 <b>{person.saturday}</b></p>
+              <p data-label="Chủ nhật">Chủ nhật <b>{person.sunday}</b></p>
+              <p data-label="Nghỉ bù">Nghỉ bù <b>{person.restDays}</b></p>
+              <p data-label="Làm thêm">Làm thêm <b>{person.otHours}</b></p>
+              <p data-label="Ngày thêm">Ngày thêm <b>{person.extraDays}</b></p>
+              <p data-label="Chờ duyệt">Chờ duyệt <b>{person.pendingHours}</b></p>
+              <p data-label="Thiếu chấm">Thiếu chấm <b>{person.missingDays}</b></p>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

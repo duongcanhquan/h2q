@@ -1,3 +1,5 @@
+import { isFixedPay, isKhoi } from "./khoi.ts";
+
 export function monthEnd(period: string) {
   const [year, mon] = period.split("-").map(Number);
   return new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
@@ -82,8 +84,8 @@ export function staffMonthSummary(input: {
       extraDays: extraNormal + extra.extraWeekend + extra.extraHoliday,
       pendingHours,
       missing: days.filter((row) => row.status !== "Vắng" && row.status !== "Có mặt" && row.status !== "Nửa ngày").length,
-      missingDays: days.filter((row) => row.missing).length,
-      missingKhoi: !person.khoi,
+      missingDays: isFixedPay(person.khoi) ? 0 : days.filter((row) => row.missing).length,
+      missingKhoi: !isKhoi(person.khoi),
     };
   });
 }

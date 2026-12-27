@@ -364,14 +364,23 @@ test("cài đặt lương chia tab Ca Công Làm thêm BHXH Thuế Lễ", () => 
   assert.match(shell, /\/pay-setup/);
 });
 
-test("lương đi từng bước 1 đến 6", () => {
+test("hồ sơ và lương hiện danh sách theo khối, mở cửa sổ để sửa", () => {
   const people = read("components/manage/PeopleBoard.tsx");
-  assert.match(people, /Bước 1/);
-  assert.match(people, /Bước 2/);
-  assert.match(people, /Bước 3/);
-  assert.match(people, /Bước 4/);
-  assert.match(people, /Bước 5/);
-  assert.match(people, /Bước 6/);
+  assert.match(people, /Khối quản trị|khoiLabel|groupPeople/);
+  assert.match(people, /Khối kỹ thuật|ky_thuat/);
+  assert.match(people, /Khối văn phòng|van_phong/);
+  assert.match(people, /Khối công nhân|cong_nhan/);
+  assert.match(people, /quan_tri/);
+  assert.match(people, /role="dialog"/);
+  assert.match(people, /Tính lương/);
+  assert.match(people, /Chốt lương/);
+  assert.match(people, /Ghi lương vào sổ cái/);
+  assert.equal(people.includes("Bước 1"), false);
+  assert.equal(people.includes("xl:grid-cols-[minmax(14rem,0.7fr)_minmax(0,1.3fr)]"), false);
+  const payroll = read("app/api/payroll/route.ts");
+  assert.match(payroll, /quan_tri/);
+  assert.match(payroll, /cong_nhan/);
+  assert.match(payroll, /isKhoi|resolveKhoi/);
 });
 
 test("tổng kết tháng nhân viên một dòng một người và tải Excel", () => {
@@ -494,8 +503,9 @@ test("lương, quỹ, chốt tháng và điện thoại không còn lỗi đã r
   assert.match(payments, /\.in\("measurement_id", measurementIds\)/);
   assert.match(payments, /\.in\("scope_change_id", scopeChangeIds\)/);
   const people = read("components/manage/PeopleBoard.tsx");
-  assert.match(people, /data-label="Phép"/);
-  assert.match(people, /key=\{`\$\{prefix\}-\$\{period\}-\$\{row\.id\}`\}/);
+  assert.match(people, /Phép/);
+  assert.match(people, /Lưu tháng/);
+  assert.match(people, /pay-\$\{person\.id\}|prefix\}-leave-\$\{person\.id\}/);
   const monthUi = read("components/manage/MonthClock.tsx");
   assert.match(monthUi, /data-label="Công"/);
   const site = read("components/report/SiteDay.tsx");
@@ -544,6 +554,15 @@ test("truy vấn chấm công, cổng và sổ nhà cung cấp không xếp hàn
   assert.match(shell, /\/api\/payroll\?period=/);
   const pay = read("lib/data/pay.ts");
   assert.match(pay, /setupMemo/);
+});
+
+test("cài đặt lương và tổng kết tháng thu gọn thành danh sách, mở rộng khi bấm", () => {
+  const setup = read("components/manage/PaySetupBoard.tsx");
+  assert.match(setup, /role="dialog"/);
+  assert.match(setup, /Giờ vào chuẩn/);
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /khoiLabel|Khối quản trị/);
+  assert.match(month, /role="dialog"/);
 });
 
 test("nhãn ô và đề mục dùng màu cam đậm", () => {
