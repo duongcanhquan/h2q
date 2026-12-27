@@ -8,6 +8,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Row = { id: string; code: string; title: string; amount: number; status: string; score: number | null; review: string | null; supplier_name: string; project_code: string };
 type Rating = { supplier_id: string; supplier_name: string; average: number; count: number };
@@ -70,7 +71,7 @@ export function QuoteBoard() {
     if (status === "Accepted" && !extra.score) return setError("Chọn điểm từ 1 đến 5.");
     if (status === "Rejected" && !extra.review?.trim()) return setError("Ghi lý do loại.");
     const ask = status === "Accepted" ? "Chọn báo giá này?" : status === "Rejected" ? "Loại báo giá này?" : "Gửi báo giá này để so sánh?";
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask))) return;
     setError("");
     const res = await fetch("/api/registers/quotes", {
       method: "PATCH",

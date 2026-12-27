@@ -7,6 +7,7 @@ import { getJson } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { dayBars, taskSplit, valueProgress } from "@/lib/construction/chart-series";
 import { DayColumns, SplitMeter } from "@/components/ui/charts";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Line = { task: string; note: string };
 type Day = { date: string; lines: Line[]; issues: string[]; labour?: number };
@@ -71,7 +72,7 @@ export function ProjectReport({ code }: { code: string }) {
   }
 
   async function finish() {
-    if (!window.confirm("Báo cáo công trình này đã kết thúc?")) return;
+    if (!(await askConfirm("Báo cáo công trình này đã kết thúc?"))) return;
     setBusy(true);
     setError("");
     const response = await fetch(`/api/projects/${encodeURIComponent(code)}/run`, {

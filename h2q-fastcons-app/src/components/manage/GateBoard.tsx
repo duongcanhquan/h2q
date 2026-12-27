@@ -16,6 +16,7 @@ import { fileOpenHref } from "@/lib/storage/href";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Spinner } from "@/components/ui/Spinner";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string };
 type Track = { kind: string; status: string };
@@ -223,7 +224,7 @@ export function GateBoard() {
               <div key={person.id} className="mt-4 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold text-slate-950">{person.name}</h3>
-                  {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (window.confirm(`Bỏ ${person.name} khỏi danh sách vào cổng?`)) void send({ kind: "gate_person_remove", worker_id: person.id }, "Đã bỏ người khỏi danh sách."); }}>Bỏ khỏi danh sách</button> : null}
+                  {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => { if (await askConfirm(`Bỏ ${person.name} khỏi danh sách vào cổng?`)) void send({ kind: "gate_person_remove", worker_id: person.id }, "Đã bỏ người khỏi danh sách."); }}>Bỏ khỏi danh sách</button> : null}
                 </div>
                 {papersOf(person.id).map((paper) => (
                   <PaperRow
@@ -233,7 +234,7 @@ export function GateBoard() {
                     busy={busy}
                     folder="cong-nhan"
                     onFile={(url) => void send({ kind: "person_paper_file", id: paper.id, file_url: url }, "Đã lưu ảnh giấy.")}
-                    onRemove={() => { if (window.confirm("Xóa giấy này?")) void send({ kind: "person_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
+                    onRemove={async () => { if (await askConfirm("Xóa giấy này?")) void send({ kind: "person_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
                   />
                 ))}
                 {canEditPerson ? (
@@ -267,7 +268,7 @@ export function GateBoard() {
               <div key={machine.id} className="mt-4 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold text-slate-950">{machine.code} · {machine.name}</h3>
-                  {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (window.confirm(`Bỏ ${machine.name} khỏi danh sách vào cổng?`)) void send({ kind: "gate_machine_remove", equipment_id: machine.id }, "Đã bỏ máy khỏi danh sách."); }}>Bỏ khỏi danh sách</button> : null}
+                  {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => { if (await askConfirm(`Bỏ ${machine.name} khỏi danh sách vào cổng?`)) void send({ kind: "gate_machine_remove", equipment_id: machine.id }, "Đã bỏ máy khỏi danh sách."); }}>Bỏ khỏi danh sách</button> : null}
                 </div>
                 {papersOf(machine.id).map((paper) => (
                   <PaperRow
@@ -277,7 +278,7 @@ export function GateBoard() {
                     busy={busy}
                     folder="cong-trinh"
                     onFile={(url) => void send({ kind: "machine_paper_file", id: paper.id, file_url: url }, "Đã lưu ảnh giấy.")}
-                    onRemove={() => { if (window.confirm("Xóa giấy này?")) void send({ kind: "machine_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
+                    onRemove={async () => { if (await askConfirm("Xóa giấy này?")) void send({ kind: "machine_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
                   />
                 ))}
                 {canEditGate ? (
@@ -315,7 +316,7 @@ export function GateBoard() {
                 busy={busy}
                 folder="cong-trinh"
                 onFile={(url) => void send({ kind: "project_paper_file", id: paper.id, file_url: url }, "Đã lưu ảnh giấy.")}
-                onRemove={() => { if (window.confirm("Xóa giấy này?")) void send({ kind: "project_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
+                onRemove={async () => { if (await askConfirm("Xóa giấy này?")) void send({ kind: "project_paper_remove", id: paper.id }, "Đã xóa giấy."); }}
               />
             ))}
             {canEditGate ? (
@@ -363,7 +364,7 @@ export function GateBoard() {
             {dayVehicles.map((vehicle) => (
               <div key={vehicle.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{vehicle.code} · {vehicle.name}</span>
-                {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (window.confirm(`Bỏ ${vehicle.name} khỏi ngày này?`)) void send({ kind: "day_vehicle_remove", id: vehicle.id }, "Đã bỏ xe."); }}>Bỏ xe</button> : null}
+                {canEditGate ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => { if (await askConfirm(`Bỏ ${vehicle.name} khỏi ngày này?`)) void send({ kind: "day_vehicle_remove", id: vehicle.id }, "Đã bỏ xe."); }}>Bỏ xe</button> : null}
               </div>
             ))}
             {canEditGate ? (

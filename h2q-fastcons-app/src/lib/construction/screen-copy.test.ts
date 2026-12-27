@@ -40,10 +40,10 @@ test("thanh điện thoại có nút chấm công", () => {
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /clockAction/);
   assert.equal(mine.includes("Tăng ca"), false);
-  assert.match(mine, /Xin làm thêm/);
-  assert.match(mine, /Xin sửa ngày/);
+  assert.match(mine, /Đăng ký làm thêm/);
+  assert.match(mine, /Yêu cầu sửa đổi/);
   assert.match(mine, /Yêu cầu của tôi/);
-  assert.match(mine, /Chọn khách hàng/);
+  assert.match(mine, /Địa điểm làm việc/);
   assert.equal(mine.includes("Chọn nhà máy"), false);
   assert.equal(mine.includes("<select"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
@@ -57,7 +57,7 @@ test("thanh điện thoại có nút chấm công", () => {
 
 test("điện thoại chọn xong thì thu danh sách, còn nút đổi", () => {
   const mine = read("components/manage/MineClock.tsx");
-  assert.match(mine, /Đổi khách hàng/);
+  assert.match(mine, /Đổi địa điểm/);
   assert.equal(mine.includes("Đổi nhà máy"), false);
   const catalog = read("components/manage/CatalogDesk.tsx");
   assert.match(catalog, /Đổi khách/);
@@ -118,12 +118,12 @@ test("điện thoại bấm chọn, không dùng ô sổ khó", () => {
 test("tháng của tôi nằm trong tab và tải theo tháng", () => {
   const mine = read("components/manage/MineClock.tsx");
   assert.match(mine, /Tháng của tôi/);
-  assert.match(mine, /DeskTabs/);
+  assert.match(mine, /Tháng của tôi/);
   assert.match(mine, /month=1/);
   assert.equal(mine.includes("/api/attendance/mine?period="), false);
   const boot = mine.slice(mine.indexOf("useEffect(() =>"), mine.indexOf("function choose"));
   assert.equal(boot.includes("loadMonth"), false);
-  assert.match(mine, /onTab/);
+  assert.match(mine, /setPane/);
   const mineApi = read("app/api/attendance/mine/route.ts");
   assert.match(mineApi, /searchParams.get\("month"\) === "1"/);
   assert.match(mineApi, /if \(wantMonth\)/);
@@ -340,9 +340,9 @@ test("phân quyền chia khu Hệ thống Hiện trường Nhân sự Lương K�
 
 test("hồ sơ người chia tab Việc Hợp đồng Lương Giấy tờ", () => {
   const people = read("components/manage/PeopleBoard.tsx");
-  assert.match(people, /Việc/);
-  assert.match(people, /Hợp đồng/);
-  assert.match(people, /Giấy tờ/);
+  assert.match(people, /Việc|VIỆC/);
+  assert.match(people, /Hợp đồng|HỢP ĐỒNG/);
+  assert.match(people, /Giấy tờ|GIẤY TỜ/);
   assert.match(people, /desk-tabs|DeskTabs/);
   assert.match(people, /safety_kind|Thêm giấy/);
   assert.match(people, /Mở khóa/);
@@ -383,6 +383,38 @@ test("hồ sơ và lương hiện danh sách theo khối, mở cửa sổ để 
   assert.match(payroll, /isKhoi|resolveKhoi/);
 });
 
+test("hồ sơ nhân sự rõ khối, cần xem dạng bảng, popup rộng, có chấm công tháng", () => {
+  const people = read("components/manage/PeopleBoard.tsx");
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /Hồ Sơ Nhân Sự/);
+  assert.match(people, /Hồ Sơ Nhân Sự/);
+  assert.match(people, /Tính lương tháng/);
+  assert.match(people, /Chấm công tháng/);
+  assert.match(people, /uppercase/);
+  assert.match(people, /aria-expanded/);
+  assert.match(people, /max-w-6xl|max-w-\[96vw\]/);
+  assert.match(people, /Loại/);
+  assert.match(people, /Nội dung/);
+  assert.match(people, /\/api\/attendance\/month/);
+  assert.match(people, /Chốt tháng/);
+  assert.match(people, /VIỆC|Việc/);
+  assert.match(people, /\/api\/attendance\/claims/);
+  assert.match(people, /Nhận/);
+  assert.match(people, /Nghỉ bù/);
+  assert.match(people, /<th[^>]*>Công<\/th>/);
+  assert.match(people, /canReviewAttendance/);
+  assert.match(people, /Sửa đổi/);
+  assert.equal(people.includes("Sửa ngày"), false);
+  assert.match(people, /thiếu hồ sơ|Thiếu hồ sơ/);
+  const monthClock = read("components/manage/MonthClock.tsx");
+  assert.match(monthClock, /Sửa đổi/);
+  assert.equal(monthClock.includes("Sửa ngày"), false);
+  const page = read("app/people/page.tsx");
+  assert.match(page, /Hồ Sơ Nhân Sự/);
+  const cash = read("components/manage/MoneyDesk.tsx");
+  assert.match(cash, /Tính lương tháng/);
+});
+
 test("tổng kết tháng nhân viên một dòng một người và tải Excel", () => {
   const month = read("components/manage/MonthClock.tsx");
   assert.match(month, /staffSummary/);
@@ -396,11 +428,42 @@ test("tổng kết tháng nhân viên một dòng một người và tải Excel
   assert.match(xlsx, /Trạng thái duyệt/);
 });
 
+test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để đề xuất", () => {
+  const login = read("components/auth/LoginForm.tsx");
+  const home = read("app/page.tsx");
+  const proxy = read("proxy.ts");
+  const desk = read("components/manage/ClockDesk.tsx");
+  const mine = read("components/manage/MineClock.tsx");
+  const css = read("app/globals.css");
+  const mineApi = read("app/api/attendance/mine/route.ts");
+  assert.match(login, /\/attendance/);
+  assert.match(home, /\/attendance/);
+  assert.match(proxy, /\/attendance/);
+  assert.match(desk, /clock-tabs/);
+  assert.match(css, /\.clock-tabs/);
+  assert.match(mine, /Đổi địa điểm/);
+  assert.match(mine, /Yêu cầu sửa đổi/);
+  assert.match(mine, /Đăng ký làm thêm/);
+  assert.match(mine, /Chưa chấm/);
+  assert.match(mine, /role="dialog"/);
+  assert.equal(mine.includes("Xin làm thêm"), false);
+  assert.equal(mine.includes("Xin sửa ngày"), false);
+  assert.equal(mine.includes("Chọn khách hàng"), false);
+  assert.equal(mine.includes("DeskTabs"), false);
+  assert.match(mineApi, /fillMonthDays/);
+  assert.match(mine, /if \(!projectId\) \{\s*setPickedDay\(null\);\s*setPane\("cham"\);/);
+  assert.match(mine, /pickedDay \?[\s\S]*\{message \?/);
+  assert.match(mine, /pickedDay \?[\s\S]*\{now\}/);
+  assert.match(mine, /mine=1/);
+  const claimsApi = read("app/api/attendance/claims/route.ts");
+  assert.match(claimsApi, /mineOnly/);
+});
+
 test("hướng dẫn bỏ tăng ca, thêm xin làm thêm và cài đặt lương", () => {
   const guide = read("components/guide/UserGuide.tsx");
   assert.equal(guide.includes("Tăng ca vào"), false);
-  assert.match(guide, /Xin làm thêm/);
-  assert.match(guide, /Xin sửa ngày/);
+  assert.match(guide, /Đăng ký làm thêm/);
+  assert.match(guide, /Yêu cầu sửa đổi/);
   assert.match(guide, /Cài đặt lương/);
   assert.match(guide, /Superadmin/);
   assert.equal(guide.includes("giám đốc"), false);
@@ -434,7 +497,7 @@ test("API người dùng chỉ nhân sự, hồ sơ đổi người thì form m�
   const claims = read("app/api/attendance/claims/route.ts");
   assert.match(claims, /worker\.id/);
   assert.match(claims, /Chưa gắn hồ sơ/);
-  assert.match(claims, /if \(!review && !worker\)/);
+  assert.match(claims, /if \(\(!review \|\| mineOnly\) && !worker\)/);
   assert.match(claims, /confirm_edit/);
   const applyAt = claims.indexOf("sua_ngay");
   const statusAt = claims.indexOf(".update({");
@@ -570,4 +633,19 @@ test("nhãn ô và đề mục dùng màu cam đậm", () => {
   assert.match(css, /\.field-label/);
   assert.match(css, /\.section-title/);
   assert.match(css, /#c2410c|#C2410C|#9a3412|#9A3412/);
+});
+
+test("xác nhận hiện popup giữa màn hình, không dùng hộp trình duyệt", () => {
+  const files = walk(join(root, "components")).concat(walk(join(root, "app")));
+  for (const path of files) {
+    const text = readFileSync(path, "utf8");
+    assert.equal(text.includes("window.confirm"), false, path);
+  }
+  const host = read("components/ui/ConfirmHost.tsx");
+  assert.match(host, /items-center justify-center/);
+  assert.match(host, /role="dialog"/);
+  assert.match(host, /Đồng ý/);
+  assert.match(host, /Hủy/);
+  const layout = read("app/layout.tsx");
+  assert.match(layout, /ConfirmHost/);
 });

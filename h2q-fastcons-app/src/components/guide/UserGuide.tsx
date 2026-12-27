@@ -83,8 +83,8 @@ export function UserGuide() {
           <ol>
             <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
             <li><b>Quản lý</b>: Kho dữ liệu, Kho, Nhà cung cấp và Báo giá mua.</li>
-            <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và superadmin. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
-            <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>
+            <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và superadmin. Trong Tiền có Sổ quỹ, Thanh toán và Tính lương tháng.</li>
+            <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ Sơ Nhân Sự. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>
             <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ superadmin, để xem ai đã sửa số. Không sửa số ở đó.</li>
           </ol>
           <aside>
@@ -146,9 +146,9 @@ export function UserGuide() {
           <h2>7. Chấm công</h2>
           <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
-            <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Bấm nút nhà máy hoặc công trình. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
-            <li>Nếu làm thêm, bấm <b>Xin làm thêm</b>, ghi dự án, việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
-            <li>Nếu quên chấm hoặc sai giờ, bấm <b>Xin sửa ngày</b>, ghi lý do và giờ đúng nếu biết.</li>
+            <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Chọn <b>Địa điểm làm việc</b>. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
+            <li>Tab <b>Tháng của tôi</b>: bấm một ngày. <b>Đăng ký làm thêm</b> ghi việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
+            <li>Nếu quên chấm hoặc sai giờ, bấm ngày đó rồi <b>Yêu cầu sửa đổi</b>, ghi lý do và giờ đúng nếu biết.</li>
             <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
             <li>Người duyệt công mở <b>Tổng kết tháng</b>, xem một dòng một người, duyệt yêu cầu, tải Excel, rồi chốt tháng.</li>
           </ol>
@@ -178,7 +178,7 @@ export function UserGuide() {
             <li>Sau khi chạy, kỹ sư được giao mới vào báo cáo ngày và xem hạng mục. Đơn giá vẫn chỉ người có quyền báo giá mới thấy.</li>
           </ol>
           <aside>
-            <p>Điều hành đội giữ đội, máy, người và hình thức nhận thầu. Chức danh ở đây là nhân công hoặc kỹ sư, để chấm công gọi đúng. Quyền mở màn hình tích ở Người dùng. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ sơ.</p>
+            <p>Điều hành đội giữ đội, máy, người và hình thức nhận thầu. Chức danh ở đây là nhân công hoặc kỹ sư, để chấm công gọi đúng. Quyền mở màn hình tích ở Người dùng. Giờ ghi ở Chấm công. Số khối lượng chốt ở Xác nhận số. Lương ghi ở Hồ Sơ Nhân Sự.</p>
           </aside>
         </article>
 
@@ -226,11 +226,12 @@ export function UserGuide() {
           </ol>
           <h3>Lương và hồ sơ</h3>
           <ol>
-            <li>Nhân sự mở <b>Hồ sơ</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
-            <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>. Kế toán không sửa giấy hiện trường.</li>
+            <li>Nhân sự mở <b>Hồ Sơ Nhân Sự</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
+            <li>Tab <b>Chấm công tháng</b> xem tổng kết theo khối, duyệt yêu cầu, ghi nghỉ bù, rồi bấm <b>Chốt tháng</b>. Tab <b>Tính lương tháng</b> chỉ tính sau khi công đã chốt.</li>
+            <li>Kế toán mở <b>Tiền</b>, tab <b>Tính lương tháng</b>. Kế toán không sửa giấy hiện trường.</li>
             <li>Admin hiện trường mở <b>Hồ sơ vào cổng</b>. Bấm <b>Lấy người và máy đang gắn</b> để điền danh sách. Chụp ảnh, tải ảnh hoặc tải file scan. Tab <b>Theo ngày</b> lấy hạng mục và người có mặt, rồi ghi xe trong ngày. Thiếu giấy không chặn chạy việc.</li>
             <li>Mở <b>Cài đặt lương</b> để sửa ngày công chuẩn, ca, làm thêm, BHXH, thuế và ngày lễ. Mặc định theo luật.</li>
-            <li>Hồ sơ và lương xếp theo Khối quản trị, Khối kỹ thuật, Khối văn phòng, Khối công nhân. Bấm một dòng để mở cửa sổ sửa hồ sơ hoặc xem lương tháng.</li>
+            <li>Hồ sơ và lương xếp theo khối. Tiêu đề khối in hoa, bấm để xổ ra hoặc thu vào. Bấm một dòng để mở cửa sổ rộng, sửa hồ sơ hoặc xem lương tháng.</li>
             <li>Khối quản trị nhận lương cố định, không tính chấm công. Lương nhân viên khác tính theo hồ sơ 3P sau khi chốt chấm công. Công nhân chưa gắn thời vụ giữ công thức tháng hoặc ngày cũ. Chỉ giờ làm thêm đã duyệt mới vào lương.</li>
             <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
           </ol>

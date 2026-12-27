@@ -185,6 +185,7 @@ export function pathDuties(pathname: string): Duty[] | "admin" | null {
   if (pathname.startsWith("/control")) return ["nhan_su"];
   if (pathname.startsWith("/pay-setup")) return ["cai_dat_luong"];
   if (pathname.startsWith("/people") && tab === "luong") return ["nhan_su", "ke_toan", "ke_toan_truong", "tinh_luong", "chot_luong"];
+  if (pathname.startsWith("/people") && tab === "cham-cong") return ["nhan_su", "duyet_cong"];
   if (pathname.startsWith("/people")) return ["nhan_su", "ke_toan", "ke_toan_truong", "tinh_luong"];
   if (pathname.startsWith("/gate")) return ["an_toan", "nhan_su", "quan_ly"];
   if (pathname.startsWith("/surveys")) return ["thi_cong", "quan_ly", "bao_gia"];

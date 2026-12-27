@@ -5,6 +5,7 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { groupPeople, isFixedPay, khoiLabel } from "@/lib/construction/khoi";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsLat?: number | null; gpsLng?: number | null };
 type Row = {
@@ -98,7 +99,7 @@ export function MonthClock() {
   }
 
   async function closeMonth() {
-    if (!window.confirm(`Chốt tháng ${period}?`)) return;
+    if (!(await askConfirm(`Chốt tháng ${period}?`))) return;
     setBusy(true);
     const response = await fetch("/api/attendance/month", {
       method: "POST",
@@ -127,7 +128,7 @@ export function MonthClock() {
     const body = await response.json();
     setBusy(false);
     if (!response.ok) {
-      if (String(body.message || "").includes("admin đã sửa") && extra.confirm_edit !== true && window.confirm("Ngày này đã sửa tay. Đè giờ?")) {
+      if (String(body.message || "").includes("admin đã sửa") && extra.confirm_edit !== true && await askConfirm("Ngày này đã sửa tay. Đè giờ?")) {
         await reviewClaim(id, status, { ...extra, confirm_edit: true });
         return;
       }
@@ -289,7 +290,7 @@ function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]
             <tr key={row.id} className="border-b border-slate-100 align-top">
               <td className="px-3 py-2 font-semibold" data-label="Người">{names.get(row.worker_id) || "Nhân viên"}</td>
               <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{String(row.work_date).slice(0, 10)}</td>
-              <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa ngày"}</td>
+              <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"}</td>
               <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Giờ"><input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /></td>

@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { name: string; project_name?: string };
 type Entry = {
@@ -84,7 +85,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
       setError("Nhập số tiền lớn hơn 0.");
       return false;
     }
-    if (!window.confirm(ask)) return false;
+    if (!(await askConfirm(ask))) return false;
     setBusy(true);
     setError("");
     const res = await fetch("/api/cash", {

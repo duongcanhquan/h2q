@@ -37,6 +37,7 @@ import { folderTone, rowWash } from "@/lib/construction/list-tone";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { OpenProject } from "@/components/projects/OpenProject";
 import { LookupField } from "@/components/ui/LookupField";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 const PROJECTS_URL = "/api/projects?lite=1";
 
@@ -556,7 +557,7 @@ function AdminProject({
   }
 
   async function saveProject() {
-    if (!window.confirm("Lưu thay đổi công trình này?")) return;
+    if (!(await askConfirm("Lưu thay đổi công trình này?"))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -580,7 +581,7 @@ function AdminProject({
   }
 
   async function removeProject() {
-    if (!window.confirm(`Xóa công trình ${project.project_name || project.name}?`)) return;
+    if (!(await askConfirm(`Xóa công trình ${project.project_name || project.name}?`))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -595,7 +596,7 @@ function AdminProject({
   async function addHead() {
     const subject = head.trim();
     if (!subject) return;
-    if (!window.confirm("Thêm hạng mục này?")) return;
+    if (!(await askConfirm("Thêm hạng mục này?"))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -618,7 +619,7 @@ function AdminProject({
         : action === "resume"
           ? "Chạy lại dự án này?"
           : "Lấy hạng mục từ dự toán vào công trình này?";
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -636,7 +637,7 @@ function AdminProject({
   }
 
   async function removeHead(task: SiteTask) {
-    if (!window.confirm(`Bỏ hạng mục ${task.subject}?`)) return;
+    if (!(await askConfirm(`Bỏ hạng mục ${task.subject}?`))) return;
     setBusy(true);
     setMessage("");
     try {

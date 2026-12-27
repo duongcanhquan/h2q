@@ -9,6 +9,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string };
 type Party = { id: string; name: string; tax_code: string | null; phone: string | null };
@@ -59,7 +60,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   }, []);
 
   async function post(body: unknown) {
-    if (!window.confirm("Lưu thay đổi giao thầu này?")) return false;
+    if (!(await askConfirm("Lưu thay đổi giao thầu này?"))) return false;
     const res = await fetch("/api/registers/contracts", {
       method: "POST",
       credentials: "include",
@@ -86,7 +87,7 @@ export function ContractBoard({ projectCode = "" }: { projectCode?: string }) {
   }
 
   async function move(id: string, status: "Active" | "Closed") {
-    if (!window.confirm(status === "Active" ? "Kích hoạt hợp đồng này?" : "Kết thúc hợp đồng này?")) return;
+    if (!(await askConfirm(status === "Active" ? "Kích hoạt hợp đồng này?" : "Kết thúc hợp đồng này?"))) return;
     setError("");
     const res = await fetch("/api/registers/contracts", {
       method: "PATCH",

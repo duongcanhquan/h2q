@@ -5,6 +5,23 @@ export function monthEnd(period: string) {
   return new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
 }
 
+function nextDay(date: string) {
+  const [year, mon, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, mon - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+export function fillMonthDays<T extends { work_date: string }>(period: string, today: string, rows: T[]) {
+  if (!/^\d{4}-\d{2}$/.test(period) || today < `${period}-01`) return [];
+  const end = monthEnd(period);
+  const last = today.slice(0, 7) === period ? today : end;
+  const have = new Map(rows.map((row) => [String(row.work_date).slice(0, 10), row]));
+  const out: Array<T | { work_date: string; start: string; end: string; status: string; note: string; missing: boolean; project_id: string }> = [];
+  for (let day = `${period}-01`; day <= last; day = nextDay(day)) {
+    out.push(have.get(day) || { work_date: day, start: "", end: "", status: "Chưa chấm", note: "", missing: true, project_id: "" });
+  }
+  return out.reverse();
+}
+
 export function approvedOtHours(claims: { status: string; hours: number }[]) {
   return claims.filter((row) => row.status === "nhan").reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
 }

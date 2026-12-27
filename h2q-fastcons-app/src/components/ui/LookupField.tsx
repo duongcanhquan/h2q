@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { canCreateLookup, lookupHits, type LookupOption } from "@/lib/construction/lookup";
 import { invalidate } from "@/lib/api/cache";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 export type CreateKind = "customer" | "worker";
 
@@ -136,7 +137,7 @@ function QuickCreate({
       setError("Nhập tên.");
       return;
     }
-    if (!window.confirm(`Thêm ${title} vào kho?`)) return;
+    if (!(await askConfirm(`Thêm ${title} vào kho?`))) return;
     setBusy(true);
     setError("");
     const response = await fetch("/api/directory", {

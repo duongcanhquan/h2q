@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
-import { monthEnd } from "@/lib/construction/month-staff";
+import { fillMonthDays, monthEnd } from "@/lib/construction/month-staff";
 import { mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
@@ -64,8 +64,10 @@ export async function GET(request: Request) {
       wantMonth ? Promise.resolve([] as Awaited<ReturnType<typeof clockSites>>) : clockSites(gate.supabase, gate.user.id),
     ]);
     if (wantMonth) {
+      const punched = worker ? await monthOf(gate.supabase, worker.id, period) : [];
       return NextResponse.json({
-        month: worker ? await monthOf(gate.supabase, worker.id, period) : [],
+        month: fillMonthDays(period, today, punched),
+        closed: await monthClosed(gate.supabase, period),
       });
     }
     if (!worker) {
@@ -124,7 +126,7 @@ export async function POST(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const kind = String(body?.kind || "");
-  if (kind === "tang_ca_vao" || kind === "tang_ca_ra") return jsonError("Làm thêm gửi bằng Xin làm thêm, không chấm tăng ca.", 400);
+  if (kind === "tang_ca_vao" || kind === "tang_ca_ra") return jsonError("Làm thêm gửi bằng Đăng ký làm thêm, không chấm tăng ca.", 400);
   if (!isPunchKind(kind)) return jsonError("Chọn vào ca hoặc tan ca.", 400);
   try {
     const worker = await workerOf(gate.supabase, gate.user.id);
@@ -461,7 +463,7 @@ async function clockTarget(
   const site = customerId
     ? sites.find((row) => row.id === customerId)
     : sites.find((row) => row.project_code === code || row.id === code);
-  if (!site) return { error: "Chọn khách hàng.", status: 400 };
+  if (!site) return { error: "Chọn địa điểm làm việc.", status: 400 };
   const found = await gpsWriter(supabase).from("projects").select("id, code, name").eq("id", site.project_id).maybeSingle();
   if (found.error) return { error: found.error.message, status: 400 };
   const project = found.data as { id: string; code: string; name: string } | null;

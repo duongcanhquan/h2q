@@ -14,6 +14,7 @@ import { findingCaption, findingForBoq, keepDeskDrafts } from "@/lib/constructio
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 import { SurveyRefPanel, type SurveyDoc } from "@/components/survey/SurveyRefPanel";
 import type { Area, Finding } from "@/components/survey/package-ui";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 const fieldClass = "field text-sm";
 
@@ -153,7 +154,7 @@ export function ProjectDesk({ code }: { code: string }) {
   async function onSaveProject(event: FormEvent) {
     event.preventDefault();
     if (!info) return;
-    if (!window.confirm("Lưu thay đổi công trình này?")) return;
+    if (!(await askConfirm("Lưu thay đổi công trình này?"))) return;
     setSaving(true);
     setError("");
     try {
@@ -178,7 +179,7 @@ export function ProjectDesk({ code }: { code: string }) {
   async function onSaveTask(event: FormEvent) {
     event.preventDefault();
     if (!task.subject.trim()) return;
-    if (!window.confirm(task.id ? "Lưu thay đổi hạng mục này?" : "Thêm hạng mục này?")) return;
+    if (!(await askConfirm(task.id ? "Lưu thay đổi hạng mục này?" : "Thêm hạng mục này?"))) return;
     setSaving(true);
     setError("");
     try {
@@ -198,7 +199,7 @@ export function ProjectDesk({ code }: { code: string }) {
   async function onSaveBoq(event: FormEvent) {
     event.preventDefault();
     if (!boq.description.trim()) return;
-    if (!window.confirm(boq.id ? "Lưu thay đổi công việc này?" : "Thêm công việc này?")) return;
+    if (!(await askConfirm(boq.id ? "Lưu thay đổi công việc này?" : "Thêm công việc này?"))) return;
     setSaving(true);
     setError("");
     try {
@@ -235,7 +236,7 @@ export function ProjectDesk({ code }: { code: string }) {
       setError("Khối lượng hoặc đơn giá chưa đúng.");
       return;
     }
-    if (!window.confirm("Lưu khối lượng dòng này?")) return;
+    if (!(await askConfirm("Lưu khối lượng dòng này?"))) return;
     setSaving(true);
     setError("");
     try {
@@ -258,7 +259,7 @@ export function ProjectDesk({ code }: { code: string }) {
   }
 
   async function remove(kind: "task" | "boq", id: string) {
-    if (!window.confirm("Xóa dòng này?")) return;
+    if (!(await askConfirm("Xóa dòng này?"))) return;
     setError("");
     try {
       await send(`/api/projects/${encodeURIComponent(code)}/catalog?kind=${kind}&id=${encodeURIComponent(id)}`, "DELETE");

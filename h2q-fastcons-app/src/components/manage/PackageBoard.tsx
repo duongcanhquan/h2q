@@ -8,6 +8,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; name: string; budget: number; project_code: string; project_name: string; planned_amount: number };
@@ -80,7 +81,7 @@ export function PackageBoard() {
         <form className="glass-card grid gap-3 p-4 md:grid-cols-3" onSubmit={async (event) => {
           event.preventDefault();
           if (!attach.package_id || !attach.item_id) return;
-          if (!window.confirm("Gắn đầu việc vào gói này?")) return;
+          if (!(await askConfirm("Gắn đầu việc vào gói này?"))) return;
           setError("");
           const res = await fetch("/api/registers/packages", {
             method: "PATCH",

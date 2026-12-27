@@ -17,7 +17,7 @@ function loginError(err: unknown) {
 
 function safeNext(raw: string | null) {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
-    return "/overview";
+    return "/attendance";
   }
   return raw;
 }
@@ -36,8 +36,7 @@ export function LoginForm() {
     try {
       await login(usr.trim(), pwd);
       warm("/api/auth/session");
-      warm("/api/admin/overview");
-      warm("/api/projects?lite=1");
+      warm("/api/attendance/mine");
       const next = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
       router.replace(safeNext(next));
     } catch (err) {

@@ -16,6 +16,7 @@ import {
 import { ApiError } from "@/lib/api/errors";
 import { getJson, invalidate, peek } from "@/lib/api/cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string };
 type Tab = 0 | 1 | 2;
@@ -135,7 +136,7 @@ export function UserAdmin() {
   }
 
   async function savePerson(kind: "new" | "edit") {
-    if (kind === "edit" && !window.confirm("Lưu thay đổi người này?")) return;
+    if (kind === "edit" && !(await askConfirm("Lưu thay đổi người này?"))) return;
     setSaving(true);
     setError("");
     const payload = {
@@ -181,7 +182,7 @@ export function UserAdmin() {
 
   async function onDelete() {
     if (!picked || !person?.has_login) return;
-    if (!window.confirm(`Xóa tài khoản ${person.email || person.full_name}? Hồ sơ nhân sự vẫn giữ.`)) return;
+    if (!(await askConfirm(`Xóa tài khoản ${person.email || person.full_name}? Hồ sơ nhân sự vẫn giữ.`))) return;
     setSaving(true);
     setError("");
     try {

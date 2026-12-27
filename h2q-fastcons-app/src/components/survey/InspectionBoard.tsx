@@ -8,6 +8,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoCapture, PhotoReview, prepareImage } from "@/components/media/PhotoReview";
 import { DeployForm, PackageBar, PeoplePicker, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Focus =
   | { kind: "finding"; id: string }
@@ -94,7 +95,7 @@ export function InspectionBoard({ id }: { id: string }) {
       {viewer.manager && open ? (
         <div className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
           <PeoplePicker staff={staff} selected={assignees} onToggle={(personId) => setAssignees((list) => list.includes(personId) ? list.filter((item) => item !== personId) : [...list, personId])} label="Kỹ sư được giao" />
-          <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={() => { if (!window.confirm("Lưu người kiểm tra?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "assign", assignees }).then(() => undefined)); }}>Lưu người kiểm tra</button>
+          <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={async () => { if (!(await askConfirm("Lưu người kiểm tra?"))) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "assign", assignees }).then(() => undefined)); }}>Lưu người kiểm tra</button>
         </div>
       ) : null}
 
@@ -162,7 +163,7 @@ export function InspectionBoard({ id }: { id: string }) {
               {open && (pack.areas || []).some((area) => area.id === focus.id) ? (
                 <>
                   <AreaRename id={id} area={(pack.areas || []).find((area) => area.id === focus.id)!} busy={busy} onRun={run} />
-                  <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => { const area = (pack.areas || []).find((item) => item.id === focus.id); if (!area || !window.confirm(`Xóa khu vực ${area.name}? Vấn đề và ảnh trong khu vực cũng bị xóa.`)) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "delete_area", areaId: area.id }).then(() => undefined)); }}>Xóa khu vực</button>
+                  <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={async () => { const area = (pack.areas || []).find((item) => item.id === focus.id); if (!area || !(await askConfirm(`Xóa khu vực ${area.name}? Vấn đề và ảnh trong khu vực cũng bị xóa.`))) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "delete_area", areaId: area.id }).then(() => undefined)); }}>Xóa khu vực</button>
                 </>
               ) : <p className="text-sm text-slate-600">Bấm một vấn đề trong khu vực để xem báo cáo.</p>}
             </div>
@@ -171,7 +172,7 @@ export function InspectionBoard({ id }: { id: string }) {
             <label className="block space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
               <span className="text-sm font-semibold text-slate-800">Cách thức triển khai chung</span>
               <textarea className="field min-h-28" value={approach} onChange={(e) => setApproach(e.target.value)} readOnly={!open} />
-              {open ? <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={() => { if (!window.confirm("Lưu cách triển khai?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu cách triển khai"}</button> : null}
+              {open ? <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} onClick={async () => { if (!(await askConfirm("Lưu cách triển khai?"))) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "note", approach }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu cách triển khai"}</button> : null}
             </label>
           ) : null}
         </section>
@@ -185,11 +186,11 @@ export function InspectionBoard({ id }: { id: string }) {
           ) : (
             <p className="text-sm text-slate-700">Đủ khu vực, ảnh và cách triển khai. Có thể gửi cho quản lý.</p>
           )}
-          <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} aria-busy={busy} onClick={() => { if (!window.confirm("Gửi kiểm tra gói này?")) return; void run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); }); }}>{busy ? "Đang gửi…" : "Gửi kiểm tra"}</button>
+          <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy || inspectionGaps(approach, pack.areas || [], pack.findings, assignees.length, false).length > 0} aria-busy={busy} onClick={async () => { if (!(await askConfirm("Gửi kiểm tra gói này?"))) return; void run(async () => { await sendSurvey(`/api/surveys/${id}`, { action: "note", approach }); await sendSurvey(`/api/surveys/${id}`, { action: "submit" }); }); }}>{busy ? "Đang gửi…" : "Gửi kiểm tra"}</button>
         </div>
       ) : null}
       {viewer.manager && pack.survey.status === "da_gui" ? (
-        <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} aria-busy={busy} onClick={() => { if (!window.confirm("Chuyển gói này cho người báo giá?")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "forward" }).then(() => undefined)); }}>{busy ? "Đang chuyển…" : "Chuyển gói này cho người báo giá"}</button>
+        <button type="button" className="min-h-12 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-slate-950" disabled={busy} aria-busy={busy} onClick={async () => { if (!(await askConfirm("Chuyển gói này cho người báo giá?"))) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "forward" }).then(() => undefined)); }}>{busy ? "Đang chuyển…" : "Chuyển gói này cho người báo giá"}</button>
       ) : null}
       {viewer.manager && pack.survey.status === "da_bao_gia" ? (
         <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
@@ -199,7 +200,7 @@ export function InspectionBoard({ id }: { id: string }) {
         </div>
       ) : null}
       {viewer.manager && (pack.survey.status === "mo" || pack.survey.status === "da_gui") ? (
-        <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => { if (!window.confirm("Kết luận gói này không làm? Sau đó không gửi kiểm tra và không lập giá nữa.")) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "decline" }).then(() => undefined)); }}>Kết luận không làm</button>
+        <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={async () => { if (!(await askConfirm("Kết luận gói này không làm? Sau đó không gửi kiểm tra và không lập giá nữa."))) return; void run(() => sendSurvey(`/api/surveys/${id}`, { action: "decline" }).then(() => undefined)); }}>Kết luận không làm</button>
       ) : null}
     </div>
   );
@@ -224,7 +225,7 @@ function inspectionGaps(approach: string, areas: Pack["areas"], findings: Pack["
 function AreaRename({ id, area, busy, onRun }: { id: string; area: Pack["areas"][number]; busy: boolean; onRun: (work: () => Promise<void>) => Promise<void> }) {
   const [name, setName] = useState(area.name);
   return (
-    <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (!name.trim() || name.trim() === area.name || !window.confirm("Đổi tên khu vực này?")) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "rename_area", areaId: area.id, name }).then(() => undefined)); }}>
+    <form className="flex items-center gap-2" onSubmit={async (event) => { event.preventDefault(); if (!name.trim() || name.trim() === area.name || !(await askConfirm("Đổi tên khu vực này?"))) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "rename_area", areaId: area.id, name }).then(() => undefined)); }}>
       <input className="field min-h-11 w-40" aria-label={`Tên khu vực ${area.name}`} value={name} onChange={(e) => setName(e.target.value)} required />
       <button className="text-sm font-semibold text-slate-900" disabled={busy || name.trim() === area.name}>Lưu tên</button>
     </form>
@@ -351,8 +352,8 @@ function FindingCard({
         <p className="shrink-0 text-xs font-semibold text-slate-600">{finding.photos.length} ảnh</p>
         {open ? (
           <div className="flex shrink-0 items-center gap-3">
-            <button type="button" className="text-sm font-semibold text-slate-900" disabled={busy} aria-busy={busy} onClick={() => { if (!title.trim() || !window.confirm("Lưu thay đổi vấn đề này?")) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu"}</button>
-            <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={() => { if (!window.confirm("Xóa vấn đề này?")) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_finding", findingId: finding.id }).then(() => undefined)); }}>Xóa</button>
+            <button type="button" className="text-sm font-semibold text-slate-900" disabled={busy} aria-busy={busy} onClick={async () => { if (!title.trim() || !(await askConfirm("Lưu thay đổi vấn đề này?"))) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu"}</button>
+            <button type="button" className="text-sm font-semibold text-rose-700" disabled={busy} onClick={async () => { if (!(await askConfirm("Xóa vấn đề này?"))) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "delete_finding", findingId: finding.id }).then(() => undefined)); }}>Xóa</button>
           </div>
         ) : null}
       </div>
@@ -381,7 +382,7 @@ function FindingCard({
             ) : null}
             <label className="block space-y-1">Mô tả<input className="field" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
             <label className="block space-y-1">Cách xử lý<textarea className="field min-h-16" value={method} onChange={(e) => setMethod(e.target.value)} /></label>
-            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy} onClick={() => { if (!window.confirm("Lưu mô tả vấn đề này?")) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu mô tả"}</button>
+            <button type="button" className="min-h-12 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white" disabled={busy} aria-busy={busy} onClick={async () => { if (!(await askConfirm("Lưu mô tả vấn đề này?"))) return; void onRun(() => sendSurvey(`/api/surveys/${surveyId}`, { action: "update_finding", findingId: finding.id, areaId, title, detail, method }).then(() => undefined)); }}>{busy ? "Đang lưu…" : "Lưu mô tả"}</button>
           </div>
         </details>
       ) : null}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shiftCredit } from "./staff-clock.ts";
-import { approvedOtHours, claimHours, extraDayUnits, legacyOtClaims, monthEnd, nightMinutes, paidLeaveOf, splitPayDays, staffMonthSummary, sundayKind } from "./month-staff.ts";
+import { approvedOtHours, claimHours, extraDayUnits, fillMonthDays, legacyOtClaims, monthEnd, nightMinutes, paidLeaveOf, splitPayDays, staffMonthSummary, sundayKind } from "./month-staff.ts";
 
 test("văn phòng thứ 7 vào trước 11:30 tan đến 11:30 là nửa công", () => {
   assert.equal(shiftCredit({ start: "07:30", end: "11:30", date: "2026-12-26", khoi: "van_phong" }), "Nửa ngày");
@@ -153,4 +153,22 @@ test("tăng ca cũ thành yêu cầu chờ duyệt", () => {
   assert.equal(rows[0]?.timeFrom, "17:30");
   assert.equal(rows[0]?.timeTo, "19:00");
   assert.equal(rows[0]?.status, "cho");
+});
+
+test("tháng của tôi đủ mọi ngày đến hôm nay, ngày trống là chưa chấm", () => {
+  const rows = fillMonthDays("2026-12", "2026-12-03", [
+    { work_date: "2026-12-02", start: "07:30", end: "17:00", status: "Có mặt", note: "", missing: false, project_id: "p1" },
+  ]);
+  assert.deepEqual(rows.map((row) => row.work_date), ["2026-12-03", "2026-12-02", "2026-12-01"]);
+  assert.equal(rows[0]?.status, "Chưa chấm");
+  assert.equal(rows[1]?.start, "07:30");
+  assert.equal(rows[2]?.missing, true);
+});
+
+test("tháng cũ đủ hết tháng, tháng sau chưa tới thì trống", () => {
+  const past = fillMonthDays("2026-02", "2026-03-02", []);
+  assert.equal(past[0]?.work_date, "2026-02-28");
+  assert.equal(past.at(-1)?.work_date, "2026-02-01");
+  assert.equal(past.length, 28);
+  assert.deepEqual(fillMonthDays("2026-04", "2026-03-02", []), []);
 });

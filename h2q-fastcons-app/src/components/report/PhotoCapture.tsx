@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api/errors";
 import { Card, CardContent } from "@/components/ui/card";
 import { MediaStage, MediaThumb, type MediaClip } from "@/components/media/MediaStrip";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 export type PhotoItem = {
   id: string;
@@ -88,8 +89,8 @@ export function PhotoCapture({
     if (galleryRef.current) galleryRef.current.value = "";
   }
 
-  function remove(id: string) {
-    if (!window.confirm("Bỏ ảnh này?")) return;
+  async function remove(id: string) {
+    if (!(await askConfirm("Bỏ ảnh này?"))) return;
     const target = value.find((p) => p.id === id);
     if (target?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(target.previewUrl);
     onChange(value.filter((p) => p.id !== id));

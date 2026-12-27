@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { dutyLabel, type Duty } from "@/lib/construction/duties";
 import { getJson } from "@/lib/api/cache";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Profile = {
   full_name: string;
@@ -34,7 +35,7 @@ export function AccountPanel() {
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || !window.confirm("Lưu thay đổi thông tin?")) return;
+    if (!name.trim() || !(await askConfirm("Lưu thay đổi thông tin?"))) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -85,7 +86,7 @@ export function AccountPanel() {
       setError("Mật khẩu mới nhập hai lần chưa trùng.");
       return;
     }
-    if (!current.trim() || !next.trim() || !window.confirm("Đổi mật khẩu?")) return;
+    if (!current.trim() || !next.trim() || !(await askConfirm("Đổi mật khẩu?"))) return;
     setSaving(true);
     try {
       const response = await fetch("/api/account/password", {

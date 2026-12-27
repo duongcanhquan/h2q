@@ -4,6 +4,7 @@ import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, X } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/errors";
 import { fileOpenHref } from "@/lib/storage/href";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 export type ReviewPhoto = { id: string; url: string; note: string; caption?: string };
 
@@ -42,7 +43,7 @@ export function PhotoReview({
               <span className="block px-3 py-2 text-sm leading-snug text-slate-800">{photo.note || photo.caption || "Chưa có ghi chú"}</span>
             </button>
             {onDelete ? (
-              <button type="button" className="min-h-11 w-full px-3 text-left text-sm font-semibold text-rose-700" onClick={() => { if (!window.confirm("Xóa ảnh này?")) return; onDelete(photo.id); }}>
+              <button type="button" className="min-h-11 w-full px-3 text-left text-sm font-semibold text-rose-700" onClick={async () => { if (!(await askConfirm("Xóa ảnh này?"))) return; onDelete(photo.id); }}>
                 Xóa ảnh
               </button>
             ) : null}

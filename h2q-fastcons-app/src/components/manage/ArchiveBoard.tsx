@@ -9,6 +9,7 @@ import { DOCUMENT_ACCEPT, isImageName, isVideoName } from "@/lib/media/kinds";
 import { fileOpenHref } from "@/lib/storage/href";
 import { prepareDocumentFile } from "@/lib/media/compress";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { code: string; name: string };
 type Task = { id: string; code: string | null; subject: string };
@@ -118,7 +119,7 @@ export function ArchiveBoard() {
           setMessage("Chọn ảnh hoặc tệp.");
           return;
         }
-        if (!window.confirm("Lưu hồ sơ này?")) return;
+        if (!(await askConfirm("Lưu hồ sơ này?"))) return;
         setBusy(true);
         setMessage("Đang nén…");
         try {

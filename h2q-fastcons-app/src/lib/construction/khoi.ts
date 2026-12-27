@@ -24,6 +24,24 @@ export function isFixedPay(khoi: string | null | undefined) {
   return khoi === "quan_tri";
 }
 
+export function khoiTone(value: string | null | undefined) {
+  if (value === "quan_tri") return "bg-[#9A3412] text-white";
+  if (value === "ky_thuat") return "bg-[#1D4ED8] text-white";
+  if (value === "van_phong") return "bg-[#0F766E] text-white";
+  if (value === "cong_nhan") return "bg-[#334155] text-white";
+  return "bg-[#B45309] text-white";
+}
+
+export function watchKindLabel(kind: string) {
+  if (kind === "sql") return "SQL";
+  if (kind === "pay") return "Lương";
+  if (kind === "file") return "Hồ sơ";
+  if (kind === "probation") return "Thử việc";
+  if (kind === "birth") return "Sinh nhật";
+  if (kind === "safety") return "Giấy tờ";
+  return "Khác";
+}
+
 export function groupPeople<T extends { khoi?: string | null; kind?: string | null; profileId?: string | null; name?: string }>(people: T[]) {
   const buckets = new Map<string, T[]>([...KHOI_ORDER, ""].map((id) => [id, []]));
   for (const person of people) {

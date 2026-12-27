@@ -8,7 +8,7 @@ import { PeopleBoard } from "@/components/manage/PeopleBoard";
 const TABS = [
   ["quy", "Sổ quỹ"],
   ["thanh-toan", "Thanh toán"],
-  ["luong", "Lương"],
+  ["luong", "Tính lương tháng"],
 ] as const;
 
 export function MoneyDesk({ initialBook }: { initialBook: string }) {

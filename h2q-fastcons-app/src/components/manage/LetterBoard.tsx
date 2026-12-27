@@ -9,6 +9,7 @@ import { canManageOffice } from "@/lib/construction/duties";
 import { fileOpenHref } from "@/lib/storage/href";
 import { letterYear, todayInHoChiMinh } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { name: string; project_name?: string };
 type Letter = {
@@ -261,7 +262,7 @@ export function LetterBoard() {
               <button
                 type="button"
                 className="mt-2 text-sm font-medium text-blue-700"
-                onClick={() => { if (!window.confirm("Đánh dấu công văn này đã xong?")) return; void fetch("/api/letters", {
+                onClick={async () => { if (!(await askConfirm("Đánh dấu công văn này đã xong?"))) return; void fetch("/api/letters", {
                   method: "POST",
                   credentials: "include",
                   headers: { "Content-Type": "application/json" },

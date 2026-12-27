@@ -69,7 +69,11 @@ const PREFETCH: Record<string, string[]> = {
 function prefetchRoute(href: string, prefetch?: (path: string) => void) {
   const path = href.split("?")[0];
   for (const url of PREFETCH[path] || []) warm(url);
-  if (path === "/people") warm(`/api/payroll?period=${todayInHoChiMinh().slice(0, 7)}`);
+  if (path === "/people") {
+    const month = todayInHoChiMinh().slice(0, 7);
+    warm(`/api/payroll?period=${month}`);
+    warm(`/api/attendance/month?period=${month}`);
+  }
   prefetch?.(path);
 }
 
@@ -111,7 +115,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/users", label: "Người dùng", icon: Users },
       { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
-      { href: "/people", label: "Hồ sơ", icon: Users },
+      { href: "/people", label: "Hồ Sơ Nhân Sự", icon: Users },
       { href: "/pay-setup", label: "Cài đặt lương", icon: Wallet },
     ],
   },

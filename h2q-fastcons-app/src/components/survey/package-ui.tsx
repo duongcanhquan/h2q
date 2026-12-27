@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { ApiError } from "@/lib/api/errors";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 export type Staff = { id: string; full_name: string; email: string };
 export type Viewer = { role: string; canQuote: boolean; manager: boolean };
@@ -131,7 +132,7 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
   return (
     <form
       className="space-y-2"
-      onSubmit={(event: FormEvent) => {
+      onSubmit={async (event: FormEvent) => {
         event.preventDefault();
         if (!projectCode.trim() && !existingCode) {
           setGap("Nhập mã công trình khi triển khai.");
@@ -142,7 +143,7 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
           return;
         }
         setGap("");
-        if (!window.confirm("Xác nhận làm? Báo giá được chấp nhận và không sửa nữa.")) return;
+        if (!(await askConfirm("Xác nhận làm? Báo giá được chấp nhận và không sửa nữa."))) return;
         void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "deploy", projectCode: projectCode || existingCode, engineers, expectedStart, expectedEnd }).then(() => undefined));
       }}
     >
@@ -166,7 +167,7 @@ export function DeployForm({ id, staff, busy, onRun, projectCode: existingCode =
 export function RejectQuote({ id, busy, onRun, label = "Hủy báo giá", hint = "Nếu khách không nhận, ghi lý do" }: { id: string; busy: boolean; onRun: (work: () => Promise<void>) => Promise<void>; label?: string; hint?: string }) {
   const [note, setNote] = useState("");
   return (
-    <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!note.trim() || !window.confirm("Hủy báo giá này?")) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "reject", note }).then(() => undefined)); }}>
+    <form className="space-y-2" onSubmit={async (event) => { event.preventDefault(); if (!note.trim() || !(await askConfirm("Hủy báo giá này?"))) return; void onRun(() => sendSurvey(`/api/surveys/${id}`, { action: "reject", note }).then(() => undefined)); }}>
       <label className="block space-y-1 text-sm text-slate-700">{hint}<textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} required /></label>
       <button className="btn btn-secondary min-h-12 w-full" disabled={busy}>{label}</button>
     </form>

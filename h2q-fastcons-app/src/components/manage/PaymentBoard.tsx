@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { useCarryProject } from "@/lib/construction/use-carry-project";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { name: string; project_name?: string };
 type Slip = { id: string; slipCode: string; description: string; quantity: number; rate: number; amount: number };
@@ -92,7 +93,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
-    if (!window.confirm("Lập hồ sơ thanh toán này?")) return;
+    if (!(await askConfirm("Lập hồ sơ thanh toán này?"))) return;
     setBusy(true);
     setError("");
     const res = await fetch("/api/payments", {
@@ -125,7 +126,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
       setError("Nhập lý do trả hồ sơ.");
       return;
     }
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask))) return;
     setError("");
     const res = await fetch(`/api/payments/${id}`, {
       method: "POST",

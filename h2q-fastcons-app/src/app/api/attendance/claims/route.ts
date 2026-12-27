@@ -28,14 +28,16 @@ export async function GET(request: Request) {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const access = await loadAccess(gate.supabase, gate.user.id);
-  const period = new URL(request.url).searchParams.get("period") || todayInHoChiMinh().slice(0, 7);
+  const url = new URL(request.url);
+  const period = url.searchParams.get("period") || todayInHoChiMinh().slice(0, 7);
+  const mineOnly = url.searchParams.get("mine") === "1";
   const review = canReviewAttendance(access.role, access.duties);
   try {
     const worker = await workerOf(gate.supabase as never, gate.user.id);
-    if (!review && !worker) return jsonError("Chưa gắn hồ sơ nhân viên.", 400);
+    if ((!review || mineOnly) && !worker) return jsonError("Chưa gắn hồ sơ nhân viên.", 400);
     const listed = await readPages((start, end) => {
       let query = gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period)).order("work_date", { ascending: false }).range(start, end);
-      if (!review && worker) query = query.eq("worker_id", worker.id);
+      if ((!review || mineOnly) && worker) query = query.eq("worker_id", worker.id);
       return query;
     });
     if (listed.error) return jsonError(missing(listed.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : listed.error.message, 400);

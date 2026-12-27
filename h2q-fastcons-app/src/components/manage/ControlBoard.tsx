@@ -6,6 +6,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { LookupField } from "@/components/ui/LookupField";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 import { fileOpenHref } from "@/lib/storage/href";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string; contract_role: string };
 type Crew = { id: string; name: string; leader: string | null; phone: string | null };
@@ -76,7 +77,7 @@ export function ControlBoard() {
   }, []);
 
   async function send(payload: Record<string, unknown>) {
-    if (!window.confirm("Lưu thay đổi này?")) return false;
+    if (!(await askConfirm("Lưu thay đổi này?"))) return false;
     setBusy(true);
     const response = await fetch("/api/registers/control", {
       method: "POST",

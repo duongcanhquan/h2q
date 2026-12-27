@@ -6,6 +6,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Place = { id: string; code: string; name: string; kind: string };
 type Item = { id: string; code: string; name: string; kind: string; unit: string };
@@ -112,7 +113,7 @@ export function StockBoard() {
   }, []);
 
   async function send(payload: Record<string, unknown>) {
-    if (!window.confirm("Ghi thay đổi kho này?")) return false;
+    if (!(await askConfirm("Ghi thay đổi kho này?"))) return false;
     setBusy(true);
     const response = await fetch("/api/registers/stock", {
       method: "POST",

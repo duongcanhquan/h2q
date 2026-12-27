@@ -7,6 +7,7 @@ import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/constr
 import { noteOffered, noteRequired, shiftCredit } from "@/lib/construction/staff-clock";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { rowWash } from "@/lib/construction/list-tone";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = {
   code: string;
@@ -186,7 +187,7 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   }
 
   async function confirm(id: string) {
-    if (!window.confirm("Xác nhận giờ này?")) return;
+    if (!(await askConfirm("Xác nhận giờ này?"))) return;
     setBusy(true);
     const response = await fetch("/api/attendance", {
       method: "POST",

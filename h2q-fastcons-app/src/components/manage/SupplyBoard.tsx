@@ -8,6 +8,7 @@ import { canSeeRates } from "@/lib/construction/rules";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Supplier = { id: string; name: string; tax_code: string | null; phone: string | null; trade: string | null };
 type Price = { id: string; name: string; unit: string | null; price: number; effective_on: string; supplier_name: string };
@@ -70,7 +71,7 @@ export function SupplyBoard() {
   }, []);
 
   async function post(body: unknown) {
-    if (!window.confirm("Lưu thay đổi vật tư này?")) return false;
+    if (!(await askConfirm("Lưu thay đổi vật tư này?"))) return false;
     const res = await fetch("/api/registers/supply", {
       method: "POST",
       credentials: "include",

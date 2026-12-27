@@ -9,6 +9,7 @@ import { getJson, invalidate } from "@/lib/api/cache";
 import { canManageOffice } from "@/lib/construction/duties";
 import { canSeeRates } from "@/lib/construction/rules";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { id: string; code: string; name: string };
 type Row = { id: string; code: string; title: string; reason: string | null; decision_note: string | null; amount: number; status: string; project_code: string; project_name: string };
@@ -64,7 +65,7 @@ export function ChangeBoard({ projectCode = "" }: { projectCode?: string }) {
   async function setStatus(id: string, status: string, decisionNote = "") {
     if (status === "Rejected" && !decisionNote.trim()) return setError("Ghi lý do từ chối.");
     const ask = status === "Approved" ? "Duyệt phát sinh này?" : status === "Rejected" ? "Từ chối phát sinh này?" : "Trình phát sinh này?";
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask))) return;
     setError("");
     const res = await fetch("/api/registers/changes", {
       method: "PATCH",

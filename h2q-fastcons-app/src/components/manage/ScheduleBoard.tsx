@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { getJson, invalidate } from "@/lib/api/cache";
 import { useCarryProject } from "@/lib/construction/use-carry-project";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 type Project = { name: string; project_name?: string };
 type Task = {
@@ -95,7 +96,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
   }
 
   async function save(task: Task) {
-    if (!window.confirm(`Lưu tiến độ ${task.subject || "hạng mục này"}?`)) return;
+    if (!(await askConfirm(`Lưu tiến độ ${task.subject || "hạng mục này"}?`))) return;
     setBusyId(task.id);
     setError("");
     const res = await fetch(`/api/projects/${encodeURIComponent(project)}/schedule`, {

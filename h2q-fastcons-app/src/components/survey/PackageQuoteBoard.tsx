@@ -9,6 +9,7 @@ import { parseQuantity, quoteLineAmount } from "@/lib/construction/rules";
 import { deskIsDirty, findingCaption, linesForArea, quoteLineGaps, seedDeskLines, type DeskLine } from "@/lib/construction/boq-desk";
 import { DeployForm, PackageBar, RejectQuote, sendSurvey, type Pack, type Staff } from "@/components/survey/package-ui";
 import { SurveyRefPanel } from "@/components/survey/SurveyRefPanel";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 
 const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 
@@ -104,7 +105,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
 
   async function exportSheet() {
     if (dirty) {
-      if (!window.confirm("Số đang gõ chưa lưu. Lưu rồi mới xuất Excel?")) return;
+      if (!(await askConfirm("Số đang gõ chưa lưu. Lưu rồi mới xuất Excel?"))) return;
       setBusy(true);
       setError("");
       try {
@@ -149,14 +150,14 @@ export function PackageQuoteBoard({ id }: { id: string }) {
           <div className={`grid items-start gap-4 ${showPanel ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
             <div className={`space-y-4 ${pane === "ref" ? "hidden lg:block" : ""}`}>
               {quoting ? (
-                <form className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!window.confirm("Lưu khung giá này?")) return; void run(() => saveQuote(false).then(() => undefined)); }}>
+                <form className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" onSubmit={async (event: FormEvent) => { event.preventDefault(); if (!(await askConfirm("Lưu khung giá này?"))) return; void run(() => saveQuote(false).then(() => undefined)); }}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h3 className="section-title">Bảng BOQ báo giá</h3>
                       <p className="text-sm text-slate-600">{lines.filter((line) => line.description.trim()).length} dòng{gaps.length ? ` · ${gaps.length} chỗ còn thiếu` : ""}{dirty ? " · Chưa lưu" : " · Đã lưu"}</p>
                     </div>
                     <div className="phone-actions flex flex-wrap gap-2">
-                      <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={() => { if (!window.confirm("Thêm các vấn đề chưa có vào bảng? Dòng đang gõ vẫn giữ.")) return; setLines(seedDeskLines(pack.findings, lines)); }}>Lấy từ khảo sát</button>
+                      <button type="button" className="btn btn-secondary text-sm" disabled={busy} onClick={async () => { if (!(await askConfirm("Thêm các vấn đề chưa có vào bảng? Dòng đang gõ vẫn giữ."))) return; setLines(seedDeskLines(pack.findings, lines)); }}>Lấy từ khảo sát</button>
                       <button type="button" className="btn btn-secondary text-sm" onClick={() => setLines([...lines, blankLine()])}>Thêm dòng</button>
                       <button type="button" className="btn btn-secondary text-sm hidden lg:inline-flex" onClick={() => setPane("ref")}>Ảnh & tài liệu</button>
                     </div>
@@ -220,7 +221,7 @@ export function PackageQuoteBoard({ id }: { id: string }) {
                   <p className="text-sm font-semibold text-slate-900">Tổng đang nhập {money.format(total)}. {dirty ? "Bấm Lưu để ghi số này." : "Số trên bảng đã lưu."}</p>
                   <div className="phone-actions flex flex-wrap gap-2">
                     <button className="btn btn-primary min-h-12" disabled={busy}>Lưu</button>
-                    <button type="button" className="btn btn-primary min-h-12" disabled={busy} onClick={() => { if (!window.confirm("Chốt báo giá? Sau đó không sửa nữa.")) return; void run(() => saveQuote(true).then(() => undefined)); }}>Chốt</button>
+                    <button type="button" className="btn btn-primary min-h-12" disabled={busy} onClick={async () => { if (!(await askConfirm("Chốt báo giá? Sau đó không sửa nữa."))) return; void run(() => saveQuote(true).then(() => undefined)); }}>Chốt</button>
                     <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void exportSheet()}>Excel</button>
                     <button type="button" className="btn btn-secondary text-sm lg:hidden" onClick={() => setPane("ref")}>Xem ảnh & tài liệu</button>
                   </div>
