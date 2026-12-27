@@ -12,6 +12,16 @@ type GeoNav = {
   };
 };
 
+export type ClockFix = {
+  lat: number;
+  lng: number;
+  accuracy: number;
+};
+
+export type ClockRead =
+  | { ok: true; lat: number; lng: number; accuracy: number }
+  | { ok: false; code: number };
+
 export function rememberGeoOk(store: GeoStore) {
   try {
     store.setItem?.(GEO_OK_KEY, "1");
@@ -48,4 +58,25 @@ export async function geoAlreadyAllowed(nav: GeoNav | undefined) {
 
 export function geoDenied(code: number) {
   return code === 1;
+}
+
+export function preciseTimeoutMs(phone: boolean) {
+  return phone ? 12_000 : 4_000;
+}
+
+export function phoneScreen(view: { matchMedia(query: string): { matches: boolean } } | undefined = typeof window === "undefined" ? undefined : window) {
+  return Boolean(view?.matchMedia("(max-width: 1023px)").matches);
+}
+
+export function shouldRetryCoarse(code: number) {
+  return code === 2 || code === 3;
+}
+
+export async function readClockFix(read: (precise: boolean) => Promise<ClockRead>, retryCoarse = true): Promise<ClockFix | null> {
+  const precise = await read(true);
+  if (precise.ok) return { lat: precise.lat, lng: precise.lng, accuracy: precise.accuracy };
+  if (!retryCoarse || !shouldRetryCoarse(precise.code)) return null;
+  const coarse = await read(false);
+  if (!coarse.ok) return null;
+  return { lat: coarse.lat, lng: coarse.lng, accuracy: coarse.accuracy };
 }

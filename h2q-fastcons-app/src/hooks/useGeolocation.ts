@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { forgetGeoOk, geoDenied, rememberGeoOk } from "@/lib/geo/clock-geo";
+import { forgetGeoOk, geoDenied, phoneScreen, preciseTimeoutMs, readClockFix, rememberGeoOk, type ClockRead } from "@/lib/geo/clock-geo";
 
 export type GeoFix = {
   lat: number;
@@ -15,6 +15,30 @@ export function useGeolocation() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const readOnce = useCallback((precise: boolean, timeout = precise ? 12_000 : 8_000) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      return Promise.resolve<ClockRead>({ ok: false, code: 2 });
+    }
+    return new Promise<ClockRead>((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          resolve({
+            ok: true,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          });
+        },
+        (err) => {
+          resolve({ ok: false, code: err.code });
+        },
+        precise
+          ? { enableHighAccuracy: true, timeout, maximumAge: 0 }
+          : { enableHighAccuracy: false, timeout, maximumAge: 30_000 },
+      );
+    });
+  }, []);
+
   const capture = useCallback((precise = false) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setError("Thiết bị không hỗ trợ GPS");
@@ -22,32 +46,53 @@ export function useGeolocation() {
     }
     setLoading(true);
     setError("");
-    return new Promise<GeoFix | null>((resolve) => {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const next = {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-            at: Date.now(),
-          };
-          setFix(next);
-          setLoading(false);
-          if (typeof window !== "undefined") rememberGeoOk(window.localStorage);
-          resolve(next);
-        },
-        (err) => {
-          setError(err.message || "Không lấy được GPS");
-          setLoading(false);
-          if (geoDenied(err.code) && typeof window !== "undefined") forgetGeoOk(window.localStorage);
-          resolve(null);
-        },
-        precise
-          ? { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 }
-          : { enableHighAccuracy: false, timeout: 8_000, maximumAge: 30_000 },
-      );
+    return readOnce(precise).then((result) => {
+      if (!result.ok) {
+        setError(result.code === 1 ? "Chưa cho phép vị trí" : "Không lấy được GPS");
+        setLoading(false);
+        if (geoDenied(result.code) && typeof window !== "undefined") forgetGeoOk(window.localStorage);
+        return null;
+      }
+      const next = { lat: result.lat, lng: result.lng, accuracy: result.accuracy, at: Date.now() };
+      setFix(next);
+      setLoading(false);
+      if (typeof window !== "undefined") rememberGeoOk(window.localStorage);
+      return next;
     });
-  }, []);
+  }, [readOnce]);
 
-  return { fix, loading, error, capture, setFix };
+  const captureClock = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setError("Thiết bị không hỗ trợ GPS");
+      return Promise.resolve(null);
+    }
+    setLoading(true);
+    setError("");
+    let denied = false;
+    const failCopy = () => (phoneScreen()
+      ? "Không lấy được vị trí."
+      : "Không lấy được vị trí. Máy tính cần bật Vị trí rồi Cho phép trình duyệt.");
+    return readClockFix(async (precise) => {
+      const result = await readOnce(precise, precise ? preciseTimeoutMs(phoneScreen()) : 10_000);
+      if (!result.ok && geoDenied(result.code)) denied = true;
+      return result;
+    }, !phoneScreen()).then((found) => {
+      setLoading(false);
+      if (!found) {
+        if (denied && typeof window !== "undefined") forgetGeoOk(window.localStorage);
+        setError(denied ? "Chưa cho phép vị trí" : failCopy());
+        return null;
+      }
+      const next = { ...found, at: Date.now() };
+      setFix(next);
+      if (typeof window !== "undefined") rememberGeoOk(window.localStorage);
+      return next;
+    }).catch(() => {
+      setLoading(false);
+      setError(failCopy());
+      return null;
+    });
+  }, [readOnce]);
+
+  return { fix, loading, error, capture, captureClock, setFix };
 }

@@ -29,7 +29,7 @@ function statusLabel(status: string) {
 }
 
 export function MineClock() {
-  const { fix, loading: gpsLoading, error: gpsError, capture } = useGeolocation();
+  const { fix, loading: gpsLoading, error: gpsError, captureClock } = useGeolocation();
   const [sites, setSites] = useState<Site[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [query, setQuery] = useState("");
@@ -136,7 +136,7 @@ export function MineClock() {
     const boot = window.setTimeout(() => {
       void load();
       void geoAlreadyAllowed(navigator).then((ok) => {
-        if (ok) void capture(true);
+        if (ok) void captureClock();
       }).catch(() => undefined);
     }, 0);
     const timer = window.setInterval(() => setNow(clockNowHoChiMinh()), 1_000);
@@ -146,7 +146,7 @@ export function MineClock() {
     };
     // Boot once on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [capture]);
+  }, [captureClock]);
 
   function choose(id: string) {
     setCustomerId(id);
@@ -180,7 +180,7 @@ export function MineClock() {
       return;
     }
     setBusy(true);
-    const fresh = await capture(true);
+    const fresh = await captureClock();
     const response = await fetch("/api/attendance/mine", {
       method: "POST",
       credentials: "include",
@@ -310,9 +310,10 @@ export function MineClock() {
                 <span className="text-lg font-semibold text-[#9A3412]">Đổi địa điểm</span>
               </button>
             )}
+            {gpsError ? <p className="text-lg text-amber-800">{gpsError}</p> : null}
+            <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p>
             {!choosing ? (
               <>
-                {gpsError ? <p className="text-lg text-amber-800">{gpsError}</p> : null}
                 {askNote ? (
                   <label className="block">
                     <span className="field-label text-lg">Ghi chú tan ca{noteRequired(now, marks) ? " (bắt buộc)" : ""}</span>
