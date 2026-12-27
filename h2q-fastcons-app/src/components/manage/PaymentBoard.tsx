@@ -70,7 +70,7 @@ export function PaymentBoard({ initialProject = "" }: { initialProject?: string 
     setProjects(rows);
     const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     const duties = who.duties || [];
-    setAdmin(who.app_role === "admin" || duties.includes("ke_toan") || duties.includes("ke_toan_truong"));
+    setAdmin(who.app_role === "superadmin" || duties.includes("ke_toan") || duties.includes("ke_toan_truong"));
     const next = rows.some((row) => row.name === code) ? code : rows[0]?.name || "";
     setProject(next);
     if (!next) return;

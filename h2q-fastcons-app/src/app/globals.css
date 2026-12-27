@@ -510,7 +510,7 @@ a.text-blue-700,
 
   .ledger-tabs a,
   .ledger-tabs button {
-    flex: 1 1 calc(50% - 0.35rem);
+    flex: 1 1 calc(33.333% - 0.35rem);
   }
 }
 

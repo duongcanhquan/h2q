@@ -3,7 +3,7 @@ import { accessDuties, cleanDuties, dutyLabel, dutiesFromRole, type Duty } from 
 import { mergeStaffRows, profilesWithoutWorker, type MemberRole } from "@/lib/construction/user-admin";
 import type { MembershipRow, PayTermsRow, ProfileRow, ProjectRecord, WorkerRow } from "@/lib/supabase/database.types";
 
-export const APP_ROLES = ["engineer", "approver", "admin"] as const;
+export const APP_ROLES = ["engineer", "approver", "admin", "superadmin"] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export type AssignmentInput = { project_id: string; member_role: AppRole };
@@ -19,8 +19,8 @@ export async function requireAdmin() {
   if (error) {
     return { supabase: null, user: null, response: jsonError(error.message, 400) };
   }
-  if ((data as Pick<ProfileRow, "app_role"> | null)?.app_role !== "admin") {
-    return { supabase: null, user: null, response: jsonError("Chỉ admin mới được thao tác này.", 403) };
+  if ((data as Pick<ProfileRow, "app_role"> | null)?.app_role !== "superadmin") {
+    return { supabase: null, user: null, response: jsonError("Chỉ superadmin mới được thao tác này.", 403) };
   }
   return gate;
 }
@@ -50,7 +50,7 @@ export async function assignedIds(supabase: Db, userId: string): Promise<Set<str
   const hit = scopeCache.get(userId);
   if (hit && Date.now() - hit.at < ACCESS_TTL_MS) return hit.ids;
   const access = await loadAccess(supabase, userId);
-  if (access.role === "admin") {
+  if (access.role === "superadmin") {
     scopeCache.set(userId, { at: Date.now(), ids: null });
     return null;
   }
@@ -95,7 +95,7 @@ export async function requireAnyDuty(duties: Duty[]) {
   if (!gate.user || !gate.supabase) return gate;
   try {
     const access = await loadAccess(gate.supabase, gate.user.id);
-    const held = access.role === "admin" || duties.some((duty) => access.duties.includes(duty) || (duty === "ke_toan" && access.duties.includes("ke_toan_truong")));
+    const held = access.role === "superadmin" || duties.some((duty) => access.duties.includes(duty) || (duty === "ke_toan" && access.duties.includes("ke_toan_truong")));
     if (!held) {
       return { supabase: null, user: null, response: jsonError(`Bạn không có quyền ${duties.map(dutyLabel).join(" hoặc ")}.`, 403) };
     }
@@ -109,13 +109,17 @@ export function requireDuty(duty: Duty) {
   return requireAnyDuty([duty]);
 }
 
+export function requireHrDesk() {
+  return requireDuty("nhan_su");
+}
+
 export async function requirePeopleDesk() {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate;
   try {
     const access = await loadAccess(gate.supabase, gate.user.id);
-    if (access.role !== "admin" && !access.duties.includes("nhan_su")) {
-      return { supabase: null, user: null, response: jsonError("Chỉ admin hoặc nhân sự mới vào phần này.", 403) };
+    if (access.role !== "superadmin" && !access.duties.includes("nhan_su") && !access.duties.includes("duyet_cong")) {
+      return { supabase: null, user: null, response: jsonError("Chỉ superadmin, nhân sự hoặc người duyệt công mới vào phần này.", 403) };
     }
     return { ...gate, access };
   } catch (err) {
@@ -133,13 +137,13 @@ export async function adminCount(supabase: Db) {
   const { count, error } = await supabase
     .from("profiles")
     .select("id", { count: "exact", head: true })
-    .eq("app_role", "admin");
+    .eq("app_role", "superadmin");
   if (error) throw new Error(error.message);
   return count || 0;
 }
 
 export async function saveDuties(supabase: Db, userId: string, role: string, duties: Duty[]) {
-  const next = role === "admin" ? dutiesFromRole("admin", true) : cleanDuties(duties);
+  const next = role === "superadmin" ? dutiesFromRole("superadmin", true) : cleanDuties(duties);
   const saved = await supabase.from("profiles").update({ duties: next, can_quote: next.includes("bao_gia") }).eq("id", userId);
   if (saved.error && /duties|schema cache|column/i.test(saved.error.message)) {
     await saveQuoteFlag(supabase, userId, next.includes("bao_gia"));

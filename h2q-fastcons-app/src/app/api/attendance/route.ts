@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { shiftsOverlap, workShift } from "@/lib/construction/rules";
+import { shiftsOverlap, todayInHoChiMinh, workShift } from "@/lib/construction/rules";
 import { noteRequired, shiftCredit, workerBoardStamp } from "@/lib/construction/staff-clock";
 import { jsonError, requireUser, type Db } from "@/lib/data/field";
 import { loadAccess, requireAnyDuty } from "@/lib/data/people";
+import { loadShiftMarks } from "@/lib/data/pay";
 import { projectByCode } from "@/lib/data/registers";
 
 export const runtime = "nodejs";
@@ -45,7 +46,7 @@ function markOf(row: Row) {
 }
 
 async function memberOrAdmin(supabase: Db, userId: string, role: string, projectId: string) {
-  if (role === "admin") return true;
+  if (role === "superadmin") return true;
   const member = await supabase.from("project_members").select("project_id").eq("project_id", projectId).eq("user_id", userId).maybeSingle();
   if (member.error) throw new Error(member.error.message);
   return Boolean(member.data);
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   const url = new URL(request.url);
   const code = url.searchParams.get("project") || "";
-  const month = url.searchParams.get("month") || new Date().toISOString().slice(0, 7);
+  const month = url.searchParams.get("month") || todayInHoChiMinh().slice(0, 7);
   try {
     const project = code ? await projectByCode(gate.supabase, code, gate.user.id) : null;
     if (code && !project) return jsonError("Không tìm thấy công trình.", 404);
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
       query,
       project ? gate.supabase.from("crew_jobs").select("crew_id").eq("project_id", project.id) : Promise.resolve({ data: [], error: null }),
       project ? gate.supabase.from("project_staff").select("worker_id, role").eq("project_id", project.id) : Promise.resolve({ data: [], error: null }),
-      project && gate.access.role !== "admin"
+      project && gate.access.role !== "superadmin"
         ? gate.supabase.from("project_members").select("member_role").eq("project_id", project.id).eq("user_id", gate.user.id).maybeSingle()
         : Promise.resolve({ data: { member_role: "admin" }, error: null }),
     ]);
@@ -116,10 +117,11 @@ export async function GET(request: Request) {
     const assigned = Boolean(project) && !staff.error;
     const assignedRole = new Map(staffRows.map((row) => [row.worker_id, row.role]));
     const names = new Map(people.map((row) => [row.id, row]));
+    const marks = await loadShiftMarks(gate.supabase);
     const lines = boardRows.map((row) => {
       const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
       const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
-      const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start, end });
+      const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start, end, date: String(row.work_date).slice(0, 10), marks });
       const next = { ...row, status, start_time: start, end_time: end };
       return {
         ...next,
@@ -143,7 +145,7 @@ export async function GET(request: Request) {
     const marked = new Set(lines.map((line) => line.worker_id));
     const roster = assigned ? people.filter((person) => assignedRole.has(person.id) || marked.has(person.id)) : people;
     const memberRole = (member.data as { member_role?: string } | null)?.member_role || "";
-    const canCheck = gate.access.role === "admin" || gate.access.duties.includes("kiem_soat") || (Boolean(project) && memberRole === "admin");
+    const canCheck = gate.access.role === "superadmin" || gate.access.duties.includes("kiem_soat") || (Boolean(project) && memberRole === "admin");
     return NextResponse.json({
       rows: lines,
       totals,
@@ -280,7 +282,8 @@ async function confirmRow(body: Record<string, unknown>) {
   const access = await loadAccess(gate.supabase, gate.user.id);
   const member = await gate.supabase.from("project_members").select("member_role").eq("project_id", row.project_id).eq("user_id", gate.user.id).maybeSingle();
   if (member.error) return jsonError(member.error.message, 400);
-  const siteManager = access.role === "admin" || (member.data as { member_role?: string } | null)?.member_role === "admin";
+  const memberRole = (member.data as { member_role?: string } | null)?.member_role || "";
+  const siteManager = access.role === "superadmin" || memberRole === "admin";
   if (!siteManager && !access.duties.includes("kiem_soat")) return jsonError("Bạn không được xác nhận giờ công trình này.", 403);
   if (!(await memberOrAdmin(gate.supabase, gate.user.id, access.role, row.project_id))) {
     return jsonError("Bạn không kiểm soát công trình này.", 403);

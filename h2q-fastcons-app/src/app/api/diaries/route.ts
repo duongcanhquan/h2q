@@ -10,6 +10,7 @@ import {
 } from "@/lib/data/field";
 import { evaluateGeofence } from "@/lib/geo/geofence";
 import { dayLabour } from "@/lib/construction/chart-series";
+import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { presentWorkerIds } from "@/lib/construction/papers";
 import type { DiaryRecord, ProjectRecord } from "@/lib/supabase/database.types";
 import type { SiteDiaryPayload } from "@/lib/domain/types";
@@ -137,7 +138,7 @@ export async function POST(request: Request) {
     return jsonError("Dữ liệu nhật ký không đọc được.", 400);
   }
   if (!body.project) return jsonError("Thiếu công trình.", 400);
-  const date = body.date || new Date().toISOString().slice(0, 10);
+  const date = body.date || todayInHoChiMinh();
   const settings = await loadSettings(supabase);
   if (!settings.enable_site_diary) return jsonError("Nhật ký đang tắt.", 400);
   if (settings.gps_required && (num(body.gps_lat) == null || num(body.gps_lng) == null)) {

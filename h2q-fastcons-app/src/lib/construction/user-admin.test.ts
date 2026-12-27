@@ -62,9 +62,10 @@ test("danh sách gồm nhân sự chưa đăng nhập và tài khoản chưa g�
 });
 
 test("tóm tắt quyền: giám đốc, chưa giao, hoặc các ô đã tích", () => {
-  assert.equal(dutySummary("admin", []), "Giám đốc");
+  assert.equal(dutySummary("superadmin", []), "Superadmin");
+  assert.equal(dutySummary("admin", ["nhan_su"]), "Hồ sơ người");
   assert.equal(dutySummary("engineer", []), "Chưa giao quyền");
-  assert.equal(dutySummary("engineer", ["thi_cong", "nhan_su"]), "Thi công hiện trường, Nhân sự");
+  assert.equal(dutySummary("engineer", ["thi_cong", "nhan_su"]), "Thi công hiện trường, Hồ sơ người");
 });
 
 test("tích hoặc bỏ một chức năng, không nhân đôi", () => {

@@ -52,7 +52,7 @@ export function CashBoard({ initialBook = "" }: { initialBook?: string }) {
     if (!list.ok) throw new ApiError(projectsBody.message || "Không tải được công trình.", list.status);
     const who = (session.body || {}) as { app_role?: string; duties?: string[] };
     const duties = who.duties || [];
-    const office = who.app_role === "admin" || duties.includes("ke_toan_truong");
+    const office = who.app_role === "superadmin" || duties.includes("ke_toan_truong");
     const canPost = office || duties.includes("ke_toan");
     setAdmin(canPost);
     setOffice(office);

@@ -61,7 +61,7 @@ export function ScheduleBoard({ initialProject = "" }: { initialProject?: string
     const rows = body.projects || [];
     const sessionBody = (session.body || {}) as { app_role?: string; duties?: string[] };
     const duties = Array.isArray(sessionBody.duties) ? sessionBody.duties : [];
-    const plan = sessionBody.app_role === "admin" || duties.includes("quan_ly");
+    const plan = sessionBody.app_role === "superadmin" || duties.includes("quan_ly");
     setProjects(rows);
     setCanPlan(plan);
     setCanActual(plan || duties.includes("thi_cong"));

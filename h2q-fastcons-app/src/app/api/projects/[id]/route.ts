@@ -26,7 +26,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!current.data) return jsonError("Không tìm thấy công trình.", 404);
   const projectId = (current.data as { id: string }).id;
   const access = await loadAccess(gate.supabase, gate.user.id);
-  if (access.role !== "admin") return jsonError("Chỉ admin được sửa hoặc xóa thông tin công trình.", 403);
+  if (access.role !== "superadmin") return jsonError("Chỉ admin được sửa hoặc xóa thông tin công trình.", 403);
   const scope = await assignedIds(gate.supabase, gate.user.id);
   if (scope && !scope.has(projectId)) return jsonError("Bạn không được sửa công trình này.", 403);
 

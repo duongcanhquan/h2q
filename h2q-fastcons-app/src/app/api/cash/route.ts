@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireUser } from "@/lib/data/field";
+import { jsonError, readPages, requireUser } from "@/lib/data/field";
 import { assignedIds, requireAnyDuty, requireDuty } from "@/lib/data/people";
-import { assertCashDisbursement, cashAmount, cashBalance, isCalendarDay } from "@/lib/construction/rules";
+import { assertCashDisbursement, cashAmount, cashBalance, cashEntryKind, isCalendarDay } from "@/lib/construction/rules";
 import type { CashBookRow, CashEntryRow, Json, ProjectRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -36,12 +36,12 @@ export async function GET(request: Request) {
   const opening = book ? Number(book.opening_balance) : 0;
   const openingOn = book?.opening_on || "";
   const entriesRes = book
-    ? await gate.supabase.from("cash_entries").select("*").eq("book_id", book.id).order("book_date").order("created_at")
+    ? await readPages((start, end) => gate.supabase.from("cash_entries").select("id, code, kind, book_date, voucher_date, description, counterparty, amount").eq("book_id", book.id).order("book_date").order("created_at").range(start, end))
     : { data: [], error: null };
   if (entriesRes.error) return jsonError(entriesRes.error.message, 400);
   let running = opening;
   const entries = ((entriesRes.data || []) as CashEntryRow[]).map((row) => {
-    const kind = row.kind === "chi" || row.kind === "tam_ung" || row.kind === "hoan_ung" ? row.kind : "thu";
+    const kind = cashEntryKind(row.kind);
     const amount = Number(row.amount);
     running = cashBalance(running, [{ kind, amount }]);
     return {
@@ -91,6 +91,9 @@ export async function POST(request: Request) {
   if (body?.action === "opening") {
     const openingOn = String(body.openingOn || "");
     if (!isCalendarDay(openingOn)) return jsonError("Ngày không hợp lệ.", 400);
+    const opened = await bookRef(gate.supabase, book, gate.user.id);
+    if (opened.error && "missing" in opened) return jsonError(opened.error, 404);
+    if (opened.error) return jsonError(opened.error, 400);
     let opening = 0;
     try {
       opening = Math.round(Number(body.openingBalance ?? 0));
@@ -106,6 +109,15 @@ export async function POST(request: Request) {
   }
 
   if (body?.action === "transfer") {
+    const fromBook = await bookRef(gate.supabase, book, gate.user.id);
+    if (fromBook.error && "missing" in fromBook) return jsonError(fromBook.error, 404);
+    if (fromBook.error) return jsonError(fromBook.error, 400);
+    const toRef = String(body.toBook || "");
+    if (toRef && toRef !== "van_phong") {
+      const toBook = await bookRef(gate.supabase, toRef, gate.user.id);
+      if (toBook.error && "missing" in toBook) return jsonError(toBook.error, 404);
+      if (toBook.error) return jsonError(toBook.error, 400);
+    }
     const posted = await gate.supabase.rpc("post_cash_transfer", {
       p_body: {
         from_book: book,
@@ -139,13 +151,13 @@ export async function POST(request: Request) {
   if (found.error && "missing" in found) return jsonError(found.error, 404);
   if (found.error) return jsonError(found.error, 400);
   if (found.book && bookDate < found.book.opening_on) return jsonError("Ngày ghi sổ không trước ngày tồn đầu.", 400);
-  if (kind === "chi" && found.book) {
+  if ((kind === "chi" || kind === "tam_ung") && found.book) {
     const prior = await gate.supabase.from("cash_entries").select("kind, amount").eq("book_id", found.book.id);
     if (prior.error) return jsonError(prior.error.message, 400);
     const balance = cashBalance(
       Number(found.book.opening_balance),
       ((prior.data || []) as Pick<CashEntryRow, "kind" | "amount">[]).map((row) => ({
-        kind: row.kind === "chi" ? "chi" : "thu",
+        kind: cashEntryKind(row.kind),
         amount: Number(row.amount),
       })),
     );

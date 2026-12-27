@@ -21,24 +21,30 @@ import {
   staffOvertimeMinutes,
 } from "./staff-clock.ts";
 
-test("thứ tự tự chấm là vào ca, tan ca, tăng ca vào, kết thúc tăng ca", () => {
-  assert.equal(nextPunch([]), "vao");
-  assert.equal(nextPunch(["vao"]), "tan");
-  assert.equal(nextPunch(["vao", "tan"]), "tang_ca_vao");
-  assert.equal(nextPunch(["vao", "tan", "tang_ca_vao"]), "tang_ca_ra");
-  assert.equal(nextPunch(["vao", "tan", "tang_ca_vao", "tang_ca_ra"]), null);
+test("tự chấm thứ 7 văn phòng tan 16:30 vẫn nửa ngày", () => {
+  const day = staffDayFromPunches(
+    [{ kind: "vao", at: "07:30", review: "dong_y" }, { kind: "tan", at: "16:30", review: "dong_y" }],
+    { date: "2026-12-26", khoi: "van_phong" },
+  );
+  assert.equal(day.status, "Nửa ngày");
 });
 
-test("tan ca rồi thì ca chính đã xong, tăng ca là bước thêm", () => {
+test("thứ tự tự chấm là vào ca rồi tan ca, không còn bước tăng ca", () => {
+  assert.equal(nextPunch([]), "vao");
+  assert.equal(nextPunch(["vao"]), "tan");
+  assert.equal(nextPunch(["vao", "tan"]), null);
+  assert.equal(nextPunch(["vao", "tan", "tang_ca_vao"]), null);
+});
+
+test("tan ca rồi thì ca chính đã xong, không còn nút tăng ca", () => {
   assert.equal(shiftClosed([]), false);
   assert.equal(shiftClosed(["vao"]), false);
   assert.equal(shiftClosed(["vao", "tan"]), true);
   assert.equal(clockAction([]), "vao");
   assert.equal(clockAction(["vao"]), "tan");
   assert.equal(clockAction(["vao", "tan"]), null);
-  assert.equal(otAction(["vao", "tan"]), "tang_ca_vao");
-  assert.equal(otAction(["vao", "tan", "tang_ca_vao"]), "tang_ca_ra");
-  assert.equal(otAction(["vao", "tan", "tang_ca_vao", "tang_ca_ra"]), null);
+  assert.equal(otAction(["vao", "tan"]), null);
+  assert.equal(otAction(["vao", "tan", "tang_ca_vao"]), null);
 });
 
 test("giờ chấm luôn dạng 07:30", () => {
@@ -131,6 +137,14 @@ test("nhảy vị trí quá nhanh giữa hai lần chấm thì nghi ảo", () =>
     at: 1_000 + 120_000,
   });
   assert.equal(jump.flag, "nghi_ao");
+});
+
+test("ca tăng ca qua đêm vẫn ra phút làm thêm", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "07:30", end_time: "17:00", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+    { work_date: "2026-12-24", status: "Có mặt", start_time: "22:00", end_time: "02:00", review_status: "dong_y", shift_kind: "tang_ca", source: "tu_cham" },
+  ]);
+  assert.equal(days[0]?.overtimeMinutes, 240);
 });
 
 test("lương bỏ dòng phủ quyết và không cộng ngày công từ ca tăng ca", () => {
@@ -367,6 +381,34 @@ test("cuối tuần làm bù vẫn tính đủ ca như ngày thường", () => {
   ]);
   assert.equal(days[0]?.status, "Có mặt");
   assert.equal(days[0]?.overtimeMinutes, 90);
+});
+
+test("cài đặt đổi mốc ca thì công đổi theo", () => {
+  const marks = { morningEnd: "12:00", fullLeave: "17:00", lateAbsent: "18:00", minStay: 45 };
+  assert.equal(shiftCredit({ start: "11:45", end: "17:00", marks }), "Có mặt");
+  assert.equal(shiftCredit({ start: "12:00", end: "17:00", marks }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "07:30", end: "16:45", marks }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "07:30", end: "08:10", marks }), "Vắng");
+  assert.equal(shiftCredit({ start: "17:30", end: "", marks }), "Nửa ngày");
+  assert.equal(shiftCredit({ start: "18:00", end: "", marks }), "Vắng");
+});
+
+test("tắt nửa buổi thứ 7 thì văn phòng tính như ngày thường", () => {
+  assert.equal(shiftCredit({ start: "07:30", end: "16:30", date: "2026-12-26", khoi: "van_phong", marks: { officeSaturdayHalf: false } }), "Có mặt");
+});
+
+test("lương thứ 7 văn phòng lấy nửa công khi có khối", () => {
+  const days = payDaysFromAttendance([
+    { work_date: "2026-12-26", status: "Có mặt", start_time: "07:30", end_time: "16:30", review_status: "dong_y", shift_kind: "ca", source: "tu_cham" },
+  ], { khoi: "van_phong" });
+  assert.equal(days[0]?.status, "Nửa ngày");
+});
+
+test("ghi chú tan ca theo mốc đủ ca trong cài đặt", () => {
+  assert.equal(noteRequired("16:45", { fullLeave: "17:00" }), true);
+  assert.equal(noteRequired("17:00", { fullLeave: "17:00" }), false);
+  assert.equal(noteOffered("17:15", { lateAbsent: "17:30" }), true);
+  assert.equal(noteOffered("17:30", { lateAbsent: "17:30" }), false);
 });
 
 test("bảng công nhân bỏ dòng tự chấm và ca tăng ca", async () => {

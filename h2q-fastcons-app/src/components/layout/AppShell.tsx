@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { canOpenPath, type Duty } from "@/lib/construction/duties";
+import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { projectOnScreen, screenHref } from "@/lib/construction/screens";
 import { logout } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -48,7 +49,8 @@ const PREFETCH: Record<string, string[]> = {
   "/contracts": ["/api/registers/contracts", "/api/auth/session"],
   "/changes": ["/api/registers/changes", "/api/auth/session"],
   "/control": ["/api/registers/control"],
-  "/people": ["/api/payroll", "/api/auth/session"],
+  "/people": ["/api/auth/session"],
+  "/pay-setup": ["/api/pay-setup", "/api/auth/session"],
   "/gate": ["/api/papers", "/api/auth/session"],
   "/supply": ["/api/registers/catalog"],
   "/stock": ["/api/registers/stock"],
@@ -61,12 +63,13 @@ const PREFETCH: Record<string, string[]> = {
   "/directory": ["/api/directory", "/api/auth/session"],
   "/reports": ["/api/projects?all=1&lite=1", "/api/auth/session"],
   "/client-quote": ["/api/projects?all=1&lite=1", "/api/auth/session"],
-  "/attendance": ["/api/projects?all=1&lite=1", "/api/auth/session"],
+  "/attendance": ["/api/projects?all=1&lite=1", "/api/auth/session", "/api/attendance/mine"],
 };
 
 function prefetchRoute(href: string, prefetch?: (path: string) => void) {
   const path = href.split("?")[0];
   for (const url of PREFETCH[path] || []) warm(url);
+  if (path === "/people") warm(`/api/payroll?period=${todayInHoChiMinh().slice(0, 7)}`);
   prefetch?.(path);
 }
 
@@ -109,6 +112,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/users", label: "Người dùng", icon: Users },
       { href: "/control", label: "Điều hành đội", icon: ShieldCheck },
       { href: "/people", label: "Hồ sơ", icon: Users },
+      { href: "/pay-setup", label: "Cài đặt lương", icon: Wallet },
     ],
   },
   {
@@ -555,7 +559,7 @@ export function AppShell({
         </header>
 
         <main
-          className={`w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8 ${openProject ? "!pr-12" : ""}`}
+          className="w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pr-12 lg:px-8 lg:!pr-16 lg:pb-8"
         >
           {error ? (
             <div className="mb-4">

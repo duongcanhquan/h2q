@@ -29,6 +29,24 @@ export const MORNING_END = "11:30";
 export const LATE_ABSENT = "17:00";
 export const MIN_STAY = 30;
 
+export type ShiftMarks = {
+  morningEnd?: string;
+  fullLeave?: string;
+  lateAbsent?: string;
+  minStay?: number;
+  officeSaturdayHalf?: boolean;
+};
+
+function shiftMarks(marks?: ShiftMarks) {
+  return {
+    morningEnd: marks?.morningEnd || MORNING_END,
+    fullLeave: marks?.fullLeave || HALF_BEFORE,
+    lateAbsent: marks?.lateAbsent || LATE_ABSENT,
+    minStay: marks?.minStay && marks.minStay > 0 ? marks.minStay : MIN_STAY,
+    officeSaturdayHalf: marks?.officeSaturdayHalf !== false,
+  };
+}
+
 export type MonthRow = {
   workerId: string;
   workDate: string;
@@ -46,9 +64,8 @@ export function isPunchKind(value: string): value is PunchKind {
 }
 
 export function nextPunch(done: readonly string[]): PunchKind | null {
-  for (const kind of PUNCH_KINDS) {
-    if (!done.includes(kind)) return kind;
-  }
+  if (!done.includes("vao")) return "vao";
+  if (!done.includes("tan")) return "tan";
   return null;
 }
 
@@ -62,54 +79,66 @@ export function clockAction(done: readonly string[]): "vao" | "tan" | null {
   return null;
 }
 
-export function otAction(done: readonly string[]): "tang_ca_vao" | "tang_ca_ra" | null {
-  if (!shiftClosed(done)) return null;
-  if (!done.includes("tang_ca_vao")) return "tang_ca_vao";
-  if (!done.includes("tang_ca_ra")) return "tang_ca_ra";
-  return null;
+export function otAction(done: readonly string[] = []): "tang_ca_vao" | "tang_ca_ra" | null {
+  return done.includes("__never__") ? "tang_ca_vao" : null;
 }
 
 export function reviewCounts(status: string | null | undefined) {
   return status !== "phu_quyet";
 }
 
-export function shiftCredit(input: { start: string; end: string }): ShiftStatus {
+export function weekdayOf(date: string) {
+  return new Date(`${date}T12:00:00Z`).getUTCDay();
+}
+
+export function shiftCredit(input: { start: string; end: string; date?: string; khoi?: string | null; marks?: ShiftMarks }): ShiftStatus {
   if (!input.start) return "Vắng";
+  const marks = shiftMarks(input.marks);
   const arrived = clockMinutes(input.start);
-  const lateAbsent = clockMinutes(LATE_ABSENT);
+  const lateAbsent = clockMinutes(marks.lateAbsent);
+  const saturdayOffice = Boolean(input.date && weekdayOf(input.date) === 6 && input.khoi === "van_phong" && marks.officeSaturdayHalf);
+  if (saturdayOffice) {
+    const morning = clockMinutes(marks.morningEnd);
+    if (arrived == null || morning == null || arrived >= morning) return "Vắng";
+    if (!input.end) return "Nửa ngày";
+    const left = clockMinutes(input.end);
+    if (left == null || left <= arrived || left - arrived < marks.minStay) return "Vắng";
+    if (left < morning) return "Vắng";
+    return "Nửa ngày";
+  }
   if (!input.end) {
     if (arrived != null && lateAbsent != null && arrived >= lateAbsent) return "Vắng";
     return "Nửa ngày";
   }
   const left = clockMinutes(input.end);
-  if (arrived == null || left == null || left <= arrived || left - arrived < MIN_STAY) return "Vắng";
-  const morning = clockMinutes(MORNING_END);
-  const gate = clockMinutes(HALF_BEFORE);
+  if (arrived == null || left == null || left <= arrived || left - arrived < marks.minStay) return "Vắng";
+  const morning = clockMinutes(marks.morningEnd);
+  const gate = clockMinutes(marks.fullLeave);
   if (morning == null || arrived >= morning) return "Nửa ngày";
   if (gate == null || left < gate) return "Nửa ngày";
   return "Có mặt";
 }
 
-export function noteRequired(end: string) {
+export function noteRequired(end: string, marks?: ShiftMarks) {
   const left = clockMinutes(end);
-  const gate = clockMinutes(HALF_BEFORE);
+  const gate = clockMinutes(shiftMarks(marks).fullLeave);
   return left != null && gate != null && left < gate;
 }
 
-export function noteOffered(end: string) {
+export function noteOffered(end: string, marks?: ShiftMarks) {
   const left = clockMinutes(end);
-  const gate = clockMinutes(NOTE_BEFORE);
+  const gate = clockMinutes(shiftMarks(marks).lateAbsent);
   return left != null && gate != null && left < gate;
 }
 
-export function staffDayFromPunches(punches: PunchIn[]): StaffDay {
+export function staffDayFromPunches(punches: PunchIn[], shift?: { date?: string; khoi?: string | null; marks?: ShiftMarks }): StaffDay {
   const kept = punches.filter((punch) => reviewCounts(punch.review));
   const at = (kind: PunchKind) => kept.find((punch) => punch.kind === kind)?.at || "";
   const start = at("vao");
   const end = at("tan");
   const otStart = at("tang_ca_vao");
   const otEnd = at("tang_ca_ra");
-  const status = shiftCredit({ start, end });
+  const status = shiftCredit({ start, end, date: shift?.date, khoi: shift?.khoi, marks: shift?.marks });
   return {
     start,
     end,
@@ -126,8 +155,8 @@ export function staffOvertimeMinutes(day: StaffDay) {
   if (!day.otStart || !day.otEnd) return 0;
   const start = clockMinutes(day.otStart);
   const end = clockMinutes(day.otEnd);
-  if (start == null || end == null || end <= start) return 0;
-  return end - start;
+  if (start == null || end == null || end === start) return 0;
+  return (end < start ? end + 1440 : end) - start;
 }
 
 export function monthSummary(rows: MonthRow[]) {
@@ -255,7 +284,7 @@ export function payDaysFromAttendance(rows: {
   shift_kind?: string | null;
   source?: string | null;
   admin_edit?: boolean | null;
-}[]) {
+}[], shift?: { khoi?: string | null; marks?: ShiftMarks }) {
   const byDate = new Map<string, { date: string; status: string; overtimeMinutes: number }>();
   for (const row of rows) {
     if (!reviewCounts(row.review_status)) continue;
@@ -275,7 +304,7 @@ export function payDaysFromAttendance(rows: {
       ? "Vắng"
       : row.admin_edit
         ? row.status
-        : shiftCredit({ start, end });
+        : shiftCredit({ start, end, date, khoi: shift?.khoi, marks: shift?.marks });
     current.status = higherCredit(current.status, next);
     if (next !== "Vắng" && row.start_time && row.end_time && row.source !== "tu_cham") {
       current.overtimeMinutes += spanOvertime(row.start_time, row.end_time);
@@ -293,8 +322,9 @@ function higherCredit(current: string, next: string) {
 function spanMinutes(start: string | null, end: string | null) {
   if (!start || !end) return 0;
   const from = clockMinutes(String(start).slice(0, 5));
-  const to = clockMinutes(String(end).slice(0, 5));
-  if (from == null || to == null || to <= from) return 0;
+  let to = clockMinutes(String(end).slice(0, 5));
+  if (from == null || to == null || to === from) return 0;
+  if (to < from) to += 1440;
   return to - from;
 }
 

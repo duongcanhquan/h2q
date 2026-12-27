@@ -9,7 +9,7 @@ import {
   parseAssignments,
   replaceAssignments,
   requireAdmin,
-  requirePeopleDesk,
+  requireHrDesk,
   saveDuties,
   saveStaffIdentity,
 } from "@/lib/data/people";
@@ -23,7 +23,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Params) {
-  const gate = await requirePeopleDesk();
+  const gate = await requireHrDesk();
   if (!gate.user || !gate.supabase) return gate.response;
   const { id } = await params;
 
@@ -39,9 +39,9 @@ export async function PATCH(request: Request, { params }: Params) {
     const directory = await loadStaffDirectory(gate.supabase);
     const staff = directory.staff.find((row) => row.id === id || row.worker_id === id || row.profile_id === id);
     if (!staff) return jsonError("Không tìm thấy người dùng.", 404);
-    if (actor.role !== "admin" && staff.profile_id === gate.user.id) return jsonError("Không tự sửa quyền của chính mình.", 403);
-    if (actor.role !== "admin" && staff.app_role === "admin") return jsonError("Không sửa được tài khoản admin.", 403);
-    if (actor.role !== "admin" && role === "admin") return jsonError("Chỉ admin mới gán được quyền admin.", 403);
+    if (actor.role !== "superadmin" && staff.profile_id === gate.user.id) return jsonError("Không tự sửa quyền của chính mình.", 403);
+    if (actor.role !== "superadmin" && staff.app_role === "superadmin") return jsonError("Không sửa được tài khoản superadmin.", 403);
+    if (actor.role !== "superadmin" && role === "superadmin") return jsonError("Chỉ superadmin mới gán được quyền superadmin.", 403);
 
     let workerId = staff.worker_id;
     if (!workerId) {
@@ -78,8 +78,8 @@ export async function PATCH(request: Request, { params }: Params) {
       if (existing.error) return jsonError(existing.error.message, 400);
       const row = existing.data as Pick<ProfileRow, "id" | "app_role" | "email"> | null;
       if (!row) return jsonError("Không tìm thấy người dùng.", 404);
-      if (row.app_role === "admin" && role !== "admin" && (await adminCount(gate.supabase)) <= 1) {
-        return jsonError("Phải còn ít nhất một admin.", 400);
+      if (row.app_role === "superadmin" && role !== "superadmin" && (await adminCount(gate.supabase)) <= 1) {
+        return jsonError("Phải còn ít nhất một superadmin.", 400);
       }
       const assignments = parseAssignments(body?.assignments, new Set(directory.projects.map((item) => item.id)));
       if (typeof assignments === "string") return jsonError(assignments, 400);
@@ -126,8 +126,8 @@ export async function DELETE(_request: Request, { params }: Params) {
     if (existing.error) return jsonError(existing.error.message, 400);
     const row = existing.data as Pick<ProfileRow, "app_role"> | null;
     if (!row) return jsonError("Người này chưa có tài khoản để xóa.", 404);
-    if (row.app_role === "admin" && (await adminCount(gate.supabase)) <= 1) {
-      return jsonError("Phải còn ít nhất một admin.", 400);
+    if (row.app_role === "superadmin" && (await adminCount(gate.supabase)) <= 1) {
+      return jsonError("Phải còn ít nhất một superadmin.", 400);
     }
 
     const admin = createSupabaseAdmin();

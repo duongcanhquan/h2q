@@ -167,7 +167,7 @@ export function SystemBoard() {
               ["Có mặt", board.attendance.present, "#0F766E"],
               ["Vắng", board.attendance.absent, "#94A3B8"],
               ["Muộn", board.attendance.late, "#D97706"],
-              ["Tăng ca", board.attendance.overtime, "#EA580C"],
+              ["Làm thêm", board.attendance.overtime, "#EA580C"],
             ]} />
           </Chart>
         ) : board.mine.linked ? (
@@ -176,7 +176,7 @@ export function SystemBoard() {
               ["Có mặt", board.mine.present, "#0F766E"],
               ["Vắng", board.mine.absent, "#94A3B8"],
               ["Muộn", board.mine.late, "#D97706"],
-              ["Tăng ca", hours + (minutes ? 1 : 0), "#EA580C"],
+              ["Làm thêm", hours + (minutes ? 1 : 0), "#EA580C"],
             ]} />
           </Chart>
         ) : null}
@@ -252,12 +252,11 @@ function Chart({ title, children }: { title: string; children: ReactNode }) {
 
 function Donut({ slices }: { slices: { label: string; count: number; color: string }[] }) {
   const total = slices.reduce((sum, item) => sum + item.count, 0) || 1;
-  let cursor = 0;
-  const stops = slices.filter((item) => item.count > 0).map((item) => {
-    const start = cursor;
-    cursor += (item.count / total) * 100;
-    return `${item.color} ${start}% ${cursor}%`;
-  });
+  const stops = slices.filter((item) => item.count > 0).reduce<{ cursor: number; parts: string[] }>((acc, item) => {
+    const start = acc.cursor;
+    const cursor = start + (item.count / total) * 100;
+    return { cursor, parts: [...acc.parts, `${item.color} ${start}% ${cursor}%`] };
+  }, { cursor: 0, parts: [] }).parts;
   const paint = stops.length ? `conic-gradient(${stops.join(",")})` : "#E2E8F0";
   return (
     <div className="flex items-center gap-4">

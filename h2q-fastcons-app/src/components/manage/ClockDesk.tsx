@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { TimeBoard } from "@/components/manage/TimeBoard";
 import { MineClock } from "@/components/manage/MineClock";
 import { MonthClock } from "@/components/manage/MonthClock";
+import { getJson } from "@/lib/api/cache";
 
 type Tab = "toi" | "cong_nhan" | "thang";
 
@@ -13,17 +14,17 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
   const [duties, setDuties] = useState<string[]>([]);
 
   useEffect(() => {
-    void fetch("/api/auth/session", { credentials: "include" })
-      .then((response) => response.json())
-      .then((body: { app_role?: string; duties?: string[] }) => {
+    void getJson("/api/auth/session")
+      .then((entry) => {
+        const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
         setRole(body.app_role || "");
         setDuties(Array.isArray(body.duties) ? body.duties : []);
       })
       .catch(() => undefined);
   }, []);
 
-  const canMarkWorkers = role === "admin" || duties.includes("thi_cong") || duties.includes("kiem_soat") || duties.includes("quan_ly");
-  const canMonth = role === "admin" || duties.includes("nhan_su");
+  const canMarkWorkers = role === "superadmin" || duties.includes("thi_cong") || duties.includes("kiem_soat") || duties.includes("quan_ly");
+  const canMonth = role === "superadmin" || duties.includes("nhan_su") || duties.includes("duyet_cong");
   const tabs: { id: Tab; label: string }[] = [
     { id: "toi", label: "Của tôi" },
     ...(canMarkWorkers ? [{ id: "cong_nhan" as const, label: "Công nhân" }] : []),
@@ -32,9 +33,9 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="phone-actions flex flex-wrap gap-2">
+      <div role="tablist" className="desk-tabs">
         {tabs.map((item) => (
-          <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`btn min-h-14 min-w-[6.5rem] flex-1 text-lg ${tab === item.id ? "btn-primary" : "btn-secondary"}`}>
+          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={tab === item.id ? "is-on" : ""}>
             {item.label}
           </button>
         ))}

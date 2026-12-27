@@ -52,7 +52,7 @@ function formFromPerson(person: StaffRow) {
     id_no: person.id_no,
     role_title: person.role_title,
     app_role: person.app_role,
-    duties: person.app_role === "admin" ? ALL_DUTIES : person.duties || [],
+    duties: person.app_role === "superadmin" ? ALL_DUTIES : person.duties || [],
     assigned,
   };
 }
@@ -91,8 +91,8 @@ export function UserAdmin() {
   const shown = useMemo(() => filterPeople(people, query), [people, query]);
   const loginPeople = useMemo(() => shown.filter((row) => row.has_login), [shown]);
   const person = people.find((row) => row.id === picked) || null;
-  const lockedAdmin = Boolean(person && actor !== "admin" && person.app_role === "admin" && person.has_login);
-  const lockedSelf = Boolean(person && actor !== "admin" && person.profile_id === me);
+  const lockedAdmin = Boolean(person && actor !== "superadmin" && person.app_role === "superadmin" && person.has_login);
+  const lockedSelf = Boolean(person && actor !== "superadmin" && person.profile_id === me);
 
   async function reload(force = false) {
     const response = await getJson("/api/admin/users", force);
@@ -106,9 +106,12 @@ export function UserAdmin() {
   }
 
   useEffect(() => {
-    reload()
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
-      .finally(() => setLoading(false));
+    const boot = window.setTimeout(() => {
+      reload()
+        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Không tải được danh sách."))
+        .finally(() => setLoading(false));
+    }, 0);
+    return () => window.clearTimeout(boot);
   }, []);
 
   function pickPerson(next: StaffRow, nextTab?: Tab) {
@@ -143,8 +146,8 @@ export function UserAdmin() {
       address: form.address.trim(),
       id_no: form.id_no.trim(),
       role_title: form.role_title.trim(),
-      app_role: form.app_role === "admin" ? "admin" : "engineer",
-      duties: form.app_role === "admin" ? ALL_DUTIES : form.duties,
+      app_role: form.app_role === "superadmin" ? "superadmin" : form.app_role === "admin" ? "admin" : "engineer",
+      duties: form.app_role === "superadmin" ? ALL_DUTIES : form.duties,
       assignments: kind === "new" ? [] : assignmentsFromAssigned(form.assigned),
     };
     try {
@@ -308,7 +311,7 @@ export function UserAdmin() {
               >
                 <h3 className="font-semibold text-slate-900">{person.full_name}</h3>
                 {lockedAdmin || lockedSelf ? (
-                  <p className="text-sm text-slate-600">{lockedAdmin ? "Nhân sự không sửa tài khoản giám đốc." : "Nhân sự không tự sửa hồ sơ của chính mình."}</p>
+                  <p className="text-sm text-slate-600">{lockedAdmin ? "Nhân sự không sửa tài khoản superadmin." : "Nhân sự không tự sửa hồ sơ của chính mình."}</p>
                 ) : (
                   <>
                     {identityFields}
@@ -386,7 +389,7 @@ export function UserAdmin() {
             <p className="text-sm text-slate-500">Chọn người đã có tài khoản để đổi quyền.</p>
           ) : lockedAdmin || lockedSelf ? (
             <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              {lockedAdmin ? "Nhân sự không sửa tài khoản giám đốc." : "Nhân sự không tự sửa quyền của chính mình."}
+              {lockedAdmin ? "Nhân sự không sửa tài khoản superadmin." : "Nhân sự không tự sửa quyền của chính mình."}
             </p>
           ) : (
             <form
@@ -397,48 +400,54 @@ export function UserAdmin() {
               className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
             >
               <h3 className="section-title">Quyền của {person.full_name}</h3>
-              {identityFields}
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="field-label">Email</span>
-                  <input className={fieldClass} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-                </label>
-                <label className="block space-y-1">
-                  <span className="field-label">Mật khẩu mới</span>
-                  <input className={fieldClass} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Để trống nếu giữ mật khẩu cũ" />
-                </label>
-              </div>
-              {actor === "admin" ? (
-                <label className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm text-white">
-                  <input
-                    type="checkbox"
-                    className="size-4"
-                    checked={form.app_role === "admin"}
-                    onChange={(e) => {
-                      const admin = e.target.checked;
-                      setForm({ ...form, app_role: admin ? "admin" : "engineer", duties: admin ? ALL_DUTIES : form.duties });
-                    }}
-                  />
-                  Giám đốc
-                </label>
-              ) : null}
-              <div className="grid gap-2 sm:grid-cols-2">
-                {DUTY_GROUPS.flatMap((group) => group.items).map((item) => (
-                  <label key={item.id} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm text-slate-800">
+              <p className="text-sm text-slate-500">{person.email || "Chưa có email"} · {person.role_title || "Chưa ghi vị trí"}</p>
+              {actor === "superadmin" ? (
+                <section className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                  <h3 className="text-sm font-semibold text-slate-950">Hệ thống</h3>
+                  <label className="mt-2 flex min-h-11 items-start gap-2 rounded-xl bg-slate-900 px-3 py-2 text-sm text-white">
                     <input
                       type="checkbox"
-                      className="size-4"
-                      checked={form.app_role === "admin" || form.duties.includes(item.id)}
+                      className="mt-1 size-4"
+                      checked={form.app_role === "superadmin"}
                       onChange={(e) => {
-                        if (form.app_role === "admin") {
-                          setError("Bỏ ô Giám đốc nếu muốn chọn từng chức năng.");
-                          return;
-                        }
-                        setForm({ ...form, duties: toggleDuty(form.duties, item.id, e.target.checked) });
+                        const admin = e.target.checked;
+                        setForm({ ...form, app_role: admin ? "superadmin" : "engineer", duties: admin ? ALL_DUTIES : form.duties });
                       }}
                     />
-                    {item.label}
+                    <span>
+                      <span className="block font-medium">Superadmin</span>
+                      <span className="block text-xs text-slate-200">Toàn hệ thống. Tạo admin, sửa cài đặt lương, mở khóa kỳ.</span>
+                    </span>
                   </label>
+                </section>
+              ) : null}
+              <div className="grid gap-3 xl:grid-cols-2">
+                {DUTY_GROUPS.map((group) => (
+                  <section key={group.group} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                    <h3 className="text-sm font-semibold text-slate-950">{group.group}</h3>
+                    <div className="mt-2 grid gap-2">
+                      {group.items.map((item) => (
+                        <label key={item.id} className="flex min-h-11 items-start gap-2 rounded-xl bg-white px-3 py-2 text-sm text-slate-800 ring-1 ring-slate-200">
+                          <input
+                            type="checkbox"
+                            className="mt-1 size-4"
+                            checked={form.app_role === "superadmin" || form.duties.includes(item.id)}
+                            onChange={(e) => {
+                              if (form.app_role === "superadmin") {
+                                setError("Bỏ ô Superadmin nếu muốn chọn từng chức năng.");
+                                return;
+                              }
+                              setForm({ ...form, duties: toggleDuty(form.duties, item.id, e.target.checked) });
+                            }}
+                          />
+                          <span>
+                            <span className="block font-medium text-slate-950">{item.label}</span>
+                            <span className="block text-xs text-slate-600">{item.detail}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
               <div className="phone-table overflow-x-auto rounded-xl ring-1 ring-slate-200">
@@ -458,13 +467,13 @@ export function UserAdmin() {
                         <tr key={project.id} className="border-t border-slate-100">
                           <td className="px-3 py-2" data-label="Công trình">{project.code} · {project.name}</td>
                           <td className="px-3 py-2" data-label="Được vào">
-                            <input type="checkbox" className="size-4" checked={checks.enter} onChange={(e) => setProjectCheck(project.id, "enter", e.target.checked)} />
+                            <input type="checkbox" className="size-5 min-h-11 min-w-11" checked={checks.enter} onChange={(e) => setProjectCheck(project.id, "enter", e.target.checked)} />
                           </td>
                           <td className="px-3 py-2" data-label="Hiện trường">
-                            <input type="checkbox" className="size-4" checked={checks.field} onChange={(e) => setProjectCheck(project.id, "field", e.target.checked)} />
+                            <input type="checkbox" className="size-5 min-h-11 min-w-11" checked={checks.field} onChange={(e) => setProjectCheck(project.id, "field", e.target.checked)} />
                           </td>
                           <td className="px-3 py-2" data-label="Sổ">
-                            <input type="checkbox" className="size-4" checked={checks.books} onChange={(e) => setProjectCheck(project.id, "books", e.target.checked)} />
+                            <input type="checkbox" className="size-5 min-h-11 min-w-11" checked={checks.books} onChange={(e) => setProjectCheck(project.id, "books", e.target.checked)} />
                           </td>
                         </tr>
                       );
@@ -475,7 +484,7 @@ export function UserAdmin() {
               <button type="submit" disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 text-sm font-semibold text-slate-900 disabled:opacity-60">
                 {saving ? "Đang lưu…" : "Lưu"}
               </button>
-              {actor === "admin" && person.profile_id !== me ? (
+              {actor === "superadmin" && person.profile_id !== me ? (
                 <button type="button" onClick={onDelete} disabled={saving} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-red-50 text-sm font-semibold text-red-700 ring-1 ring-red-200 disabled:opacity-60">
                   Xóa tài khoản
                 </button>

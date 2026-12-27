@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function DeskTabs({ tabs, children, initial = 0 }: { tabs: string[]; children: React.ReactNode[]; initial?: number }) {
+export function DeskTabs({ tabs, children, initial = 0, onTab }: { tabs: string[]; children: React.ReactNode[]; initial?: number; onTab?: (at: number, label: string) => void }) {
   const [index, setIndex] = useState(initial);
   return (
     <div>
@@ -14,7 +14,10 @@ export function DeskTabs({ tabs, children, initial = 0 }: { tabs: string[]; chil
             role="tab"
             aria-selected={index === at}
             className={index === at ? "is-on" : ""}
-            onClick={() => setIndex(at)}
+            onClick={() => {
+              setIndex(at);
+              onTab?.(at, label);
+            }}
           >
             {label}
           </button>

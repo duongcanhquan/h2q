@@ -192,11 +192,17 @@ export async function POST(request: Request) {
     scopeChangeIds.length
       ? gate.supabase.from("scope_changes").select("id, code, title, amount, status, project_id").in("id", scopeChangeIds)
       : Promise.resolve({ data: [], error: null }),
-    gate.supabase.from("payment_lines").select("measurement_id, scope_change_id"),
+    measurementIds.length
+      ? gate.supabase.from("payment_lines").select("measurement_id, scope_change_id").in("measurement_id", measurementIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (slipsRes.error) return jsonError(slipsRes.error.message, 400);
   if (changesRes.error) return jsonError(changesRes.error.message, 400);
   if (billedRes.error) return jsonError(billedRes.error.message, 400);
+  const billedChangeRes = scopeChangeIds.length
+    ? await gate.supabase.from("payment_lines").select("scope_change_id").in("scope_change_id", scopeChangeIds)
+    : { data: [], error: null };
+  if (billedChangeRes.error) return jsonError(billedChangeRes.error.message, 400);
 
   const billedMeasurements = new Set(
     ((billedRes.data || []) as Pick<PaymentLineRow, "measurement_id" | "scope_change_id">[])
@@ -204,7 +210,7 @@ export async function POST(request: Request) {
       .filter(Boolean),
   );
   const billedChanges = new Set(
-    ((billedRes.data || []) as Pick<PaymentLineRow, "measurement_id" | "scope_change_id">[])
+    ((billedChangeRes.data || []) as Pick<PaymentLineRow, "scope_change_id">[])
       .map((line) => line.scope_change_id)
       .filter(Boolean),
   );

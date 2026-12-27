@@ -54,6 +54,13 @@ test("bấm kết quả tìm tab thì nhảy về đầu mục, file thì nhảy
   assert.equal(loi!.detail.includes("dây an toàn"), true);
 });
 
+test("trang công khai không chờ xác thực phiên", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const proxy = readFileSync(join(import.meta.dirname, "../../proxy.ts"), "utf8");
+  assert.match(proxy, /if \(pathname\.startsWith\("\/api\/"\)\) return response;\s*if \(isPublic\) return response;/);
+});
+
 test("trang quy định mở khi chưa đăng nhập và mọi ô quyền", () => {
   assert.equal(isPublicPath("/rules"), true);
   assert.equal(isPublicPath("/rules?tab=the"), true);

@@ -12,7 +12,7 @@ export function ProjectBook({ code }: { code: string }) {
   useEffect(() => {
     void getJson("/api/auth/session").then((entry) => {
       const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
-      setPrice(body.app_role === "admin" || (body.duties || []).includes("bao_gia"));
+      setPrice(body.app_role === "superadmin" || (body.duties || []).includes("bao_gia"));
     });
   }, []);
 

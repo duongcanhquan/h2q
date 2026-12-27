@@ -128,7 +128,7 @@ export async function GET() {
   try {
     const access = await loadAccess(supabase, user.id);
     const scope = await assignedIds(supabase, user.id);
-    const company = access.role === "admin";
+    const company = access.role === "superadmin";
     const seesPeople = company || access.duties.includes("nhan_su");
     const seesMoney = company || access.duties.includes("ke_toan") || access.duties.includes("ke_toan_truong");
     const [projects, profileRow, workers] = await Promise.all([
@@ -271,7 +271,7 @@ export async function GET() {
       let admins = 0;
       let unassigned = 0;
       for (const row of (directory.data || []) as { id: string; app_role: string; duties: string[] | null }[]) {
-        if (row.app_role === "admin") {
+        if (row.app_role === "superadmin") {
           admins += 1;
           continue;
         }
@@ -310,7 +310,7 @@ export async function GET() {
         full_name: me.full_name || user.email || "",
         email: me.email || user.email || "",
         role: access.role,
-        duties: access.role === "admin" ? ["Admin"] : access.duties.map((duty) => dutyLabel(duty)),
+        duties: access.role === "superadmin" ? ["Admin"] : access.duties.map((duty) => dutyLabel(duty)),
         opensProjects: company || access.duties.includes("thi_cong"),
         avatar,
       },

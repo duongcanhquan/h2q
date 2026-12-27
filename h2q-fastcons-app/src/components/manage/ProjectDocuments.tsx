@@ -42,8 +42,8 @@ export function ProjectDocuments({ code, stacked = false }: { code: string; stac
   useEffect(() => {
     void getJson("/api/auth/session").then((entry) => {
       const body = (entry.body || {}) as { app_role?: string; duties?: string[] };
-      setAdmin(body.app_role === "admin");
-      setCanAdd(body.app_role === "admin" || (body.duties || []).includes("quan_ly"));
+      setAdmin(body.app_role === "superadmin");
+      setCanAdd(body.app_role === "superadmin" || (body.duties || []).includes("quan_ly"));
     });
     load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Không mở được tài liệu.")).finally(() => setLoading(false));
   }, [code]);

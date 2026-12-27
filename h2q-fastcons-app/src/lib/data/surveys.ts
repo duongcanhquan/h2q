@@ -13,8 +13,8 @@ export async function surveyViewer(supabase: Db, userId: string) {
   const access = await loadAccess(supabase, userId);
   return {
     role: access.role,
-    canQuote: access.role === "admin" || access.duties.includes("bao_gia"),
-    manager: access.role === "admin" || access.duties.includes("quan_ly"),
+    canQuote: access.role === "superadmin" || access.duties.includes("bao_gia"),
+    manager: access.role === "superadmin" || access.duties.includes("quan_ly"),
   };
 }
 

@@ -206,7 +206,7 @@ export function ProjectGrid({ projectCode = "" }: { projectCode?: string }) {
   }, [projects, query]);
 
   const current = projects.find((project) => project.name === selected) || null;
-  const canOpenNew = access?.role === "admin" || Boolean(access?.duties.includes("quan_ly"));
+  const canOpenNew = access?.role === "superadmin" || Boolean(access?.duties.includes("quan_ly"));
 
   function remember(code: string) {
     router.replace(`${pathname}?project=${encodeURIComponent(code)}`, { scroll: false });
@@ -411,7 +411,7 @@ function ProjectStatus({
   const doneCount = groups.done.length;
   const ratio = tasksReady && groups.total ? groups.ratio : null;
   const pending = live?.pending_count || 0;
-  const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "admin").flatMap((group) => group.items);
+  const doors = DOORS.filter((group) => !group.adminOnly || access?.role === "superadmin").flatMap((group) => group.items);
   const [openBucket, setOpenBucket] = useState("");
   const buckets = [
     { id: "done", title: "Đã xong", rows: groups.done, icon: CircleCheck },
@@ -455,8 +455,8 @@ function ProjectStatus({
       </div>
       {ratio !== null && (project.phase_code === "dang_trien_khai" || project.phase_code === "sap_bat_dau") ? <Progress value={ratio} label={`Đã xong ${doneCount}/${groups.total} hạng mục`} /> : null}
       {note ? <p className="text-sm text-slate-600">{note}</p> : null}
-      {access?.role === "admin" || access?.duties.includes("quan_ly") ? (
-        <AdminProject project={project} tasks={tasks} admin={access?.role === "admin"} onChanged={onChanged} />
+      {access?.role === "superadmin" || access?.duties.includes("quan_ly") ? (
+        <AdminProject project={project} tasks={tasks} admin={access?.role === "superadmin"} onChanged={onChanged} />
       ) : null}
       {tasksReady ? (
         <div className="phone-chips flex flex-wrap gap-2">

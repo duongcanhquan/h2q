@@ -66,7 +66,7 @@ export function UserGuide() {
 
         <article id="bat-dau" className="guide-section">
           <h2>1. Vào hệ thống</h2>
-          <p>Tài khoản do giám đốc hoặc nhân sự cấp. Màn đăng nhập không có nút tự tạo tài khoản.</p>
+          <p>Tài khoản do superadmin hoặc nhân sự cấp. Màn đăng nhập không có nút tự tạo tài khoản.</p>
           <ol>
             <li>Gõ email và mật khẩu. Bấm <b>Đăng nhập</b>. Đợi đến khi vào được.</li>
             <li>Chưa đăng nhập vẫn đọc được <b>Đọc quy định nhà máy</b> ngay dưới nút đăng nhập.</li>
@@ -83,9 +83,9 @@ export function UserGuide() {
           <ol>
             <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
             <li><b>Quản lý</b>: Kho dữ liệu, Kho, Nhà cung cấp và Báo giá mua.</li>
-            <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và giám đốc. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
+            <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và superadmin. Trong Tiền có Sổ quỹ, Thanh toán và Lương.</li>
             <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ sơ. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>
-            <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ giám đốc, để xem ai đã sửa số. Không sửa số ở đó.</li>
+            <li><b>Chung</b>: Tài khoản và Hướng dẫn ai cũng thấy. Kiểm toán chỉ superadmin, để xem ai đã sửa số. Không sửa số ở đó.</li>
           </ol>
           <aside>
             <p>Cửa chưa được giao thì mờ, có chữ <b>Chưa được phân quyền</b>, và không bấm được.</p>
@@ -147,9 +147,10 @@ export function UserGuide() {
           <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
             <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Bấm nút nhà máy hoặc công trình. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
-            <li>Nếu làm thêm, bấm <b>Tăng ca vào</b> rồi <b>Kết thúc tăng ca</b>.</li>
+            <li>Nếu làm thêm, bấm <b>Xin làm thêm</b>, ghi dự án, việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
+            <li>Nếu quên chấm hoặc sai giờ, bấm <b>Xin sửa ngày</b>, ghi lý do và giờ đúng nếu biết.</li>
             <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
-            <li>Nhân sự và admin mở <b>Tổng kết tháng</b> để lọc, xem tổng, phủ quyết dòng sai, rồi chốt tháng.</li>
+            <li>Người duyệt công mở <b>Tổng kết tháng</b>, xem một dòng một người, duyệt yêu cầu, tải Excel, rồi chốt tháng.</li>
           </ol>
         </article>
 
@@ -188,7 +189,7 @@ export function UserGuide() {
             <li><b>Báo cáo ngày</b> là cửa mặc định, dùng để khai ngày đang làm. <b>Các ngày trước</b> mở ngày cũ để đọc.</li>
             <li><b>Báo cáo tổng</b> để xem các ngày, việc đang làm và việc còn tồn. Bên phải là chỗ xuất file. Người quản lý chọn ngày rồi tải file, hoặc mở <b>Đóng công trình</b> rồi bấm <b>Kết thúc dự án</b> khi đã xong.</li>
             <li><b>Thông tin & Tài liệu</b> giữ thông tin công trình, hạng mục và file. File nhận ảnh, video, PDF và Excel. Ảnh và video được nén. Word và file loại khác không nhận.</li>
-            <li>Bảng dự toán hoặc báo giá chỉ hiện với người được báo giá, hoặc giám đốc.</li>
+            <li>Bảng dự toán hoặc báo giá chỉ hiện với người được báo giá, hoặc superadmin.</li>
             <li>Ngày kế hoạch sửa ở đường <b>Tiến độ</b> khi đang mở sổ. Hiện trường không sửa ngày kế hoạch.</li>
           </ol>
         </article>
@@ -207,18 +208,18 @@ export function UserGuide() {
 
         <article id="tien" className="guide-section">
           <h2>11. Tiền</h2>
-          <p>Kế toán có hai cửa. <b>Sổ kế toán</b> để ghi bút toán, xem sổ và đọc báo cáo. <b>Tiền</b> để thu chi, thanh toán và ghi lương. Kế toán trưởng và giám đốc mới chốt sổ, mở quỹ văn phòng và thấy Kiểm soát.</p>
+          <p>Kế toán có hai cửa. <b>Sổ kế toán</b> để ghi bút toán, xem sổ và đọc báo cáo. <b>Tiền</b> để thu chi, thanh toán và ghi lương. Kế toán trưởng và superadmin mới chốt sổ, mở quỹ văn phòng và thấy Kiểm soát.</p>
           <h3>Sổ kế toán</h3>
           <ol>
             <li>Chọn kỳ bằng <b>Tháng này</b>, <b>Quý này</b>, <b>Năm nay</b>, hoặc tự chọn ngày rồi bấm <b>Xem kỳ</b>.</li>
             <li>Ở <b>Ghi sổ</b>, chọn mẫu hoặc tự điền. Nhật ký của kỳ nằm ngay bên dưới. Mỗi dòng có Nợ hoặc Có, không điền cả hai. Bấm <b>Ghi sổ</b>. Dòng đã ghi không sửa. Muốn đổi thì bấm <b>Đảo bút toán</b>.</li>
             <li><b>Xem sổ</b> mở sổ cái, cân đối, công nợ hoặc lãi từng công trình. <b>Báo cáo</b> gom lãi lỗ, tiền, thuế và công trình. Kiểm soát nằm cuối trang này.</li>
             <li>Ảnh hóa đơn chỉ để xem lại. Kế toán tự đọc số và gõ vào. Phần mềm không đọc hộ.</li>
-            <li><b>Kết chuyển theo số dư</b> và <b>Cân số dư vào vốn</b> chỉ kế toán trưởng hoặc giám đốc.</li>
+            <li><b>Kết chuyển theo số dư</b> và <b>Cân số dư vào vốn</b> chỉ kế toán trưởng hoặc superadmin.</li>
           </ol>
           <h3>Sổ quỹ và thanh toán</h3>
           <ol>
-            <li>Mỗi công trình một quỹ. Quỹ văn phòng chỉ kế toán trưởng hoặc giám đốc. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>.</li>
+            <li>Mỗi công trình một quỹ. Quỹ văn phòng chỉ kế toán trưởng hoặc superadmin. Khi chưa có phiếu, nhập tồn đầu và bấm <b>Lưu tồn đầu</b>.</li>
             <li>Phiếu thu, phiếu chi, tạm ứng hoặc hoàn ứng bấm <b>Ghi sổ</b>. Chi quá số đang có thì không nhận. Phiếu đã ghi không xóa. <b>Chuyển quỹ</b> ghi một phiếu chi và một phiếu thu.</li>
             <li>Sổ quỹ và kho không tự ghi sang sổ kế toán. Kế toán ghi riêng khi cần.</li>
             <li>Thanh toán chỉ nhận số nghiệm thu đã chốt và phát sinh đã duyệt. Ghi tạm ứng ở khối riêng. Chọn dòng, bấm <b>Lập hồ sơ</b>, rồi <b>Trình duyệt</b> và <b>Xác nhận</b>. Nháp thì có <b>Hủy nháp</b>. <b>Tải Excel</b> để mang hồ sơ ra file.</li>
@@ -228,7 +229,8 @@ export function UserGuide() {
             <li>Nhân sự mở <b>Hồ sơ</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
             <li>Kế toán mở <b>Tiền</b>, tab <b>Lương</b>. Kế toán không sửa giấy hiện trường.</li>
             <li>Admin hiện trường mở <b>Hồ sơ vào cổng</b>. Bấm <b>Lấy người và máy đang gắn</b> để điền danh sách. Chụp ảnh, tải ảnh hoặc tải file scan. Tab <b>Theo ngày</b> lấy hạng mục và người có mặt, rồi ghi xe trong ngày. Thiếu giấy không chặn chạy việc.</li>
-            <li>Lương tháng trừ ngày vắng. Lương ngày tính theo ngày có mặt. Tăng ca lấy giờ đã chấm.</li>
+            <li>Mở <b>Cài đặt lương</b> để sửa ngày công chuẩn, ca, làm thêm, BHXH, thuế và ngày lễ. Mặc định theo luật.</li>
+            <li>Lương nhân viên tính theo hồ sơ 3P sau khi chốt chấm công. Công nhân chưa gắn thời vụ giữ công thức tháng hoặc ngày cũ. Chỉ giờ làm thêm đã duyệt mới vào lương.</li>
             <li>Bấm <b>Ghi lương vào sổ cái</b> một lần cho cả tháng. Tháng đã ghi thì không ghi lại.</li>
           </ol>
         </article>
@@ -239,8 +241,8 @@ export function UserGuide() {
           <ol>
             <li>Tab <b>Người dùng</b> hiện tên, email đăng nhập, điện thoại, địa chỉ, CCCD và vị trí. Người chưa có tài khoản thì cột email để trống. Bấm một dòng để sửa. Người đã có tài khoản thì bấm <b>Phân quyền</b>.</li>
             <li>Tab <b>Thêm người</b>: điền họ tên, điện thoại, địa chỉ, CCCD, vị trí. Email và mật khẩu để trống nếu chưa cần đăng nhập. Có email thì mật khẩu ít nhất 6 ký tự.</li>
-            <li>Tab <b>Phân quyền</b>: chỉ người đã có tài khoản. Tích đúng việc được làm. Ô <b>Giám đốc</b> chỉ giám đốc tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người giữ lương tích <b>Nhân sự</b>.</li>
-            <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Hiện trường</b> hoặc <b>Sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ giám đốc. Không xóa chính mình. Xóa tài khoản vẫn giữ hồ sơ nhân sự.</li>
+            <li>Tab <b>Phân quyền</b>: chỉ người đã có tài khoản. Tích theo khu Hệ thống, Hiện trường, Nhân sự, Lương, Kế toán. Ô <b>Superadmin</b> chỉ superadmin tích. Không tự tích cho mình. Người giữ giấy hiện trường tích <b>Admin hiện trường và an toàn</b>. Người duyệt công tích <b>Duyệt công</b>.</li>
+            <li>Mỗi công trình tích <b>Được vào</b>, rồi thêm <b>Hiện trường</b> hoặc <b>Sổ</b> nếu cần. Bấm <b>Lưu</b>. Ô mật khẩu để trống nếu giữ mật khẩu cũ. Xóa tài khoản chỉ superadmin. Không xóa chính mình. Xóa tài khoản vẫn giữ hồ sơ nhân sự.</li>
           </ol>
         </article>
 

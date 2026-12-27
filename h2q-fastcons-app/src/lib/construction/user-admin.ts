@@ -1,7 +1,7 @@
 import { DUTY_IDS, dutyLabel, type Duty } from "./duties.ts";
 import { foldSearch } from "./supplier-catalog.ts";
 
-export type MemberRole = "engineer" | "approver" | "admin";
+export type MemberRole = "engineer" | "approver" | "admin" | "superadmin";
 
 export type StaffDraft = {
   full_name: string;
@@ -124,7 +124,7 @@ export function mergeStaffRows(workers: WorkerIn[], profiles: ProfileIn[], terms
 }
 
 export function dutySummary(role: string, duties: readonly string[]): string {
-  if (role === "admin") return "Giám đốc";
+  if (role === "superadmin") return "Superadmin";
   const labels = duties.map((duty) => dutyLabel(duty as Duty)).filter(Boolean);
   return labels.join(", ") || "Chưa giao quyền";
 }

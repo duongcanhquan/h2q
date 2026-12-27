@@ -16,6 +16,7 @@ import { cleanRemarks, previewQuantitySlip } from "@/lib/quantity/slip";
 import { evaluateGeofence } from "@/lib/geo/geofence";
 import type { BoqRecord, MeasurementRecord, ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 import type { SubmitMeasurementPayload } from "@/lib/domain/types";
+import { todayInHoChiMinh } from "@/lib/construction/rules";
 
 export const runtime = "nodejs";
 
@@ -84,7 +85,7 @@ async function writeMeasurement(
   }
 
   const qty = num(body.quantity);
-  if (qty == null || qty === 0) return { error: "Nhập khối lượng khác 0.", status: 400, body: null };
+  if (qty == null || qty <= 0) return { error: "Nhập khối lượng lớn hơn 0.", status: 400, body: null };
   if (!body.task) return { error: "Thiếu công trình hoặc hạng mục.", status: 400, body: null };
 
   const imageUrls = (body.image_urls || []).map((url) => url.trim()).filter(Boolean);
@@ -164,7 +165,7 @@ async function writeMeasurement(
       task_id: task.id,
       boq_item_id: boq?.id ?? null,
       created_by: userId,
-      measurement_date: body.date || new Date().toISOString().slice(0, 10),
+      measurement_date: body.date || todayInHoChiMinh(),
       quantity: qty,
       entry_kind: kind,
       description: body.description || task.subject,

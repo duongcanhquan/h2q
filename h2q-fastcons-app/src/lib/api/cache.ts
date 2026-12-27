@@ -39,6 +39,8 @@ export function keepOnDisk(url: string) {
   if (path === "/api/papers" || path === "/api/payroll" || path === "/api/surveys" || path === "/api/approvals") return true;
   if (path.startsWith("/api/registers/")) return true;
   if (path.startsWith("/api/projects")) return true;
+  if (path.startsWith("/api/attendance")) return true;
+  if (path === "/api/pay-setup") return true;
   return false;
 }
 
@@ -116,6 +118,15 @@ export function invalidateAfterMutation(path: string) {
   if (base.startsWith("/api/diaries") || base.startsWith("/api/attendance")) {
     invalidate("/api/diaries");
     invalidate("/api/projects");
+    invalidate("/api/attendance");
+    invalidate("/api/payroll");
+    invalidate("/api/admin/overview");
+    return;
+  }
+  if (base.startsWith("/api/payroll") || base.startsWith("/api/pay-setup")) {
+    invalidate("/api/payroll");
+    invalidate("/api/pay-setup");
+    invalidate("/api/attendance/month");
     return;
   }
   if (base.startsWith("/api/documents")) {

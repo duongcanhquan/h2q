@@ -33,7 +33,7 @@ export async function GET() {
     const taskRows = ((tasks.data || []) as { id: string; project_id: string; code: string; subject: string }[]).filter((row) => seesProject(scope, row.project_id));
     const packageOf = new Map(packageRows.map((row) => [row.id, row]));
     const taskOf = new Map(taskRows.map((row) => [row.id, row]));
-    const staff = gate.access.role === "admin" || gate.access.duties.includes("nhan_su");
+    const staff = gate.access.role === "superadmin" || gate.access.duties.includes("nhan_su");
     return NextResponse.json({
       projects: projectRows,
       packages: packageRows.map((row) => ({ ...row, project_code: projectOf.get(row.project_id)?.code || "" })),

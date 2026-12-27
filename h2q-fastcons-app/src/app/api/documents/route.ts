@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     let found = await projectByCode(gate.supabase, project, gate.user.id);
     if (!found) {
       const access = await loadAccess(gate.supabase, gate.user.id);
-      const canQuote = access.role === "admin" || access.duties.includes("bao_gia") || access.duties.includes("quan_ly");
+      const canQuote = access.role === "superadmin" || access.duties.includes("bao_gia") || access.duties.includes("quan_ly");
       if (canQuote) {
         const byCode = await gate.supabase.from("projects").select("id, code, name, status, gate").eq("code", project).maybeSingle();
         const linked = byCode.data

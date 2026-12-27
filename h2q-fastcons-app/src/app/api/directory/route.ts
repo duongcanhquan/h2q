@@ -82,11 +82,11 @@ export async function GET() {
   }
   const people = (workersPlain.data || []) as Pick<WorkerRow, "id" | "full_name" | "phone" | "role_title" | "kind" | "profile_id" | "note">[];
   const accounts = ((profiles.data || []) as Pick<ProfileRow, "id" | "full_name" | "email" | "app_role" | "duties">[]).filter((row) => {
-    if (row.app_role === "admin") return true;
+    if (row.app_role === "superadmin") return true;
     return Array.isArray(row.duties) && row.duties.includes("thi_cong");
   });
   return NextResponse.json({
-    can_write: gate.access.role === "admin" || gate.access.duties.includes("quan_ly"),
+    can_write: gate.access.role === "superadmin" || gate.access.duties.includes("quan_ly"),
     location_ready: !locationMissing,
     sql: locationSqlHint(locationMissing),
     customers: (customerRows.data || []) as Pick<CustomerRow, "id" | "name" | "phone" | "tax_code" | "address" | "note" | "site_lat" | "site_lng" | "clock_radius_m" | "map_url">[],

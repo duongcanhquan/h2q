@@ -45,7 +45,7 @@ export function ProjectReport({ code }: { code: string }) {
       setBoq(wbsBody.boq_items || []);
       setNote(projectBody.summary_note || "");
       const who = (session.body || {}) as { app_role?: string; duties?: string[] };
-      setManager(who.app_role === "admin" || (who.duties || []).includes("quan_ly"));
+      setManager(who.app_role === "superadmin" || (who.duties || []).includes("quan_ly"));
     }).catch(() => setError("Không tải được báo cáo tổng.")).finally(() => setLoading(false));
   }, [code]);
 

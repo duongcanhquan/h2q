@@ -221,7 +221,7 @@ export function debtBalances(lines: Pick<BookLine, "date" | "account" | "partner
       closeDebit: close.debit,
       closeCredit: close.credit,
     };
-  }).filter((row) => row.openDebit || row.openCredit || row.closeDebit || row.closeCredit)
+  }).filter((row) => row.openDebit || row.openCredit || row.periodDebit || row.periodCredit || row.closeDebit || row.closeCredit)
     .sort((a, b) => a.account.localeCompare(b.account) || a.partner.localeCompare(b.partner));
 }
 

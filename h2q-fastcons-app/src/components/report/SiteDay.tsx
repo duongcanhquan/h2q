@@ -542,7 +542,7 @@ export function SiteDay({ projectId }: { projectId: string }) {
           </section>
         </aside>
       </div>
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
         <button type="button" className="btn btn-primary w-full" disabled={saving || loading} onClick={() => void onSave()}>
           {saving ? "Đang lưu…" : "Lưu ngày"}
         </button>

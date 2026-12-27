@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonError } from "@/lib/data/field";
+import { jsonError, readPages } from "@/lib/data/field";
 import { hideMoneyFields } from "@/lib/construction/office-money";
 import { SEED_GROUPS } from "@/lib/construction/supplier-catalog";
 import { ratesVisible } from "@/lib/data/site-access";
@@ -19,10 +19,11 @@ export async function GET() {
   if (!gate.user || !gate.supabase) return gate.response;
   try {
     const showRates = await ratesVisible(gate.supabase, gate.user.id);
-    const [customers, projectsFirst, suppliers] = await Promise.all([
+    const [customers, projectsFirst, suppliers, groupsFirst] = await Promise.all([
       gate.supabase.from("customers").select("id, name, address, phone, site_lat, site_lng, clock_radius_m, map_url").order("name"),
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, site_address").order("name"),
       gate.supabase.from("suppliers").select("id, name, tax_code, phone, trade, note, address, area, map_url").order("name"),
+      gate.supabase.from("catalog_groups").select("id, kind, name, sort_no").order("sort_no"),
     ]);
     const customersPlain = customers.error && /site_lat|site_lng|clock_radius_m|map_url/i.test(customers.error.message)
       ? await gate.supabase.from("customers").select("id, name, address, phone").order("name")
@@ -36,7 +37,7 @@ export async function GET() {
     for (const result of [customersPlain, projects, supplierRows]) {
       if (result.error) return jsonError(result.error.message, 400);
     }
-    let groups = await gate.supabase.from("catalog_groups").select("*").order("sort_no");
+    let groups = groupsFirst;
     if (groups.error && missingSql(groups.error.message)) {
       return NextResponse.json({
         customers: customersPlain.data || [],
@@ -53,12 +54,12 @@ export async function GET() {
     if (groups.error) return jsonError(groups.error.message, 400);
     if (!(groups.data || []).length) {
       await gate.supabase.from("catalog_groups").insert(SEED_GROUPS);
-      groups = await gate.supabase.from("catalog_groups").select("*").order("sort_no");
+      groups = await gate.supabase.from("catalog_groups").select("id, kind, name, sort_no").order("sort_no");
     }
     const [ticks, items, quotes] = await Promise.all([
-      gate.supabase.from("supplier_customers").select("*"),
-      gate.supabase.from("catalog_items").select("*").order("name"),
-      gate.supabase.from("catalog_quotes").select("*").order("quoted_on", { ascending: false }).order("created_at", { ascending: false }),
+      gate.supabase.from("supplier_customers").select("supplier_id, customer_id"),
+      gate.supabase.from("catalog_items").select("id, supplier_id, group_id, name, unit, deal, rent_unit").order("name"),
+      readPages((start, end) => gate.supabase.from("catalog_quotes").select("id, item_id, price, note, photo_1, photo_2, quoted_on, created_at").order("quoted_on", { ascending: false }).order("created_at", { ascending: false }).range(start, end)),
     ]);
     for (const result of [ticks, items, quotes]) {
       if (result.error) return jsonError(missingSql(result.error.message) ? SQL_HINT : result.error.message, 400);

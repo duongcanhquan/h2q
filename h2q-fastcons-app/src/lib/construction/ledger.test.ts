@@ -82,6 +82,16 @@ test("kết chuyển lãi đưa 911 về không và sang 421", () => {
   ], "2026-12-01", "2026-12-31")).some((note) => note.text.includes("911 còn số dư")), false);
 });
 
+test("công nợ giữ đối tác phát sinh trong kỳ dù cuối kỳ bằng không", () => {
+  const rows = debtBalances([
+    line({ account: "131", partner: "A", debit: 100, date: "2026-12-05" }),
+    line({ account: "131", partner: "A", credit: 100, date: "2026-12-20" }),
+  ], "2026-12-01", "2026-12-31");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.periodDebit, 100);
+  assert.equal(rows[0]?.periodCredit, 100);
+});
+
 test("thuế và lãi từng công trình", () => {
   assert.deepEqual(vatSplit("net", 1_000_000, 10), { net: 1_000_000, vat: 100_000, gross: 1_100_000 });
   assert.deepEqual(vatSplit("gross", 1_080_000, 8), { net: 1_000_000, vat: 80_000, gross: 1_080_000 });

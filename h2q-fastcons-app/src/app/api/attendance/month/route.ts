@@ -1,19 +1,17 @@
 import { NextResponse } from "next/server";
-import { gpsCheckText, gpsMark, hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
+import { gpsCheckText, gpsMark, hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes, weekdayOf } from "@/lib/construction/staff-clock";
+import { legacyOtClaims, monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
 import type { Db } from "@/lib/data/field";
 import { workShift } from "@/lib/construction/rules";
 import { foldSearch, mapPoint } from "@/lib/construction/supplier-catalog";
-import { geofenceRing, jsonError, requireUser } from "@/lib/data/field";
+import { geofenceRing, jsonError, readPages, requireUser } from "@/lib/data/field";
 import { loadAccess, requirePeopleDesk } from "@/lib/data/people";
+import { loadPaySetup } from "@/lib/data/pay";
+import { marksFromSetup } from "@/lib/construction/pay-setup";
 
 export const runtime = "nodejs";
 
 const PERIOD = /^\d{4}-\d{2}$/;
-
-function monthEnd(period: string) {
-  const [year, mon] = period.split("-").map(Number);
-  return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
-}
 
 function missingSql(message: string) {
   return /staff_punches|staff_punch_gps|attendance_closes|review_status|admin_edit|schema cache|does not exist|column/i.test(message);
@@ -29,27 +27,35 @@ export async function GET(request: Request) {
   const group = url.searchParams.get("group") || "";
   const query = foldSearch(url.searchParams.get("q") || "");
   const status = url.searchParams.get("status") || "";
-  const seeGps = gate.access.role === "admin";
+  const seeGps = gate.access.role === "superadmin";
+  const canReview = gate.access.role === "superadmin" || gate.access.duties.includes("nhan_su") || gate.access.duties.includes("duyet_cong");
   try {
     const from = `${period}-01`;
     const to = monthEnd(period);
-    const [punches, stamps, workers, projects, closed] = await Promise.all([
-      gate.supabase.from("staff_punches").select("id, worker_id, project_id, customer_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false }),
-      gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lt("work_date", to),
-      gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id"),
+    const [punches, stamps, workers, projects, closed, terms, claims, rests, holidays, setup] = await Promise.all([
+      readPages((start, end) => gate.supabase.from("staff_punches").select("id, worker_id, project_id, customer_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }).range(start, end)),
+      readPages((start, end) => gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lte("work_date", to).range(start, end)),
+      readPages((start, end) => gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id").range(start, end)),
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, geofence"),
       gate.supabase.from("attendance_closes").select("period, closed_at").eq("period", period).maybeSingle(),
+      readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
+      readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", from).lte("work_date", to).range(start, end)),
+      gate.supabase.from("comp_rest").select("worker_id, rest_date, sunday_date").gte("sunday_date", from).lte("sunday_date", to),
+      gate.supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
+      loadPaySetup(gate.supabase),
     ]);
+    const khoiOf = new Map(((terms.error ? [] : terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
+    const marks = marksFromSetup(setup);
     const punchNoted = punches.error && /customer_id|note|schema cache|column/i.test(punches.error.message)
-      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
+      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false })
       : punches;
     const punchFirst = punchNoted.error && /note|schema cache|column/i.test(punchNoted.error.message)
-      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
+      ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false })
       : punchNoted;
     if (punchFirst.error && missingSql(punchFirst.error.message)) return jsonError("Chưa chạy file SQL chấm nhân viên trên Supabase.", 400);
     if (punchFirst.error) return jsonError(punchFirst.error.message, 400);
     const stampPack = stamps.error && missingSql(stamps.error.message)
-      ? await gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note").gte("work_date", from).lt("work_date", to)
+      ? await gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note").gte("work_date", from).lte("work_date", to)
       : stamps;
     if (stampPack.error && missingSql(stampPack.error.message)) return jsonError("Chưa chạy file SQL chấm nhân viên trên Supabase.", 400);
     if (stampPack.error) return jsonError(stampPack.error.message, 400);
@@ -77,10 +83,20 @@ export async function GET(request: Request) {
     const factoryOf = new Map<string, { lat: number; lng: number; radius: number }>();
     const factoryByName = new Map<string, { lat: number; lng: number; radius: number }>();
     if (seeGps && punchRows.length) {
-      const gps = await gate.supabase.from("staff_punch_gps").select("punch_id, lat, lng, accuracy, flag, meters, label").in("punch_id", punchRows.map((row) => row.id));
-      if (gps.error && !missingSql(gps.error.message)) return jsonError(gps.error.message, 400);
-      gpsOf = new Map(((gps.data || []) as { punch_id: string; lat: number | null; lng: number | null; flag: string; meters: number | null; accuracy: number | null; label: string }[]).map((row) => [row.punch_id, row]));
+      const punchIds = punchRows.map((row) => row.id);
+      const gpsRows: { punch_id: string; lat: number | null; lng: number | null; flag: string; meters: number | null; accuracy: number | null; label: string }[] = [];
+      let gpsError = "";
+      for (let at = 0; at < punchIds.length; at += 100) {
+        const gps = await gate.supabase.from("staff_punch_gps").select("punch_id, lat, lng, accuracy, flag, meters, label").in("punch_id", punchIds.slice(at, at + 100));
+        if (gps.error && !missingSql(gps.error.message)) {
+          gpsError = gps.error.message;
+          break;
+        }
+        gpsRows.push(...((gps.data || []) as typeof gpsRows));
+      }
+      if (gpsError) return jsonError(gpsError, 400);
       const located = await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m, map_url");
+      gpsOf = new Map(gpsRows.map((row) => [row.punch_id, row]));
       const locatedPlain = located.error && /map_url|schema cache|column/i.test(located.error.message)
         ? await gate.supabase.from("customers").select("id, name, site_lat, site_lng, clock_radius_m")
         : located;
@@ -104,7 +120,7 @@ export async function GET(request: Request) {
     const staff = [...staffDays.entries()].map(([key, rows]) => {
       const [workerId, workDate] = key.split("|");
       const siteId = rows[0]?.project_id || "";
-      const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
+      const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: workDate, khoi: khoiOf.get(workerId || ""), marks });
       const stamp = stampRows.find((row) => row.worker_id === workerId && String(row.work_date).slice(0, 10) === workDate && row.source === "tu_cham" && row.shift_kind !== "tang_ca" && (row.admin_edit || row.project_id === siteId))
         || stampRows.find((row) => row.worker_id === workerId && String(row.work_date).slice(0, 10) === workDate && row.source === "tu_cham" && row.shift_kind !== "tang_ca");
       const edited = Boolean(stamp?.admin_edit);
@@ -185,7 +201,7 @@ export async function GET(request: Request) {
         const person = names.get(row.worker_id);
         const site = sites.get(row.project_id);
         const customerName = (site?.customer || "").trim() || site?.name || "";
-        const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start: row.start_time ? String(row.start_time).slice(0, 5) : "", end: row.end_time ? String(row.end_time).slice(0, 5) : "" });
+        const status = row.status === "Vắng" ? "Vắng" : row.admin_edit ? row.status : shiftCredit({ start: row.start_time ? String(row.start_time).slice(0, 5) : "", end: row.end_time ? String(row.end_time).slice(0, 5) : "", date: String(row.work_date).slice(0, 10), marks });
         let ot = 0;
         if (status !== "Vắng" && row.start_time && row.end_time) {
           try {
@@ -239,15 +255,63 @@ export async function GET(request: Request) {
       otMinutes: row.ot_minutes,
       review: row.review === "phu_quyet" ? "phu_quyet" : "dong_y",
     })));
+    const staffPeople = ((workers.data || []) as { id: string; full_name: string; kind?: string | null; profile_id: string | null }[])
+      .filter((row) => row.profile_id || row.kind !== "nhan_cong")
+      .map((row) => ({ id: row.id, name: row.full_name, khoi: khoiOf.get(row.id) || "" }));
+    const staffDayRows = staff.filter((row) => reviewCounts(row.review === "mot_phan" ? "dong_y" : row.review)).map((row) => ({
+      workerId: row.worker_id || "",
+      date: row.work_date || "",
+      status: row.status || "Vắng",
+      sunday: weekdayOf(row.work_date || "") === 0,
+      saturday: weekdayOf(row.work_date || "") === 6,
+      missing: row.missing,
+    }));
+    let claimRows = (claims.error ? [] : claims.data || []) as { id: string; worker_id: string; work_date: string; kind: string; project_id: string | null; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; review_note: string | null }[];
+    if (!closed.data && !claims.error) {
+      const drafts = legacyOtClaims(punchRows.map((row) => ({
+        workerId: row.worker_id,
+        date: String(row.work_date).slice(0, 10),
+        kind: row.kind,
+        at: String(row.clock_hm).slice(0, 5),
+        projectId: row.project_id,
+      })));
+      const have = new Set(claimRows.filter((row) => row.kind === "lam_them").map((row) => `${row.worker_id}|${String(row.work_date).slice(0, 10)}`));
+      const fresh = drafts.filter((row) => !have.has(`${row.workerId}|${row.date}`));
+      if (fresh.length) {
+        const inserted = await gate.supabase.from("staff_claims").insert(fresh.map((row) => ({
+          worker_id: row.workerId,
+          work_date: row.date,
+          kind: "lam_them",
+          project_id: row.projectId || null,
+          note: row.note,
+          time_from: row.timeFrom,
+          time_to: row.timeTo,
+          hours: row.hours,
+          status: "cho",
+        }))).select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note");
+        if (!inserted.error) claimRows = [...claimRows, ...((inserted.data || []) as typeof claimRows)];
+      }
+    }
+    const staffSummary = staffMonthSummary({
+      people: staffPeople,
+      days: staffDayRows,
+      claims: claimRows.map((row) => ({ workerId: row.worker_id, status: row.status, hours: Number(row.hours) || 0 })),
+      rests: ((rests.error ? [] : rests.data || []) as { worker_id: string; sunday_date: string }[]).map((row) => ({ workerId: row.worker_id, sundayDate: String(row.sunday_date).slice(0, 10) })),
+      holidays: ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10)),
+      standardDays: setup.standardDays,
+    });
     return NextResponse.json({
       period,
       closed: Boolean(closed.data),
-      canVeto: seeGps,
-      canEdit: seeGps,
+      canVeto: canReview,
+      canEdit: canReview,
       seeGps,
       summary,
+      staffSummary,
+      claims: claimRows,
       rows: all,
       projects: customers,
+      sql: claims.error && /staff_claims|schema cache|does not exist/i.test(claims.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : "",
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được tổng kết tháng.", 400);
@@ -258,17 +322,17 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.kind === "close") return closeMonth(body);
   if (body?.kind === "edit" || body?.kind === "credit") return editDay(body);
+  if (body?.kind === "rest") return markRest(body);
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const access = await loadAccess(gate.supabase, gate.user.id);
-  if (access.role !== "admin") return jsonError("Chỉ admin hệ thống mới phủ quyết.", 403);
+  if (access.role !== "superadmin" && !access.duties.includes("nhan_su") && !access.duties.includes("duyet_cong")) return jsonError("Chỉ người duyệt công mới phủ quyết.", 403);
   const review = body?.review === "phu_quyet" ? "phu_quyet" : "dong_y";
   const period = String(body?.period || "").slice(0, 7);
+  if (!PERIOD.test(period)) return jsonError("Chọn tháng.", 400);
   try {
-    if (/^\d{4}-\d{2}$/.test(period)) {
-      const closed = await gate.supabase.from("attendance_closes").select("period").eq("period", period).maybeSingle();
-      if (closed.data) return jsonError("Tháng này đã chốt. Không phủ quyết thêm.", 400);
-    }
+    const closed = await gate.supabase.from("attendance_closes").select("period").eq("period", period).maybeSingle();
+    if (closed.data) return jsonError("Tháng này đã chốt. Không phủ quyết thêm.", 400);
     if (body?.punch_id) {
       const saved = await gate.supabase.from("staff_punches").update({
         review_status: review,
@@ -296,11 +360,14 @@ async function resyncStaffDay(supabase: Db, workerId: string, _projectId: string
   if (listed.error) throw new Error(listed.error.message);
   const locked = await supabase.from("attendance").select("id, admin_edit").eq("worker_id", workerId).eq("work_date", workDate).eq("shift_kind", "ca").limit(5);
   if (((locked.data || []) as { admin_edit?: boolean }[]).some((row) => row.admin_edit)) return;
+  const terms = await supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle();
+  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+  const marks = marksFromSetup(await loadPaySetup(supabase));
   const day = staffDayFromPunches(((listed.data || []) as { kind: string; clock_hm: string; review_status: string }[]).map((row) => ({
     kind: row.kind as "vao",
     at: String(row.clock_hm).slice(0, 5),
     review: row.review_status,
-  })));
+  })), { date: workDate, khoi, marks });
   await supabase.from("attendance").update({
     status: day.status,
     start_time: day.start || null,
@@ -318,7 +385,7 @@ async function editDay(body: Record<string, unknown>) {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   const access = await loadAccess(gate.supabase, gate.user.id);
-  if (access.role !== "admin") return jsonError("Chỉ admin hệ thống mới sửa công.", 403);
+  if (access.role !== "superadmin" && !access.duties.includes("nhan_su") && !access.duties.includes("duyet_cong")) return jsonError("Chỉ người duyệt công mới sửa công.", 403);
   const period = String(body.period || "").slice(0, 7);
   let id = String(body.attendance_id || "");
   try {
@@ -326,6 +393,10 @@ async function editDay(body: Record<string, unknown>) {
       const closed = await gate.supabase.from("attendance_closes").select("period").eq("period", period).maybeSingle();
       if (closed.data) return jsonError("Tháng này đã chốt. Không sửa thêm.", 400);
     }
+    const status = body.kind === "credit" ? "Có mặt" : ["Có mặt", "Nửa ngày", "Vắng"].includes(String(body.status || "")) ? String(body.status) : "";
+    if (!status) return jsonError("Chọn đủ ca, nửa ca hoặc vắng.", 400);
+    const start = String(body.start || "").slice(0, 5);
+    const end = String(body.end || "").slice(0, 5);
     if (!id) {
       const workerId = String(body.worker_id || "");
       const projectId = String(body.project_id || "");
@@ -348,10 +419,6 @@ async function editDay(body: Record<string, unknown>) {
         id = (created.data as { id: string }).id;
       }
     }
-    const status = body.kind === "credit" ? "Có mặt" : ["Có mặt", "Nửa ngày", "Vắng"].includes(String(body.status || "")) ? String(body.status) : "";
-    if (!status) return jsonError("Chọn đủ ca, nửa ca hoặc vắng.", 400);
-    const start = String(body.start || "").slice(0, 5);
-    const end = String(body.end || "").slice(0, 5);
     const saved = await gate.supabase.from("attendance").update({
       status,
       start_time: status === "Vắng" ? null : start || null,
@@ -372,6 +439,18 @@ async function closeMonth(body: Record<string, unknown>) {
   if (!gate.user || !gate.supabase) return gate.response;
   const period = String(body.period || "");
   if (!PERIOD.test(period)) return jsonError("Chọn tháng.", 400);
+  const pending = await gate.supabase.from("staff_claims").select("id").eq("status", "cho").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period));
+  if (!pending.error && (pending.data || []).length) return jsonError("Còn yêu cầu chờ duyệt. Không chốt tháng.", 400);
+  const [terms, workers] = await Promise.all([
+    gate.supabase.from("pay_terms").select("worker_id, khoi"),
+    gate.supabase.from("workers").select("id, profile_id, kind"),
+  ]);
+  if (!terms.error && !workers.error) {
+    const khoiOf = new Map(((terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
+    const missing = ((workers.data || []) as { id: string; profile_id: string | null; kind?: string | null }[])
+      .filter((row) => row.profile_id && row.kind !== "nhan_cong" && !khoiOf.get(row.id));
+    if (missing.length) return jsonError("Còn người chưa chọn khối. Không chốt tháng.", 400);
+  }
   const saved = await gate.supabase.from("attendance_closes").upsert({
     period,
     closed_by: gate.user.id,
@@ -379,4 +458,19 @@ async function closeMonth(body: Record<string, unknown>) {
   }).select("period").single();
   if (saved.error) return jsonError(missingSql(saved.error.message) ? "Chưa chạy file SQL chấm nhân viên trên Supabase." : saved.error.message, 400);
   return NextResponse.json({ ok: true, period });
+}
+
+async function markRest(body: Record<string, unknown>) {
+  const gate = await requirePeopleDesk();
+  if (!gate.user || !gate.supabase) return gate.response;
+  const workerId = String(body.worker_id || "");
+  const restDate = String(body.rest_date || "").slice(0, 10);
+  const sundayDate = String(body.sunday_date || "").slice(0, 10);
+  if (!workerId || !/^\d{4}-\d{2}-\d{2}$/.test(restDate) || !/^\d{4}-\d{2}-\d{2}$/.test(sundayDate)) return jsonError("Chọn ngày nghỉ bù và Chủ nhật.", 400);
+  const period = sundayDate.slice(0, 7);
+  const closed = await gate.supabase.from("attendance_closes").select("period").eq("period", period).maybeSingle();
+  if (closed.data) return jsonError("Tháng này đã chốt.", 400);
+  const saved = await gate.supabase.from("comp_rest").upsert({ worker_id: workerId, rest_date: restDate, sunday_date: sundayDate }, { onConflict: "worker_id,sunday_date" });
+  if (saved.error) return jsonError(/comp_rest|schema cache|does not exist/i.test(saved.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : saved.error.message, 400);
+  return NextResponse.json({ ok: true });
 }

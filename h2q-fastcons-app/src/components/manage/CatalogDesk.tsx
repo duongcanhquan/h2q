@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Copy, MapPin, Phone, Search } from "lucide-react";
 import { uploadQuotePhoto } from "@/lib/api/client";
+import { getJson, invalidate } from "@/lib/api/cache";
 import { areaMatch, foldSearch, mapPoint, matchesQuery, metersApart, rankOffers, type DealKind, type GroupKind } from "@/lib/construction/supplier-catalog";
 import { SupplyBoard } from "@/components/manage/SupplyBoard";
 
@@ -44,10 +45,10 @@ export function CatalogDesk() {
   const [editId, setEditId] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() {
-    const response = await fetch("/api/registers/catalog", { credentials: "include" });
-    const body = (await response.json()) as Pack & { message?: string };
-    if (!response.ok) {
+  async function load(force = false) {
+    const entry = await getJson("/api/registers/catalog", force);
+    const body = (entry.body || {}) as Pack & { message?: string };
+    if (!entry.ok) {
       setMessage(body.message || "Không tải được sổ nhà cung cấp.");
       return;
     }
@@ -147,13 +148,13 @@ export function CatalogDesk() {
 
   if (form === "supplier") {
     const editing = suppliers.find((row) => row.id === editId);
-    return <Sheet title={editing ? "Sửa nhà cung cấp" : "Thêm nhà cung cấp"} message={message} onClose={() => { setForm("none"); setEditId(""); }}><SupplierForm customers={customers} defaultCustomer={customerId} existing={editing} existingCustomers={ticks.filter((tick) => tick.supplier_id === editId).map((tick) => tick.customer_id)} busy={busy} onClose={() => { setForm("none"); setEditId(""); }} onSaved={async () => { setForm("none"); setEditId(""); setOpenId(""); await load(); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
+    return <Sheet title={editing ? "Sửa nhà cung cấp" : "Thêm nhà cung cấp"} message={message} onClose={() => { setForm("none"); setEditId(""); }}><SupplierForm customers={customers} defaultCustomer={customerId} existing={editing} existingCustomers={ticks.filter((tick) => tick.supplier_id === editId).map((tick) => tick.customer_id)} busy={busy} onClose={() => { setForm("none"); setEditId(""); }} onSaved={async () => { setForm("none"); setEditId(""); setOpenId(""); invalidate("/api/registers/catalog"); await load(true); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
   }
   if (form === "quote") {
-    return <Sheet title="Khảo giá" message={message} onClose={() => setForm("none")}><QuoteForm suppliers={suppliers} groups={(pack?.groups || []).filter((row) => row.kind === kind)} items={items} defaultSupplier={openId} defaultGroup={groupId} busy={busy} onClose={() => setForm("none")} onSaved={async () => { setForm("none"); await load(); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
+    return <Sheet title="Khảo giá" message={message} onClose={() => setForm("none")}><QuoteForm suppliers={suppliers} groups={(pack?.groups || []).filter((row) => row.kind === kind)} items={items} defaultSupplier={openId} defaultGroup={groupId} busy={busy} onClose={() => setForm("none")} onSaved={async () => { setForm("none"); invalidate("/api/registers/catalog"); await load(true); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
   }
   if (form === "group") {
-    return <Sheet title="Thêm hạng mục" message={message} onClose={() => setForm("none")}><GroupForm kind={kind} busy={busy} onClose={() => setForm("none")} onSaved={async () => { setForm("none"); await load(); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
+    return <Sheet title="Thêm hạng mục" message={message} onClose={() => setForm("none")}><GroupForm kind={kind} busy={busy} onClose={() => setForm("none")} onSaved={async () => { setForm("none"); invalidate("/api/registers/catalog"); await load(true); }} setBusy={setBusy} setMessage={setMessage} /></Sheet>;
   }
 
   return (
@@ -247,7 +248,7 @@ export function CatalogDesk() {
         </>
       )}
       {customerId && !pickSite ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 grid grid-cols-2 gap-2 bg-[#f8fafc]/95 px-3 py-2 lg:static lg:bg-transparent lg:px-0">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 grid grid-cols-2 gap-2 bg-[#f8fafc]/95 px-3 py-2 lg:static lg:bg-transparent lg:px-0">
           <button type="button" className="btn btn-primary min-h-12" onClick={() => setForm("quote")}>Khảo giá</button>
           <button type="button" className="btn btn-secondary min-h-12" onClick={() => setForm("more")}>Thêm</button>
         </div>

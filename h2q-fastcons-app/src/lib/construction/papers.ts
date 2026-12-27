@@ -117,7 +117,7 @@ export function paperStatus(
 }
 
 function holds(role: string, duties: readonly string[], duty: string) {
-  return role === "admin" || duties.includes(duty);
+  return role === "superadmin" || duties.includes(duty);
 }
 
 export function canEditPersonPapers(role: string, duties: readonly string[]) {

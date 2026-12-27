@@ -140,3 +140,18 @@ export function num(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
+
+export async function readPages<T>(
+  run: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  size = 1000,
+) {
+  const rows: T[] = [];
+  for (let from = 0; from < 20_000; from += size) {
+    const page = await run(from, from + size - 1);
+    if (page.error) return { data: rows, error: page.error };
+    const chunk = page.data || [];
+    rows.push(...chunk);
+    if (chunk.length < size) break;
+  }
+  return { data: rows, error: null };
+}

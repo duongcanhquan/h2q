@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { monthEnd } from "@/lib/construction/month-staff";
 import { mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
+import { loadPaySetup, loadShiftMarks } from "@/lib/data/pay";
+import { marksFromSetup } from "@/lib/construction/pay-setup";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -52,17 +55,19 @@ export async function GET(request: Request) {
   const gate = await requireUser();
   if (!gate.user || !gate.supabase) return gate.response;
   try {
-    const worker = await workerOf(gate.supabase, gate.user.id);
     const today = todayInHoChiMinh();
     const url = new URL(request.url);
     const period = url.searchParams.get("period") || today.slice(0, 7);
     const wantMonth = url.searchParams.get("month") === "1";
+    const [worker, sites] = await Promise.all([
+      workerOf(gate.supabase, gate.user.id),
+      wantMonth ? Promise.resolve([] as Awaited<ReturnType<typeof clockSites>>) : clockSites(gate.supabase, gate.user.id),
+    ]);
     if (wantMonth) {
       return NextResponse.json({
         month: worker ? await monthOf(gate.supabase, worker.id, period) : [],
       });
     }
-    const sites = await clockSites(gate.supabase, gate.user.id);
     if (!worker) {
       return NextResponse.json({
         worker: null,
@@ -77,7 +82,12 @@ export async function GET(request: Request) {
         sql: "Chưa gắn được hồ sơ nhân viên. Nhờ nhân sự gắn tài khoản với hồ sơ.",
       });
     }
-    const punches = await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, customer_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at");
+    const [punches, terms, setup, closed] = await Promise.all([
+      gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, customer_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at"),
+      gate.supabase.from("pay_terms").select("khoi").eq("worker_id", worker.id).maybeSingle(),
+      loadPaySetup(gate.supabase),
+      monthClosed(gate.supabase, today.slice(0, 7)),
+    ]);
     const punchRows = punches.error && missingSql(punches.error.message)
       ? await gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at")
       : punches;
@@ -89,16 +99,19 @@ export async function GET(request: Request) {
     }
     if (punchPlain.error) return jsonError(punchPlain.error.message, 400);
     const rows = (punchPlain.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; customer_id?: string | null; note?: string | null }[];
-    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
+    const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+    const marks = marksFromSetup(setup);
+    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: today, khoi, marks });
     return NextResponse.json({
       worker,
       today,
       sites,
+      marks,
       punches: rows.map((row) => ({ id: row.id, kind: row.kind, at: String(row.clock_hm).slice(0, 5), review: row.review_status, project_id: row.project_id, customer_id: row.customer_id || "", note: row.note || "" })),
       next: nextPunch(rows.map((row) => row.kind)),
       day,
       otMinutes: staffOvertimeMinutes(day),
-      closed: await monthClosed(gate.supabase, today.slice(0, 7)),
+      closed,
       month: [],
     });
   } catch (err) {
@@ -111,7 +124,8 @@ export async function POST(request: Request) {
   if (!gate.user || !gate.supabase) return gate.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const kind = String(body?.kind || "");
-  if (!isPunchKind(kind)) return jsonError("Chọn vào ca, tan ca, tăng ca vào hoặc kết thúc tăng ca.", 400);
+  if (kind === "tang_ca_vao" || kind === "tang_ca_ra") return jsonError("Làm thêm gửi bằng Xin làm thêm, không chấm tăng ca.", 400);
+  if (!isPunchKind(kind)) return jsonError("Chọn vào ca hoặc tan ca.", 400);
   try {
     const worker = await workerOf(gate.supabase, gate.user.id);
     if (!worker) return jsonError("Chưa gắn được hồ sơ nhân viên. Nhờ nhân sự gắn tài khoản với hồ sơ.", 400);
@@ -130,7 +144,8 @@ export async function POST(request: Request) {
     if (expect !== kind) return jsonError(expect ? `Bước tiếp theo là ${labelOf(expect)}.` : "Hôm nay đã chấm đủ.", 400);
     const clock = clockNowHoChiMinh();
     const note = String(body?.note || "").trim();
-    if (kind === "tan" && noteRequired(clock) && !note) return jsonError("Tan ca trước 16:30 cần ghi chú.", 400);
+    const marks = await loadShiftMarks(gate.supabase);
+    if (kind === "tan" && noteRequired(clock, marks) && !note) return jsonError(`Tan ca trước ${marks.fullLeave} cần ghi chú.`, 400);
     let inserted = await punchDb.from("staff_punches").insert({
       worker_id: worker.id,
       project_id: projectId,
@@ -139,7 +154,7 @@ export async function POST(request: Request) {
       kind,
       clock_hm: clock,
       created_by: gate.user.id,
-      note: kind === "tan" && noteOffered(clock) ? note || null : null,
+      note: kind === "tan" && noteOffered(clock, marks) ? note || null : null,
     }).select("id").single();
     if (inserted.error && /customer_id|note|schema cache|column/i.test(inserted.error.message)) {
       inserted = await punchDb.from("staff_punches").insert({
@@ -149,7 +164,7 @@ export async function POST(request: Request) {
         kind,
         clock_hm: clock,
         created_by: gate.user.id,
-        note: kind === "tan" && noteOffered(clock) ? note || null : null,
+        note: kind === "tan" && noteOffered(clock, marks) ? note || null : null,
       }).select("id").single();
     }
     if (inserted.error && /note|schema cache|column/i.test(inserted.error.message)) {
@@ -230,11 +245,14 @@ async function syncAttendance(supabase: Db, userId: string, workerId: string, pr
     : listed;
   if (punchRows.error) throw new Error(punchRows.error.message);
   const punches = (punchRows.data || []) as { kind: string; clock_hm: string; review_status: string; note?: string | null }[];
+  const terms = await supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle();
+  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+  const marks = await loadShiftMarks(supabase);
   const day = staffDayFromPunches(punches.map((row) => ({
     kind: row.kind as "vao",
     at: String(row.clock_hm).slice(0, 5),
     review: row.review_status,
-  })));
+  })), { date: workDate, khoi, marks });
   const note = punches.find((row) => row.kind === "tan")?.note || "";
   await upsertShift(supabase, userId, workerId, projectId, workDate, "ca", day.start, day.end, day.status, note);
   if (day.otStart || day.otEnd) {
@@ -313,15 +331,18 @@ async function upsertShift(
 async function monthOf(supabase: Db, workerId: string, period: string) {
   if (!/^\d{4}-\d{2}$/.test(period)) return [];
   const from = `${period}-01`;
-  const [year, mon] = period.split("-").map(Number);
-  const to = new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
+  const to = monthEnd(period);
   const db = gpsWriter(supabase);
-  const punches = await db.from("staff_punches").select("kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", workerId).gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false });
+  const [punches, stamps, terms, marks] = await Promise.all([
+    db.from("staff_punches").select("kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", workerId).gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }),
+    db.from("attendance").select("work_date, project_id, status, start_time, end_time, note, admin_edit, shift_kind, source").eq("worker_id", workerId).gte("work_date", from).lte("work_date", to),
+    db.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle(),
+    loadShiftMarks(supabase),
+  ]);
   const punchRows = punches.error && /note|schema cache|column/i.test(punches.error.message)
-    ? await db.from("staff_punches").select("kind, clock_hm, review_status, work_date, project_id").eq("worker_id", workerId).gte("work_date", from).lt("work_date", to).order("work_date", { ascending: false })
+    ? await db.from("staff_punches").select("kind, clock_hm, review_status, work_date, project_id").eq("worker_id", workerId).gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false })
     : punches;
   if (punchRows.error) return [];
-  const stamps = await db.from("attendance").select("work_date, project_id, status, start_time, end_time, note, admin_edit, shift_kind, source").eq("worker_id", workerId).gte("work_date", from).lt("work_date", to);
   const stampRows = ((stamps.data || []) as { work_date: string; project_id: string; status: string; start_time: string | null; end_time: string | null; note: string | null; admin_edit?: boolean | null; shift_kind?: string | null; source?: string | null }[])
     .filter((row) => row.source === "tu_cham" && row.shift_kind !== "tang_ca");
   const grouped = new Map<string, { kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; note?: string | null }[]>();
@@ -329,9 +350,10 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
     const key = String(row.work_date).slice(0, 10);
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
+  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
   return [...grouped.entries()].map(([workDate, rows]) => {
     const projectId = rows[0]?.project_id || "";
-    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })));
+    const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: workDate, khoi, marks });
     const stamp = stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate && (row.admin_edit || row.project_id === projectId))
       || stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate);
     const edited = Boolean(stamp?.admin_edit);
@@ -382,7 +404,7 @@ type ClockCustomerRow = {
 
 async function clockSites(supabase: Db, userId: string): Promise<ClockSite[]> {
   const access = await loadAccess(supabase, userId);
-  const office = access.role === "admin" || access.duties.includes("quan_ly");
+  const office = access.role === "superadmin" || access.duties.includes("quan_ly");
   const scope = office ? null : await assignedIds(supabase, userId);
   const db = office ? gpsWriter(supabase) : supabase;
   const rich = await db.from("projects").select("id, code, name, customer, customer_id").order("name");
@@ -445,7 +467,7 @@ async function clockTarget(
   const project = found.data as { id: string; code: string; name: string } | null;
   if (!project) return { error: "Khách này chưa có công trình để ghi công.", status: 400 };
   const access = await loadAccess(supabase, userId);
-  const office = access.role === "admin" || access.duties.includes("quan_ly");
+  const office = access.role === "superadmin" || access.duties.includes("quan_ly");
   const member = await supabase.from("project_members").select("project_id").eq("project_id", project.id).eq("user_id", userId).maybeSingle();
   if (!office && !member.data) return { error: "Bạn chưa được giao khách hàng này.", status: 403 };
   return {

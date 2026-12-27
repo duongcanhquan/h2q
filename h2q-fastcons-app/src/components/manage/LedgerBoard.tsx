@@ -73,7 +73,7 @@ export function LedgerBoard() {
     setProjects(body.projects || []);
     const session = await getJson("/api/auth/session");
     const who = (session.body || {}) as { app_role?: string; duties?: string[] };
-    setChief(who.app_role === "admin" || (who.duties || []).includes("ke_toan_truong"));
+    setChief(who.app_role === "superadmin" || (who.duties || []).includes("ke_toan_truong"));
     setKnown(true);
     const cash = await fetch("/api/cash?book=van_phong", { credentials: "include" });
     if (cash.ok) {

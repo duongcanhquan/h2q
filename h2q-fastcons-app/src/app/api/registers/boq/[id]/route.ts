@@ -27,7 +27,12 @@ export async function PATCH(request: Request, { params }: Params) {
     if (headerStatus !== "Draft" && headerStatus !== "Submitted") {
       return jsonError("Dự toán đã chốt thì không gán thêm đầu việc.", 400);
     }
-    const linked = await gate.supabase.from("boq_items").update({ boq_id: id }).eq("id", body.item_id);
+    const item = await gate.supabase.from("boq_items").select("id, project_id").eq("id", body.item_id).maybeSingle();
+    if (item.error) return jsonError(item.error.message, 400);
+    const itemRow = item.data as { id: string; project_id: string } | null;
+    if (!itemRow) return jsonError("Không tìm thấy đầu việc.", 404);
+    if (headerRow?.project_id && itemRow.project_id !== headerRow.project_id) return jsonError("Đầu việc không thuộc công trình này.", 400);
+    const linked = await gate.supabase.from("boq_items").update({ boq_id: id }).eq("id", body.item_id).eq("project_id", itemRow.project_id);
     if (linked.error) return jsonError(linked.error.message, 400);
     return NextResponse.json({ id, item_id: body.item_id });
   }

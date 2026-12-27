@@ -82,7 +82,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (scope && !scope.has(found.project.id)) return jsonError("Bạn không được cập nhật tiến độ công trình này.", 403);
   const hidden = await denyHiddenSiteWork(gate.supabase, gate.user.id, found.project.id);
   if (hidden) return hidden;
-  const fieldOnly = gate.access.role !== "admin" && !gate.access.duties.includes("quan_ly");
+  const fieldOnly = gate.access.role !== "superadmin" && !gate.access.duties.includes("quan_ly");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const jobs = Array.isArray(body?.tasks) ? body.tasks as Record<string, unknown>[] : body ? [body] : [];

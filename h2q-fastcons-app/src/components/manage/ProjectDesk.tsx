@@ -84,7 +84,7 @@ export function ProjectDesk({ code }: { code: string }) {
     const session = (sessionRes.body || {}) as { app_role?: string; duties?: string[] };
     setInfo(project);
     setWbs(book);
-    setAdmin(session.app_role === "admin");
+    setAdmin(session.app_role === "superadmin");
     setShowRates(canSeeRates(session.app_role || "", session.duties || []));
     const directory = (directoryRes.body || {}) as { customers?: { id: string; name: string }[] };
     if (directoryRes.ok) setCustomers(directory.customers || []);
@@ -96,7 +96,7 @@ export function ProjectDesk({ code }: { code: string }) {
     setDocuments(survey.documents || []);
     setApproach(survey.survey?.approach || "");
     setOpenDoc((current) => current || survey.documents?.[0]?.id || "");
-    const manager = session.app_role === "admin" || (session.duties || []).includes("quan_ly");
+    const manager = session.app_role === "superadmin" || (session.duties || []).includes("quan_ly");
     if (manager && survey.survey?.status === "trien_khai" && !(book.boq_items || []).length) {
       const copyRes = await fetch(`/api/projects/${encodeURIComponent(code)}/survey-pack`, { method: "POST", credentials: "include" });
       const copyBody = (await copyRes.json().catch(() => ({}))) as { message?: string; copied?: number };

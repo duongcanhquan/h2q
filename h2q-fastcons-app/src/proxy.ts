@@ -18,6 +18,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/")) return response;
+  if (isPublic) return response;
 
   const supabase = createSupabaseProxy(request, response);
   let userId = "";

@@ -68,7 +68,7 @@ async function projectList(supabase: Db, userId: string, role: string, duties: r
   const listed = await supabase.from("projects").select("id, code, name, status").order("name");
   if (listed.error) throw new Error(listed.error.message);
   const rows = (listed.data || []) as { id: string; code: string; name: string; status: string }[];
-  if (role === "admin" || duties.includes("an_toan") || duties.includes("nhan_su")) return rows;
+  if (role === "superadmin" || duties.includes("an_toan") || duties.includes("nhan_su")) return rows;
   const scope = await assignedIds(supabase, userId);
   return rows.filter((row) => !scope || scope.has(row.id));
 }
@@ -96,13 +96,11 @@ export async function GET(request: Request) {
     const project = projects.find((row) => row.code === code);
     if (!project) return jsonError("Không tìm thấy công trình.", 404);
     const today = todayInHoChiMinh();
-    const [staff, machines, workers, equipment, personPapers, machinePapers, projectPapers, gatePeople, gateMachines, attendance, diaries, tasks, dayVehicles] = await Promise.all([
+    const [staff, machines, workers, equipment, projectPapers, gatePeople, gateMachines, attendance, diaries, tasks, dayVehicles] = await Promise.all([
       gate.supabase.from("project_staff").select("worker_id").eq("project_id", project.id),
       gate.supabase.from("equipment").select("id, code, name, kind, status, project_id").eq("project_id", project.id),
       gate.supabase.from("workers").select("id, full_name, role_title").order("full_name"),
       gate.supabase.from("equipment").select("id, code, name, kind, status, project_id").order("code"),
-      gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note, kind, paper_no, file_url"),
-      gate.supabase.from("machine_papers").select("id, equipment_id, kind, title, paper_no, issued_on, expires_on, file_url, note"),
       gate.supabase.from("project_papers").select("id, project_id, kind, title, paper_no, issued_on, expires_on, file_url, note").eq("project_id", project.id),
       gate.supabase.from("gate_people").select("worker_id").eq("project_id", project.id),
       gate.supabase.from("gate_machines").select("equipment_id").eq("project_id", project.id),
@@ -111,9 +109,27 @@ export async function GET(request: Request) {
       gate.supabase.from("tasks").select("id, code, subject, status, actual_end, is_group").eq("project_id", project.id).order("code"),
       gate.supabase.from("day_vehicles").select("id, equipment_id").eq("project_id", project.id).eq("work_date", date),
     ]);
+    const gateMachineIdsEarly = gateMachines.error
+      ? ((machines.data || []) as { id: string }[]).map((row) => row.id)
+      : ((gateMachines.data || []) as { equipment_id: string }[]).map((row) => row.equipment_id);
+    const paperMachineIds = [...new Set([
+      ...gateMachineIdsEarly,
+      ...((machines.data || []) as { id: string }[]).map((row) => row.id),
+      ...((dayVehicles.data || []) as { equipment_id: string }[]).map((row) => row.equipment_id),
+    ])];
+    const machinePapers = paperMachineIds.length
+      ? await gate.supabase.from("machine_papers").select("id, equipment_id, kind, title, paper_no, issued_on, expires_on, file_url, note").in("equipment_id", paperMachineIds)
+      : { data: [], error: null };
     const sqlMissing = [machinePapers, projectPapers, gatePeople, gateMachines, dayVehicles].some((row) => row.error && missingSql(row.error.message));
+    const staffIdsEarly = ((staff.data || []) as { worker_id: string }[]).map((row) => row.worker_id);
+    const gateIdsEarly = gatePeople.error ? staffIdsEarly : ((gatePeople.data || []) as { worker_id: string }[]).map((row) => row.worker_id);
+    const presentEarly = presentWorkerIds(((attendance.data || []) as { worker_id: string; status: string }[]).map((row) => ({ workerId: row.worker_id, status: row.status })));
+    const paperOwners = [...new Set([...gateIdsEarly, ...presentEarly])];
+    const personPapers = paperOwners.length
+      ? await gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note, kind, paper_no, file_url").in("worker_id", paperOwners)
+      : { data: [], error: null };
     const personPaperLoad = personPapers.error && /kind|paper_no|file_url|schema cache|column/i.test(personPapers.error.message)
-      ? await gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note")
+      ? await gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note").in("worker_id", paperOwners)
       : personPapers;
     if (personPaperLoad.error && !missingSql(personPaperLoad.error.message)) {
       return jsonError(personPaperLoad.error.message, 400);

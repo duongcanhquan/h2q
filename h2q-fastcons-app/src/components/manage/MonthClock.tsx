@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
+import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
+import { DeskTabs } from "@/components/ui/DeskTabs";
 
 type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsLat?: number | null; gpsLng?: number | null };
 type Row = {
@@ -24,51 +26,54 @@ type Row = {
   review: string;
   punches: Punch[];
 };
+type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean };
+type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string };
 type Pack = {
   closed: boolean;
   canVeto: boolean;
   canEdit: boolean;
   seeGps: boolean;
   summary: { people: number; days: number; missing: number; otHours: number; vetoed: number };
+  staffSummary?: StaffSum[];
+  claims?: Claim[];
   rows: Row[];
   projects: { id: string; code: string; name: string }[];
+  sql?: string;
 };
-
-const TABS = [
-  ["tong", "Tất cả"],
-  ["nhan_vien", "Nhân viên"],
-  ["cong_nhan", "Công nhân"],
-] as const;
 
 export function MonthClock() {
   const today = todayInHoChiMinh();
   const [period, setPeriod] = useState(today.slice(0, 7));
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("tong");
   const [project, setProject] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [pack, setPack] = useState<Pack | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [restWorker, setRestWorker] = useState("");
+  const [restDate, setRestDate] = useState("");
+  const [sundayDate, setSundayDate] = useState("");
 
-  async function load() {
-    const params = new URLSearchParams({ period, project, q: query, status, group: tab === "tong" ? "" : tab });
-    const response = await fetch(`/api/attendance/month?${params}`, { credentials: "include" });
-    const body = await response.json();
-    if (!response.ok) {
+  async function load(force = false) {
+    const params = new URLSearchParams({ period, project, q: query, status });
+    const entry = await getJson(`/api/attendance/month?${params}`, force);
+    const body = (entry.body || {}) as Pack & { message?: string; sql?: string };
+    if (!entry.ok) {
       setMessage(body.message || "Không tải được tổng kết.");
       return;
     }
     setPack(body);
-    setMessage("");
+    setMessage(body.sql || "");
   }
 
   useEffect(() => {
-    void load();
-  }, [period, tab, project, status, query]);
+    const boot = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(boot);
+  }, [period, project, status, query]);
 
-  const rows = pack?.rows || [];
+  const rows = useMemo(() => pack?.rows || [], [pack]);
   const staffRows = useMemo(() => rows.filter((row) => row.group === "nhan_vien"), [rows]);
   const workerRows = useMemo(() => rows.filter((row) => row.group === "cong_nhan"), [rows]);
   const canEdit = Boolean(pack?.canEdit) && !pack?.closed;
@@ -87,7 +92,8 @@ export function MonthClock() {
       setMessage(body.message || "Không lưu được.");
       return;
     }
-    await load();
+    invalidateAfterMutation("/api/attendance/month");
+    await load(true);
   }
 
   async function closeMonth() {
@@ -105,70 +111,200 @@ export function MonthClock() {
       setMessage(body.message || "Không chốt được tháng.");
       return;
     }
-    await load();
+    invalidateAfterMutation("/api/attendance/month");
+    await load(true);
+  }
+
+  async function reviewClaim(id: string, status: "nhan" | "khong", extra: Record<string, unknown> = {}) {
+    setBusy(true);
+    const response = await fetch("/api/attendance/claims", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "review", id, status, ...extra }),
+    });
+    const body = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      if (String(body.message || "").includes("admin đã sửa") && extra.confirm_edit !== true && window.confirm("Ngày này đã sửa tay. Đè giờ?")) {
+        await reviewClaim(id, status, { ...extra, confirm_edit: true });
+        return;
+      }
+      setMessage(body.message || "Không duyệt được.");
+      return;
+    }
+    invalidateAfterMutation("/api/attendance/month");
+    await load(true);
+  }
+
+  async function markRest() {
+    setBusy(true);
+    const response = await fetch("/api/attendance/month", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "rest", worker_id: restWorker, rest_date: restDate, sunday_date: sundayDate }),
+    });
+    const body = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setMessage(body.message || "Không ghi được nghỉ bù.");
+      return;
+    }
+    invalidateAfterMutation("/api/attendance/month");
+    await load(true);
   }
 
   return (
     <div className="space-y-3">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <div className="phone-actions flex flex-wrap gap-2">
-        {TABS.map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setTab(id)} className={`btn min-h-12 min-w-[6.5rem] flex-1 ${tab === id ? "btn-primary" : "btn-secondary"}`}>{label}</button>
+      <div className="grid gap-2 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+        <input type="month" className="field min-h-12" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng" />
+        <input className="field min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Tìm tên" />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi khách</button>
+          {(pack?.projects || []).slice(0, 4).map((site) => (
+            <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
+          ))}
+        </div>
+        <a className="btn btn-secondary min-h-12" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
+        {pack?.closed ? <p className="self-center text-sm text-slate-600">Tháng này đã chốt.</p> : (
+          <button type="button" className="btn btn-primary min-h-12" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {[
+          ["", "Mọi tình trạng"],
+          ["thieu", "Thiếu chấm"],
+          ["tang_ca", "Có làm thêm"],
+          ["phu_quyet", "Có phủ quyết"],
+          ...(pack?.seeGps ? [["lech", "Lệch hoặc nghi ảo"] as const] : []),
+        ].map(([id, label]) => (
+          <button key={id || "all"} type="button" className={`btn min-h-11 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
         ))}
       </div>
-      <label className="block">
-        <span className="field-label">Tháng</span>
-        <input type="month" className="field mt-1 min-h-12" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng" />
-      </label>
-      <label className="block">
-        <span className="field-label">Tìm tên</span>
-        <input className="field mt-1 min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Tìm tên" />
-      </label>
-      <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => setFilterOpen((open) => !open)}>
-        {filterOpen ? "Xong lọc" : "Lọc khách hàng và tình trạng"}
-      </button>
-      {filterOpen ? (
-        <>
-          <section className="space-y-2">
-            <p className="field-label">Khách hàng</p>
-            <div className="grid gap-2">
-              <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi khách hàng</button>
-              {(pack?.projects || []).map((site) => (
-                <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
-              ))}
-            </div>
-          </section>
-          <section className="space-y-2">
-            <p className="field-label">Tình trạng</p>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                ["", "Mọi tình trạng"],
-                ["thieu", "Thiếu chấm"],
-                ["tang_ca", "Có tăng ca"],
-                ["phu_quyet", "Có phủ quyết"],
-                ...(pack?.seeGps ? [["lech", "Lệch hoặc nghi ảo"] as const] : []),
-              ].map(([id, label]) => (
-                <button key={id || "all"} type="button" className={`btn min-h-12 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
-              ))}
-            </div>
-          </section>
-        </>
-      ) : null}
       {pack ? (
         <div className="grid gap-2 sm:grid-cols-5">
           <Stat label="Người" value={pack.summary.people} />
           <Stat label="Ngày công" value={pack.summary.days} />
           <Stat label="Thiếu chấm" value={pack.summary.missing} />
-          <Stat label="Tăng ca" value={`${pack.summary.otHours} giờ`} />
+          <Stat label="Làm thêm" value={`${pack.summary.otHours} giờ`} />
           <Stat label="Phủ quyết" value={pack.summary.vetoed} />
         </div>
       ) : null}
-      {pack?.closed ? <p className="text-sm text-slate-600">Tháng này đã chốt.</p> : (
-        <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
-      )}
-      {tab === "tong" ? <DayTable rows={rows} seeGps={Boolean(pack?.seeGps)} canEdit={canEdit} busy={busy} onSave={veto} /> : null}
-      {tab === "nhan_vien" ? <StaffTable rows={staffRows} seeGps={Boolean(pack?.seeGps)} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} /> : null}
-      {tab === "cong_nhan" ? <WorkerTable rows={workerRows} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} /> : null}
+      <DeskTabs tabs={["Tổng hợp", "Nhân viên", "Công nhân", "Chờ duyệt"]}>
+        <div className="space-y-3">
+          <StaffSummaryTable rows={pack?.staffSummary || []} />
+          {canEdit ? (
+            <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 lg:grid-cols-[1fr_10rem_10rem_auto]">
+              <select className="field min-h-11" value={restWorker} onChange={(event) => setRestWorker(event.target.value)} aria-label="Người nghỉ bù">
+                <option value="">Chọn người</option>
+                {(pack?.staffSummary || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+              <input type="date" className="field" value={restDate} onChange={(event) => setRestDate(event.target.value)} aria-label="Ngày nghỉ bù" />
+              <input type="date" className="field" value={sundayDate} onChange={(event) => setSundayDate(event.target.value)} aria-label="Chủ nhật đã làm" />
+              <button type="button" className="btn btn-primary min-h-11" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
+            </div>
+          ) : null}
+        </div>
+        <StaffTable rows={staffRows} seeGps={Boolean(pack?.seeGps)} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} />
+        <WorkerTable rows={workerRows} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} />
+        <ClaimTable claims={(pack?.claims || []).filter((row) => row.status === "cho")} names={new Map((pack?.staffSummary || []).map((row) => [row.id, row.name]))} busy={busy} closed={Boolean(pack?.closed)} onReview={reviewClaim} />
+      </DeskTabs>
+    </div>
+  );
+}
+
+function StaffSummaryTable({ rows }: { rows: StaffSum[] }) {
+  if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên trong tháng này.</p>;
+  return (
+    <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <th className="px-3 py-2">Người</th>
+            <th className="px-3 py-2">Khối</th>
+            <th className="px-3 py-2">Công</th>
+            <th className="px-3 py-2">Nửa công</th>
+            <th className="px-3 py-2">Thứ 7</th>
+            <th className="px-3 py-2">Chủ nhật</th>
+            <th className="px-3 py-2">Nghỉ bù</th>
+            <th className="px-3 py-2">Làm thêm</th>
+            <th className="px-3 py-2">Ngày thêm</th>
+            <th className="px-3 py-2">Chờ duyệt</th>
+            <th className="px-3 py-2">Thiếu chấm</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b border-slate-100">
+              <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.name}{row.missingKhoi ? " · thiếu khối" : ""}</td>
+              <td className="px-3 py-2" data-label="Khối">{row.khoi === "van_phong" ? "Văn phòng" : row.khoi === "ky_thuat" ? "Kỹ thuật" : "Chưa chọn"}</td>
+              <td className="px-3 py-2" data-label="Công">{row.workDays}</td>
+              <td className="px-3 py-2" data-label="Nửa công">{row.halfDays}</td>
+              <td className="px-3 py-2" data-label="Thứ 7">{row.saturday}</td>
+              <td className="px-3 py-2" data-label="Chủ nhật">{row.sunday}</td>
+              <td className="px-3 py-2" data-label="Nghỉ bù">{row.restDays}</td>
+              <td className="px-3 py-2" data-label="Làm thêm">{row.otHours}</td>
+              <td className="px-3 py-2" data-label="Ngày thêm">{row.extraDays}</td>
+              <td className="px-3 py-2" data-label="Chờ duyệt">{row.pendingHours}</td>
+              <td className="px-3 py-2" data-label="Thiếu chấm">{row.missingDays}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]; names: Map<string, string>; busy: boolean; closed: boolean; onReview: (id: string, status: "nhan" | "khong", extra?: Record<string, unknown>) => Promise<void> }) {
+  if (!claims.length) return <p className="text-sm text-slate-500">Không còn yêu cầu chờ duyệt.</p>;
+  return (
+    <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <th className="px-3 py-2">Người</th>
+            <th className="px-3 py-2">Ngày</th>
+            <th className="px-3 py-2">Loại</th>
+            <th className="px-3 py-2">Từ</th>
+            <th className="px-3 py-2">Đến</th>
+            <th className="px-3 py-2">Giờ</th>
+            <th className="px-3 py-2">Nội dung</th>
+            <th className="px-3 py-2">Duyệt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {claims.map((row) => (
+            <tr key={row.id} className="border-b border-slate-100 align-top">
+              <td className="px-3 py-2 font-semibold" data-label="Người">{names.get(row.worker_id) || "Nhân viên"}</td>
+              <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{String(row.work_date).slice(0, 10)}</td>
+              <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa ngày"}</td>
+              <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
+              <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
+              <td className="px-3 py-2" data-label="Giờ"><input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /></td>
+              <td className="px-3 py-2 text-slate-600" data-label="Nội dung">{row.note}</td>
+              <td className="px-3 py-2" data-label="Duyệt">
+                {closed ? null : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => {
+                      const timeFrom = (document.getElementById(`from-${row.id}`) as HTMLInputElement | null)?.value || "";
+                      const timeTo = (document.getElementById(`to-${row.id}`) as HTMLInputElement | null)?.value || "";
+                      const hours = Number((document.getElementById(`hours-${row.id}`) as HTMLInputElement | null)?.value);
+                      const extra: Record<string, unknown> = { time_from: timeFrom, time_to: timeTo, hours };
+                      void onReview(row.id, "nhan", extra);
+                    }}>Nhận</button>
+                    <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => {
+                      const note = window.prompt("Lý do không nhận") || "";
+                      if (note.trim()) void onReview(row.id, "khong", { review_note: note });
+                    }}>Không nhận</button>
+                  </div>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -186,57 +322,6 @@ function statusLabel(status?: string) {
   if (status === "Nửa ngày") return "Nửa ca";
   if (status === "Có mặt") return "Đủ ca";
   return status || "";
-}
-
-function DayTable({ rows, seeGps, canEdit, busy, onSave }: { rows: Row[]; seeGps: boolean; canEdit: boolean; busy: boolean; onSave: (payload: Record<string, string>) => Promise<void> }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">Tháng này chưa có dòng chấm.</p>;
-  return (
-    <>
-      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-        <table className="w-full min-w-[52rem] text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">Người</th>
-              <th className="px-3 py-2">Ngày</th>
-              <th className="px-3 py-2">Khách</th>
-              <th className="px-3 py-2">Vào</th>
-              <th className="px-3 py-2">Ra</th>
-              <th className="px-3 py-2">Công</th>
-              <th className="px-3 py-2">Tăng ca</th>
-              <th className="px-3 py-2">Ghi chú</th>
-              {canEdit ? <th className="px-3 py-2">Sửa</th> : null}
-            </tr>
-          </thead>
-          <tbody className="list-rows">
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-slate-100 align-top">
-                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}<span className="mt-0.5 block text-xs font-normal text-slate-500">{row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"}</span></td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
-                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Tăng ca">{row.ot_minutes ? `${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : "—"}</td>
-                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{noteText(row, seeGps)}</td>
-                {canEdit ? <td className="px-3 py-2" data-label="Sửa"><EditDay row={row} busy={busy} onSave={onSave} /></td> : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="list-rows space-y-2 lg:hidden">
-        {rows.map((row) => (
-          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-            <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}</p>
-            <p className="text-slate-600">{row.project_name} · {row.group === "nhan_vien" ? "Nhân viên" : "Công nhân"}</p>
-            <p className="text-slate-600">{row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)}{row.ot_minutes ? ` · tăng ca ${Math.round((row.ot_minutes / 60) * 10) / 10} giờ` : ""}{row.review !== "dong_y" ? " · Phủ quyết" : ""}</p>
-            <p className="text-slate-600">{noteText(row, seeGps)}</p>
-            {canEdit ? <EditDay row={row} busy={busy} onSave={onSave} /> : null}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
 }
 
 function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
@@ -385,13 +470,15 @@ function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payl
   const [end, setEnd] = useState(row.end);
   const [status, setStatus] = useState(row.status || "Nửa ngày");
   const [note, setNote] = useState(row.note || "");
-
-  useEffect(() => {
+  const stamp = `${row.id}|${row.start}|${row.end}|${row.status}|${row.note}`;
+  const [seen, setSeen] = useState(stamp);
+  if (seen !== stamp) {
+    setSeen(stamp);
     setStart(row.start);
     setEnd(row.end);
     setStatus(row.status || "Nửa ngày");
     setNote(row.note || "");
-  }, [row.start, row.end, row.status, row.note]);
+  }
 
   const payload = {
     attendance_id: row.attendance_id || (row.group === "cong_nhan" ? row.id : ""),
@@ -451,14 +538,9 @@ function gpsNote(punch: Punch) {
   return punch.gpsLabel || "";
 }
 
-function noteText(row: Row, seeGps: boolean) {
-  const meters = seeGps ? row.punches.map(gpsNote).filter(Boolean).join(" · ") : "";
-  return [row.note, meters].filter(Boolean).join(" · ") || "—";
-}
-
 function labelOf(kind: string) {
   if (kind === "vao") return "Vào ca";
   if (kind === "tan") return "Tan ca";
-  if (kind === "tang_ca_vao") return "Tăng ca vào";
-  return "Kết thúc tăng ca";
+  if (kind === "tang_ca_vao") return "Làm thêm cũ";
+  return "Hết làm thêm cũ";
 }

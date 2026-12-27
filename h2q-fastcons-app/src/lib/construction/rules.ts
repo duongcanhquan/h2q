@@ -133,12 +133,12 @@ export function siteWorkOpen(status?: string | null, gate?: string | null) {
 }
 
 export function canSeeSiteWork(input: { role: string; duties: readonly string[]; status?: string | null; gate?: string | null }) {
-  if (input.role === "admin" || input.duties.includes("quan_ly")) return true;
+  if (input.role === "superadmin" || input.duties.includes("quan_ly")) return true;
   return siteWorkOpen(input.status, input.gate);
 }
 
 export function canSeeRates(role: string, duties: readonly string[]) {
-  return role === "admin" || duties.includes("bao_gia");
+  return role === "superadmin" || duties.includes("bao_gia");
 }
 
 export function openProjectPlan(mode?: string | null) {
@@ -273,6 +273,11 @@ export function cashAmount(value: number): number {
   const amount = Math.round(value);
   if (amount <= 0) throw new Error("Số tiền phải lớn hơn 0.");
   return amount;
+}
+
+export function cashEntryKind(kind: string): "thu" | "chi" | "tam_ung" | "hoan_ung" {
+  if (kind === "chi" || kind === "tam_ung" || kind === "hoan_ung") return kind;
+  return "thu";
 }
 
 export function cashSigned(kind: string): number {
@@ -478,7 +483,7 @@ export function quoteLineAmount(qty: number, rate: number): number {
 }
 
 export function canSeeQuote(role: string, quoteFlag: boolean): boolean {
-  return role === "admin" || quoteFlag;
+  return role === "superadmin" || quoteFlag;
 }
 
 export function canSeeQuoteDuty(role: string, duties: readonly string[], quoteFlag = false): boolean {

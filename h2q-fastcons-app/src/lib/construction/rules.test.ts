@@ -31,6 +31,7 @@ import {
   cashAmount,
   cashBalance,
   cashCode,
+  cashEntryKind,
   letterIsOverdue,
   letterLabel,
   letterYear,
@@ -282,6 +283,7 @@ test("hạng mục trễ phải có lý do, ngày kết thúc không trước ng
 
 test("tạm ứng làm giảm quỹ, hoàn ứng không vượt số đang giữ", () => {
   assert.equal(cashBalance(1_000, [{ kind: "tam_ung", amount: 400 }, { kind: "hoan_ung", amount: 100 }]), 700);
+  assert.equal(cashBalance(1_000, [{ kind: cashEntryKind("tam_ung"), amount: 400 }]), 600);
   assert.throws(
     () => assertCashMovement({ kind: "hoan_ung", amount: 500, counterparty: "An", fundBalance: 700, outstanding: 300 }),
     /Hoàn ứng vượt/,
@@ -386,7 +388,8 @@ test("kỹ sư không thấy đơn giá, admin và người được cấp quy�
   assert.equal(canSeeQuote("engineer", false), false);
   assert.equal(canSeeQuote("approver", false), false);
   assert.equal(canSeeQuote("approver", true), true);
-  assert.equal(canSeeQuote("admin", false), true);
+  assert.equal(canSeeQuote("superadmin", false), true);
+  assert.equal(canSeeQuote("admin", false), false);
   assert.equal(quoteLineAmount(12.5, 1000), 12500);
 });
 
@@ -457,7 +460,9 @@ test("công trình thực địa hoặc chờ triển khai chưa mở hạng m�
   assert.equal(canSeeSiteWork({ role: "engineer", duties: ["quan_ly"], status: "Preparing", gate: "thuc_dia" }), true);
   assert.equal(canSeeRates("engineer", ["thi_cong"]), false);
   assert.equal(canSeeRates("engineer", ["bao_gia"]), true);
-  assert.equal(canSeeRates("admin", []), true);
+  assert.equal(canSeeRates("superadmin", []), true);
+  assert.equal(canSeeRates("admin", []), false);
+  assert.equal(canSeeRates("admin", ["bao_gia"]), true);
 });
 
 test("mở công trình thực địa hoặc chi tiết đều ở chuẩn bị, kỹ sư thực địa chưa vào sổ", () => {

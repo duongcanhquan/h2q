@@ -27,7 +27,7 @@ export async function GET() {
   ]);
   if (memberRes.error) return jsonError(memberRes.error.message, 400);
 
-  const isAdmin = access.role === "admin";
+  const isAdmin = access.role === "superadmin";
   const approverProjects = (
     (memberRes.data || []) as Pick<MembershipRow, "project_id" | "member_role">[]
   ).map((row) => row.project_id);

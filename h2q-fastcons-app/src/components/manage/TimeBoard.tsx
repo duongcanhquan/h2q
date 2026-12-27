@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { getJson } from "@/lib/api/cache";
+import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { finishedTooOld, projectShelfRank, todayInHoChiMinh } from "@/lib/construction/rules";
 import { noteOffered, noteRequired, shiftCredit } from "@/lib/construction/staff-clock";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
@@ -51,11 +51,11 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load(code = project, period = day.slice(0, 7)) {
+  async function load(code = project, period = day.slice(0, 7), force = false) {
     if (!code) return;
-    const response = await fetch(`/api/attendance?project=${encodeURIComponent(code)}&month=${period}`, { credentials: "include" });
-    const body = await response.json();
-    if (!response.ok) {
+    const entry = await getJson(`/api/attendance?project=${encodeURIComponent(code)}&month=${period}`, force);
+    const body = (entry.body || {}) as { message?: string; rows?: Line[]; workers?: Worker[]; on_site?: string[]; assigned?: boolean; canCheck?: boolean };
+    if (!entry.ok) {
       setMessage(body.message || "Không tải được chấm công.");
       return;
     }
@@ -181,7 +181,8 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
     ]);
     setBusy(false);
     setMessage("");
-    void load(project, day.slice(0, 7));
+    invalidateAfterMutation("/api/attendance");
+    void load(project, day.slice(0, 7), true);
   }
 
   async function confirm(id: string) {
@@ -199,7 +200,8 @@ export function TimeBoard({ projectCode }: { projectCode: string }) {
       setMessage(body.message || "Không xác nhận được.");
       return;
     }
-    await load();
+    invalidateAfterMutation("/api/attendance");
+    await load(project, day.slice(0, 7), true);
   }
 
   return (

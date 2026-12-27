@@ -107,7 +107,7 @@ export function AccountPanel() {
     }
   }
 
-  const duties = profile?.app_role === "admin"
+  const duties = profile?.app_role === "superadmin"
     ? "Admin, thấy toàn hệ thống"
     : (profile?.duties || []).map((duty) => dutyLabel(duty)).join(", ") || "Chưa được giao việc";
 

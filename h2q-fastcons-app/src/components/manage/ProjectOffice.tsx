@@ -62,7 +62,7 @@ export function ProjectOffice() {
     const session = (sessionRes.body || {}) as { app_role?: string };
     const directory = (directoryRes.body || {}) as { customers?: Party[]; accounts?: Account[]; workers?: Worker[] };
     setProjects(list.projects || []);
-    setAdmin(session.app_role === "admin");
+    setAdmin(session.app_role === "superadmin");
     if (directoryRes.ok) {
       setCustomers(directory.customers || []);
       setAccounts(directory.accounts || []);
