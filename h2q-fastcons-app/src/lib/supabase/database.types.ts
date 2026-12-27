@@ -920,6 +920,8 @@ export type Database = {
         review_note: string | null;
         reviewed_by: string | null;
         reviewed_at: string | null;
+        photo_1: string | null;
+        photo_2: string | null;
       }>;
       comp_rest: Table<{ id: string; worker_id: string; rest_date: string; sunday_date: string }>;
       pay_runs: Table<{ period: string; step: number; locked: boolean; locked_by: string | null; locked_at: string | null; unlock_note: string | null }>;

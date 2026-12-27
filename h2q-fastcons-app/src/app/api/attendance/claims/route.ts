@@ -3,6 +3,7 @@ import { jsonError, readPages, requireUser } from "@/lib/data/field";
 import { loadAccess } from "@/lib/data/people";
 import { canReviewAttendance } from "@/lib/construction/duties";
 import { claimHours, monthEnd } from "@/lib/construction/month-staff";
+import { claimPhotoOk, claimPhotoUrls, pastClaimDay } from "@/lib/construction/claim-photo";
 import { loadShiftMarks } from "@/lib/data/pay";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 
@@ -11,6 +12,13 @@ export const runtime = "nodejs";
 function missing(message: string) {
   return /staff_claims|schema cache|does not exist/i.test(message);
 }
+
+function missingPhoto(message: string) {
+  return /photo_1|photo_2/i.test(message);
+}
+
+const CLAIM_SQL = "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại.";
+const PHOTO_SQL = "Chưa chạy file SQL ảnh yêu cầu trên Supabase. Dán file 20261227201000_run_claim_photo.sql rồi tải lại.";
 
 async function workerOf(supabase: { from: (table: string) => { select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => Promise<{ data: { id: string } | null; error: { message: string } | null }> } } } }, userId: string) {
   const found = await supabase.from("workers").select("id").eq("profile_id", userId).maybeSingle();
@@ -36,12 +44,19 @@ export async function GET(request: Request) {
     const worker = await workerOf(gate.supabase as never, gate.user.id);
     if ((!review || mineOnly) && !worker) return jsonError("Chưa gắn hồ sơ nhân viên.", 400);
     const listed = await readPages((start, end) => {
-      let query = gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period)).order("work_date", { ascending: false }).range(start, end);
+      let query = gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note, photo_1, photo_2").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period)).order("work_date", { ascending: false }).range(start, end);
       if ((!review || mineOnly) && worker) query = query.eq("worker_id", worker.id);
       return query;
     });
-    if (listed.error) return jsonError(missing(listed.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : listed.error.message, 400);
-    return NextResponse.json({ claims: listed.data || [], canReview: review, closed: await monthClosed(gate.supabase as never, period) });
+    const fallback = listed.error && missingPhoto(listed.error.message)
+      ? await readPages((start, end) => {
+        let query = gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period)).order("work_date", { ascending: false }).range(start, end);
+        if ((!review || mineOnly) && worker) query = query.eq("worker_id", worker.id);
+        return query;
+      })
+      : listed;
+    if (fallback.error) return jsonError(missing(fallback.error.message) ? CLAIM_SQL : fallback.error.message, 400);
+    return NextResponse.json({ claims: fallback.data || [], canReview: review, closed: await monthClosed(gate.supabase as never, period) });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được yêu cầu.", 400);
   }
@@ -59,12 +74,17 @@ export async function POST(request: Request) {
       const status = body.status === "nhan" ? "nhan" : "khong";
       if (status === "khong" && !String(body.review_note || "").trim()) return jsonError("Không nhận thì ghi lý do ngắn.", 400);
       const found = await gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, time_from, time_to, hours, status").eq("id", id).maybeSingle();
-      if (found.error) return jsonError(missing(found.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase." : found.error.message, 400);
+      if (found.error) return jsonError(missing(found.error.message) ? CLAIM_SQL : found.error.message, 400);
       const claim = found.data as { id: string; worker_id: string; work_date: string; kind: string; project_id: string | null; time_from: string | null; time_to: string | null; hours: number; status: string } | null;
       if (!claim) return jsonError("Không thấy yêu cầu.", 404);
       if (await monthClosed(gate.supabase as never, String(claim.work_date).slice(0, 7))) return jsonError("Tháng này đã chốt.", 400);
       const hours = body.hours != null ? Number(body.hours) : Number(claim.hours) || claimHours(String(body.time_from || claim.time_from || ""), String(body.time_to || claim.time_to || ""));
       if (!Number.isFinite(hours) || hours < 0 || hours > 24) return jsonError("Giờ làm thêm từ 0 đến 24.", 400);
+      if (status === "nhan" && claim.kind === "lam_them") {
+        const taken = await gate.supabase.from("staff_claims").select("id").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).eq("kind", "lam_them").eq("status", "nhan").neq("id", claim.id).limit(1);
+        if (taken.error && !missing(taken.error.message) && !missingPhoto(taken.error.message)) return jsonError(taken.error.message, 400);
+        if ((taken.data || []).length) return jsonError("Ngày này đã có làm thêm đã nhận.", 400);
+      }
       if (status === "nhan" && claim.kind === "sua_ngay") {
         const start = String(body.time_from || claim.time_from || "").slice(0, 5);
         const end = String(body.time_to || claim.time_to || "").slice(0, 5);
@@ -131,7 +151,20 @@ export async function POST(request: Request) {
     const timeTo = String(body?.time_to || "").slice(0, 5);
     if (kind === "lam_them" && (!timeFrom || !timeTo)) return jsonError("Ghi giờ từ-đến.", 400);
     if (kind === "lam_them" && !String(body?.project_id || "").trim()) return jsonError("Chọn dự án.", 400);
-    const saved = await gate.supabase.from("staff_claims").insert({
+    const today = todayInHoChiMinh();
+    if (kind === "lam_them") {
+      const taken = await gate.supabase.from("staff_claims").select("id, status").eq("worker_id", worker.id).eq("work_date", workDate).eq("kind", "lam_them").in("status", ["cho", "nhan"]).limit(2);
+      if (taken.error && !missing(taken.error.message) && !missingPhoto(taken.error.message)) return jsonError(taken.error.message, 400);
+      const rows = (taken.data || []) as { status?: string }[];
+      if (rows.some((row) => row.status === "nhan")) return jsonError(workDate === today ? "Hôm nay đã nhận làm thêm." : "Ngày này đã nhận làm thêm.", 400);
+      if (rows.some((row) => row.status === "cho")) return jsonError(workDate === today ? "Hôm nay đã gửi làm thêm. Đang chờ duyệt." : "Ngày này đã gửi làm thêm. Đang chờ duyệt.", 400);
+    }
+    const asked = pastClaimDay(workDate, today)
+      ? [body?.photo_1, body?.photo_2].map((value) => String(value || "").trim()).filter(Boolean)
+      : [];
+    if (asked.some((url) => !claimPhotoOk(url, gate.user.id))) return jsonError("Ảnh minh chứng không hợp lệ.", 400);
+    const photos = claimPhotoUrls(asked, gate.user.id);
+    const row = {
       worker_id: worker.id,
       work_date: workDate,
       kind,
@@ -140,9 +173,29 @@ export async function POST(request: Request) {
       time_from: timeFrom || null,
       time_to: timeTo || null,
       hours: claimHours(timeFrom, timeTo),
-      status: "cho",
-    }).select("id").single();
-    if (saved.error) return jsonError(missing(saved.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase." : saved.error.message, 400);
+      status: "cho" as const,
+      photo_1: photos[0] || null,
+      photo_2: photos[1] || null,
+    };
+    let saved = await gate.supabase.from("staff_claims").insert(row).select("id").single();
+    if (saved.error && missingPhoto(saved.error.message)) {
+      if (photos.length) return jsonError(PHOTO_SQL, 400);
+      saved = await gate.supabase.from("staff_claims").insert({
+        worker_id: row.worker_id,
+        work_date: row.work_date,
+        kind: row.kind,
+        project_id: row.project_id,
+        note: row.note,
+        time_from: row.time_from,
+        time_to: row.time_to,
+        hours: row.hours,
+        status: row.status,
+      }).select("id").single();
+    }
+    if (saved.error && /duplicate key|unique/i.test(saved.error.message) && kind === "lam_them") {
+      return jsonError("Ngày này đã gửi làm thêm. Đang chờ duyệt.", 400);
+    }
+    if (saved.error) return jsonError(missing(saved.error.message) ? CLAIM_SQL : saved.error.message, 400);
     return NextResponse.json(saved.data);
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không lưu được yêu cầu.", 400);

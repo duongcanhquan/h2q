@@ -147,7 +147,8 @@ export function UserGuide() {
           <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
             <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Chọn <b>Địa điểm làm việc</b>. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
-            <li>Tab <b>Tháng của tôi</b>: bấm một ngày. <b>Đăng ký làm thêm</b> ghi việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
+            <li>Làm thêm hôm nay: bấm <b>Đăng ký làm thêm hôm nay</b> ngay màn Chấm, ghi việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
+            <li>Tab <b>Tháng của tôi</b>: bấm một ngày cũ. <b>Đăng ký làm thêm</b> hoặc <b>Yêu cầu sửa đổi</b>. Ngày trước hôm nay có ô <b>Ảnh minh chứng</b> nếu cần.</li>
             <li>Nếu quên chấm hoặc sai giờ, bấm ngày đó rồi <b>Yêu cầu sửa đổi</b>, ghi lý do và giờ đúng nếu biết.</li>
             <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
             <li>Người duyệt công mở <b>Tổng kết tháng</b>, xem một dòng một người, duyệt yêu cầu, tải Excel, rồi chốt tháng.</li>

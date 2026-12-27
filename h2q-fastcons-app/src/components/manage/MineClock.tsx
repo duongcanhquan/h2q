@@ -7,11 +7,12 @@ import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { geoAlreadyAllowed } from "@/lib/geo/clock-geo";
+import { claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
 
 type Site = { id: string; name: string; project_id?: string; project_code?: string };
 type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string; customer_id?: string };
 type MonthDay = { work_date: string; start: string; end: string; status: string; note: string; missing: boolean; project_id?: string };
-type Claim = { id: string; work_date: string; kind: string; note: string; status: string; hours: number };
+type Claim = { id: string; work_date: string; kind: string; note: string; status: string; hours: number; photo_1?: string | null; photo_2?: string | null };
 
 const LABELS: Record<string, string> = {
   vao: "Vào ca",
@@ -47,6 +48,7 @@ export function MineClock() {
   const [month, setMonth] = useState<MonthDay[]>([]);
   const [monthBusy, setMonthBusy] = useState(false);
   const monthSeq = useRef(0);
+  const paneRef = useRef<"cham" | "thang">("cham");
   const [fullName, setFullName] = useState("");
   const [pendingKind, setPendingKind] = useState("");
   const [pane, setPane] = useState<"cham" | "thang">("cham");
@@ -60,6 +62,9 @@ export function MineClock() {
   const [fixNote, setFixNote] = useState("");
   const [claims, setClaims] = useState<Claim[]>([]);
   const [marks, setMarks] = useState<ShiftMarks>({});
+  const [todayOtOpen, setTodayOtOpen] = useState(false);
+  const [claimPhotos, setClaimPhotos] = useState<string[]>([]);
+  const [claimsReady, setClaimsReady] = useState(false);
 
   const picked = sites.find((site) => site.id === customerId);
   const done = punches.map((row) => row.kind);
@@ -71,65 +76,85 @@ export function MineClock() {
   }, [query, sites]);
   const choosing = picking || !picked;
   const askNote = main === "tan" && noteOffered(now, marks);
+  const today = todayInHoChiMinh();
   const dayClaims = claims.filter((row) => String(row.work_date).slice(0, 10) === pickedDay?.work_date);
   const locked = pane === "thang" ? monthClosed : closed;
+  const otPending = todayOtPending(claims, today);
+  const otTaken = dayOtTaken(claims, today);
+  const pastDay = pickedDay ? pastClaimDay(pickedDay.work_date, today) : false;
+  const dayOtLocked = Boolean(pickedDay && dayOtTaken(claims, pickedDay.work_date));
+  const dayOtPending = Boolean(pickedDay && todayOtPending(claims, pickedDay.work_date));
 
   async function load(force = false) {
-    const [mine, listed] = await Promise.all([
-      getJson("/api/attendance/mine", force),
-      getJson(`/api/attendance/claims?period=${encodeURIComponent(period)}&mine=1`, force),
-    ]);
-    const body = (mine.body || {}) as {
-      message?: string;
-      sites?: Site[];
-      punches?: Punch[];
-      closed?: boolean;
-      otMinutes?: number;
-      marks?: ShiftMarks;
-      worker?: { full_name?: string };
-      sql?: string;
-    };
-    if (!mine.ok) {
-      setMessage(body.message || "Không tải được chấm công.");
-      return;
+    try {
+      const mine = await getJson("/api/attendance/mine", force);
+      const listed = await getJson(`/api/attendance/claims?period=${encodeURIComponent(todayInHoChiMinh().slice(0, 7))}&mine=1`, force);
+      const body = (mine.body || {}) as {
+        message?: string;
+        sites?: Site[];
+        punches?: Punch[];
+        closed?: boolean;
+        otMinutes?: number;
+        marks?: ShiftMarks;
+        worker?: { full_name?: string };
+        sql?: string;
+      };
+      if (!mine.ok) {
+        setMessage(body.message || "Không tải được chấm công.");
+        return;
+      }
+      const list = (body.sites || []) as Site[];
+      setSites(list);
+      setPunches(body.punches || []);
+      setClosed(Boolean(body.closed));
+      setOtMinutes(Number(body.otMinutes) || 0);
+      setMarks((body.marks || {}) as ShiftMarks);
+      const pack = (listed.body || {}) as { claims?: Claim[]; message?: string };
+      if (listed.ok && paneRef.current === "cham") {
+        setClaims(pack.claims || []);
+        setClaimsReady(true);
+      }
+      setFullName(String(body.worker?.full_name || ""));
+      setMessage(listed.ok ? (body.sql || "") : (pack.message || "Không tải được yêu cầu làm thêm."));
+      const saved = typeof window === "undefined" ? "" : window.localStorage.getItem(STORE) || "";
+      setCustomerId((current) => {
+        if (current && list.some((site) => site.id === current)) return current;
+        if (saved && list.some((site) => site.id === saved)) return saved;
+        return list.length === 1 ? list[0].id : "";
+      });
+      if (list.length === 1) setPicking(false);
+    } catch {
+      setMessage("Không tải được chấm công.");
     }
-    const list = (body.sites || []) as Site[];
-    setSites(list);
-    setPunches(body.punches || []);
-    setClosed(Boolean(body.closed));
-    setOtMinutes(Number(body.otMinutes) || 0);
-    setMarks((body.marks || {}) as ShiftMarks);
-    const pack = (listed.body || {}) as { claims?: Claim[] };
-    if (listed.ok) setClaims(pack.claims || []);
-    setFullName(String(body.worker?.full_name || ""));
-    setMessage(body.sql || "");
-    const saved = typeof window === "undefined" ? "" : window.localStorage.getItem(STORE) || "";
-    setCustomerId((current) => {
-      if (current && list.some((site) => site.id === current)) return current;
-      if (saved && list.some((site) => site.id === saved)) return saved;
-      return list.length === 1 ? list[0].id : "";
-    });
-    if (list.length === 1) setPicking(false);
   }
 
   async function loadMonth(nextPeriod = period) {
     const seq = ++monthSeq.current;
     setMonthBusy(true);
-    const [entry, listed] = await Promise.all([
-      getJson(`/api/attendance/mine?month=1&period=${encodeURIComponent(nextPeriod)}`),
-      getJson(`/api/attendance/claims?period=${encodeURIComponent(nextPeriod)}&mine=1`),
-    ]);
-    const body = (entry.body || {}) as { message?: string; month?: MonthDay[]; closed?: boolean };
-    if (seq !== monthSeq.current) return;
-    setMonthBusy(false);
-    if (!entry.ok) {
-      setMessage(body.message || "Không tải được tháng.");
-      return;
+    try {
+      const [entry, listed] = await Promise.all([
+        getJson(`/api/attendance/mine?month=1&period=${encodeURIComponent(nextPeriod)}`),
+        getJson(`/api/attendance/claims?period=${encodeURIComponent(nextPeriod)}&mine=1`),
+      ]);
+      const body = (entry.body || {}) as { message?: string; month?: MonthDay[]; closed?: boolean };
+      if (seq !== monthSeq.current) return;
+      if (!entry.ok) {
+        setMessage(body.message || "Không tải được tháng.");
+        return;
+      }
+      setMonth((body.month || []) as MonthDay[]);
+      setMonthClosed(Boolean(body.closed));
+      const pack = (listed.body || {}) as { claims?: Claim[]; message?: string };
+      if (listed.ok && paneRef.current === "thang") {
+        setClaims(pack.claims || []);
+        setClaimsReady(true);
+      }
+      if (!listed.ok) setMessage(pack.message || "Không tải được yêu cầu làm thêm.");
+    } catch {
+      if (seq === monthSeq.current) setMessage("Không tải được tháng.");
+    } finally {
+      if (seq === monthSeq.current) setMonthBusy(false);
     }
-    setMonth((body.month || []) as MonthDay[]);
-    setMonthClosed(Boolean(body.closed));
-    const pack = (listed.body || {}) as { claims?: Claim[] };
-    if (listed.ok) setClaims(pack.claims || []);
   }
 
   useEffect(() => {
@@ -180,36 +205,42 @@ export function MineClock() {
       return;
     }
     setBusy(true);
-    const fresh = await captureClock();
-    const response = await fetch("/api/attendance/mine", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind,
-        customer_id: customerId,
-        project_code: picked?.project_code || "",
-        note: kind === "tan" ? note.trim() : "",
-        lat: fresh?.lat ?? fix?.lat,
-        lng: fresh?.lng ?? fix?.lng,
-        accuracy: fresh?.accuracy ?? fix?.accuracy,
-      }),
-    });
-    const body = await response.json();
-    setBusy(false);
-    if (!response.ok) {
-      setMessage(body.message || "Không chấm được.");
-      return;
+    try {
+      const fresh = await captureClock();
+      const response = await fetch("/api/attendance/mine", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          customer_id: customerId,
+          project_code: picked?.project_code || "",
+          note: kind === "tan" ? note.trim() : "",
+          lat: fresh?.lat ?? fix?.lat,
+          lng: fresh?.lng ?? fix?.lng,
+          accuracy: fresh?.accuracy ?? fix?.accuracy,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setMessage(body.message || "Không chấm được.");
+        return;
+      }
+      setNote("");
+      setPendingKind("");
+      setMessage("");
+      invalidateAfterMutation("/api/attendance/mine");
+      await load(true);
+      if (pane === "thang") await loadMonth(period);
+    } catch {
+      setMessage("Không chấm được.");
+    } finally {
+      setBusy(false);
     }
-    setNote("");
-    setPendingKind("");
-    setMessage("");
-    invalidateAfterMutation("/api/attendance/mine");
-    await load(true);
-    if (pane === "thang") await loadMonth(period);
   }
 
   function openMonth() {
+    paneRef.current = "thang";
     setPane("thang");
     void loadMonth(period);
   }
@@ -223,52 +254,95 @@ export function MineClock() {
     setFixTo(row.end || "");
     setClaimFrom("17:00");
     setClaimTo("19:00");
+    setClaimPhotos([]);
   }
 
-  async function sendClaim(kind: "lam_them" | "sua_ngay") {
-    if (!pickedDay) return;
-    const projectId = pickedDay.project_id || picked?.project_id || "";
+  async function addClaimPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    const next = [...claimPhotos];
+    try {
+      for (const file of Array.from(files)) {
+        if (next.length >= 2) break;
+        const data = new FormData();
+        data.append("file", file);
+        const response = await fetch("/api/attendance/claim-photo", { method: "POST", credentials: "include", body: data });
+        const body = await response.json();
+        if (!response.ok) {
+          setClaimPhotos(next.slice(0, 2));
+          setMessage(body.message || "Không tải được ảnh.");
+          return;
+        }
+        if (body.file_url) next.push(String(body.file_url));
+      }
+      setClaimPhotos(next.slice(0, 2));
+    } catch {
+      setClaimPhotos(next.slice(0, 2));
+      setMessage("Không tải được ảnh.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendClaim(kind: "lam_them" | "sua_ngay", workDate: string, projectHint = "") {
+    const projectId = projectHint || pickedDay?.project_id || picked?.project_id || "";
     if (!projectId) {
       setPickedDay(null);
       setPane("cham");
+      monthSeq.current += 1;
+      paneRef.current = "cham";
       setPicking(true);
       setMessage("Chọn địa điểm làm việc trước.");
+      void load(true);
       return;
     }
+    const photos = pastClaimDay(workDate, today) ? claimPhotos : [];
     setBusy(true);
-    const response = await fetch("/api/attendance/claims", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(kind === "lam_them" ? {
-        claim_kind: "lam_them",
-        work_date: pickedDay.work_date,
-        project_id: projectId,
-        note: claimNote,
-        time_from: claimFrom,
-        time_to: claimTo,
-      } : {
-        claim_kind: "sua_ngay",
-        work_date: pickedDay.work_date,
-        project_id: projectId,
-        note: fixNote,
-        time_from: fixFrom,
-        time_to: fixTo,
-      }),
-    });
-    const body = await response.json();
-    setBusy(false);
-    if (!response.ok) {
-      setMessage(body.message || "Không gửi được yêu cầu.");
-      return;
+    try {
+      const response = await fetch("/api/attendance/claims", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(kind === "lam_them" ? {
+          claim_kind: "lam_them",
+          work_date: workDate,
+          project_id: projectId,
+          note: claimNote,
+          time_from: claimFrom,
+          time_to: claimTo,
+          photo_1: photos[0] || "",
+          photo_2: photos[1] || "",
+        } : {
+          claim_kind: "sua_ngay",
+          work_date: workDate,
+          project_id: projectId,
+          note: fixNote,
+          time_from: fixFrom,
+          time_to: fixTo,
+          photo_1: photos[0] || "",
+          photo_2: photos[1] || "",
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setMessage(body.message || "Không gửi được yêu cầu.");
+        return;
+      }
+      setClaimNote("");
+      setFixNote("");
+      setClaimMode("");
+      setClaimPhotos([]);
+      setTodayOtOpen(false);
+      setPickedDay(null);
+      setMessage("Đã gửi yêu cầu.");
+      invalidateAfterMutation("/api/attendance/claims");
+      await load(true);
+      if (pane === "thang") await loadMonth(period);
+    } catch {
+      setMessage("Không gửi được yêu cầu.");
+    } finally {
+      setBusy(false);
     }
-    setClaimNote("");
-    setFixNote("");
-    setClaimMode("");
-    setPickedDay(null);
-    setMessage("Đã gửi yêu cầu.");
-    invalidateAfterMutation("/api/attendance/claims");
-    await loadMonth(period);
   }
 
   return (
@@ -276,7 +350,7 @@ export function MineClock() {
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-lg text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       {locked ? <p className="rounded-2xl bg-slate-100 px-4 py-3 text-lg text-slate-700">Tháng đã chốt.</p> : null}
       <div className="clock-tabs">
-        <button type="button" className={pane === "cham" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("cham")}>Chấm</button>
+        <button type="button" className={pane === "cham" ? "clock-tab is-on" : "clock-tab"} onClick={() => { monthSeq.current += 1; paneRef.current = "cham"; setPane("cham"); void load(true); }}>Chấm</button>
         <button type="button" className={pane === "thang" ? "clock-tab is-on" : "clock-tab"} onClick={openMonth}>Tháng của tôi</button>
       </div>
       {pane === "cham" ? (
@@ -336,6 +410,26 @@ export function MineClock() {
                   </button>
                 ) : (
                   <p className="rounded-2xl bg-[#FFF7ED] px-4 py-4 text-xl text-[#9A3412]">Đã tan ca.</p>
+                )}
+                {closed || !claimsReady ? null : otPending ? (
+                  <p className="rounded-2xl bg-white px-4 py-3 text-lg text-slate-700 ring-1 ring-slate-200">Làm thêm hôm nay: Chờ duyệt</p>
+                ) : otTaken ? (
+                  <p className="rounded-2xl bg-white px-4 py-3 text-lg text-slate-700 ring-1 ring-slate-200">Làm thêm hôm nay: Đã nhận</p>
+                ) : todayOtOpen ? (
+                  <div className="space-y-3 rounded-2xl bg-white px-4 py-4 ring-1 ring-slate-200">
+                    <p className="text-xl font-semibold text-slate-950">Đăng ký làm thêm hôm nay</p>
+                    <label className="block"><span className="field-label text-lg">Làm gì</span><textarea className="field mt-1 min-h-20 text-lg" value={claimNote} onChange={(event) => setClaimNote(event.target.value)} /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block"><span className="field-label">Từ</span><input type="time" className="field mt-1 min-h-12 text-lg" value={claimFrom} onChange={(event) => setClaimFrom(event.target.value)} /></label>
+                      <label className="block"><span className="field-label">Đến</span><input type="time" className="field mt-1 min-h-12 text-lg" value={claimTo} onChange={(event) => setClaimTo(event.target.value)} /></label>
+                    </div>
+                    <button type="button" className="btn btn-primary min-h-14 w-full text-xl" disabled={busy} onClick={() => void sendClaim("lam_them", today, picked?.project_id || "")}>Gửi đăng ký làm thêm</button>
+                    <button type="button" className="btn btn-secondary min-h-12 w-full text-lg" disabled={busy} onClick={() => setTodayOtOpen(false)}>Quay lại</button>
+                  </div>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => { setClaimNote(""); setClaimFrom("17:00"); setClaimTo("19:00"); setTodayOtOpen(true); }} className={`btn w-full ${main ? "btn-secondary min-h-16 text-xl" : "btn-primary min-h-20 text-2xl"}`}>
+                    Đăng ký làm thêm hôm nay
+                  </button>
                 )}
               </>
             ) : null}
@@ -428,13 +522,17 @@ export function MineClock() {
                 </table>
               </div>
               {dayClaims.length ? dayClaims.map((row) => (
-                <p key={row.id} className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"} · {row.status === "cho" ? "Chờ duyệt" : row.status === "nhan" ? "Đã nhận" : "Không nhận"} · {row.note}</p>
+                <div key={row.id} className="space-y-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                  <p>{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"} · {row.status === "cho" ? "Chờ duyệt" : row.status === "nhan" ? "Đã nhận" : "Không nhận"} · {row.note}</p>
+                  <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
+                </div>
               )) : null}
               {monthClosed ? <p className="text-sm text-slate-600">Tháng đã chốt. Chỉ xem.</p> : (
                 <>
+                  {!claimsReady ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Chưa tải được yêu cầu làm thêm.</p> : dayOtPending ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{pickedDay.work_date === today ? "Làm thêm hôm nay: Chờ duyệt" : "Ngày này đã gửi làm thêm. Đang chờ duyệt."}</p> : dayOtLocked ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{pickedDay.work_date === today ? "Làm thêm hôm nay: Đã nhận" : "Ngày này đã nhận làm thêm."}</p> : null}
                   <div className="clock-tabs">
                     <button type="button" className={claimMode === "sua_ngay" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("sua_ngay")}>Yêu cầu sửa đổi</button>
-                    <button type="button" className={claimMode === "lam_them" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("lam_them")}>Đăng ký làm thêm</button>
+                    {!claimsReady || dayOtLocked ? null : <button type="button" className={claimMode === "lam_them" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("lam_them")}>Đăng ký làm thêm</button>}
                   </div>
                   {claimMode === "sua_ngay" ? (
                     <div className="space-y-3">
@@ -443,17 +541,19 @@ export function MineClock() {
                         <label className="block"><span className="field-label">Giờ vào</span><input type="time" className="field mt-1" value={fixFrom} onChange={(event) => setFixFrom(event.target.value)} /></label>
                         <label className="block"><span className="field-label">Giờ ra</span><input type="time" className="field mt-1" value={fixTo} onChange={(event) => setFixTo(event.target.value)} /></label>
                       </div>
-                      <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void sendClaim("sua_ngay")}>Gửi yêu cầu sửa đổi</button>
+                      {pastDay ? <ClaimPhotoField photos={claimPhotos} busy={busy} onPick={(files) => void addClaimPhotos(files)} onDrop={(at) => setClaimPhotos((current) => current.filter((_, index) => index !== at))} /> : null}
+                      <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void sendClaim("sua_ngay", pickedDay.work_date)}>Gửi yêu cầu sửa đổi</button>
                     </div>
                   ) : null}
-                  {claimMode === "lam_them" ? (
+                  {claimMode === "lam_them" && claimsReady && !dayOtLocked ? (
                     <div className="space-y-3">
                       <label className="block"><span className="field-label">Làm gì</span><textarea className="field mt-1 min-h-20" value={claimNote} onChange={(event) => setClaimNote(event.target.value)} /></label>
                       <div className="grid grid-cols-2 gap-2">
                         <label className="block"><span className="field-label">Từ</span><input type="time" className="field mt-1" value={claimFrom} onChange={(event) => setClaimFrom(event.target.value)} /></label>
                         <label className="block"><span className="field-label">Đến</span><input type="time" className="field mt-1" value={claimTo} onChange={(event) => setClaimTo(event.target.value)} /></label>
                       </div>
-                      <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void sendClaim("lam_them")}>Gửi đăng ký làm thêm</button>
+                      {pastDay ? <ClaimPhotoField photos={claimPhotos} busy={busy} onPick={(files) => void addClaimPhotos(files)} onDrop={(at) => setClaimPhotos((current) => current.filter((_, index) => index !== at))} /> : null}
+                      <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void sendClaim("lam_them", pickedDay.work_date)}>Gửi đăng ký làm thêm</button>
                     </div>
                   ) : null}
                 </>
@@ -466,12 +566,52 @@ export function MineClock() {
   );
 }
 
+function ClaimPhotos({ photo1, photo2 }: { photo1?: string | null; photo2?: string | null }) {
+  const urls = [photo1, photo2].map((url) => claimPhotoHref(String(url || ""))).filter(Boolean);
+  if (!urls.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {urls.map((url) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer">
+          <img src={url} alt="Ảnh minh chứng" className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function ClaimPhotoField({ photos, busy, onPick, onDrop }: { photos: string[]; busy: boolean; onPick: (files: FileList | null) => void; onDrop: (at: number) => void }) {
+  return (
+    <div className="block">
+      <span className="field-label">Ảnh minh chứng</span>
+      <input type="file" accept="image/jpeg,image/jpg,image/png,image/webp" multiple className="field mt-1" disabled={busy || photos.length >= 2} onChange={(event) => { onPick(event.target.files); event.target.value = ""; }} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        {photos.map((url, at) => {
+          const href = claimPhotoHref(url);
+          if (!href) return null;
+          return (
+            <div key={href} className="space-y-1">
+              <a href={href} target="_blank" rel="noreferrer">
+                <img src={href} alt="Ảnh minh chứng" className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+              </a>
+              <button type="button" className="btn btn-secondary min-h-10 w-full text-sm" disabled={busy} onClick={() => onDrop(at)}>Bỏ ảnh</button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ClaimList({ claims }: { claims: Claim[] }) {
   return (
     <div className="space-y-2">
       <p className="field-label">Yêu cầu của tôi</p>
       {claims.length ? claims.map((row) => (
-        <p key={row.id} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">{String(row.work_date).slice(0, 10)} · {row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"} · {row.status === "cho" ? "Chờ duyệt" : row.status === "nhan" ? "Đã nhận" : "Không nhận"} · {row.note}</p>
+        <div key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
+          <p>{String(row.work_date).slice(0, 10)} · {row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"} · {row.status === "cho" ? "Chờ duyệt" : row.status === "nhan" ? "Đã nhận" : "Không nhận"} · {row.note}</p>
+          <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
+        </div>
       )) : <p className="text-sm text-slate-500">Chưa có yêu cầu tháng này.</p>}
     </div>
   );

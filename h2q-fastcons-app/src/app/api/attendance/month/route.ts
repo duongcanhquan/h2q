@@ -40,11 +40,14 @@ export async function GET(request: Request) {
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, geofence"),
       gate.supabase.from("attendance_closes").select("period, closed_at").eq("period", period).maybeSingle(),
       readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
-      readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", from).lte("work_date", to).range(start, end)),
+      readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note, photo_1, photo_2").gte("work_date", from).lte("work_date", to).range(start, end)),
       gate.supabase.from("comp_rest").select("worker_id, rest_date, sunday_date").gte("sunday_date", from).lte("sunday_date", to),
       gate.supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
       loadPaySetup(gate.supabase),
     ]);
+    const claimPack = claims.error && /photo_1|photo_2/i.test(claims.error.message)
+      ? await readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", from).lte("work_date", to).range(start, end))
+      : claims;
     const khoiOf = new Map(((terms.error ? [] : terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
     const marks = marksFromSetup(setup);
     const punchNoted = punches.error && /customer_id|note|schema cache|column/i.test(punches.error.message)
@@ -267,8 +270,8 @@ export async function GET(request: Request) {
       saturday: weekdayOf(row.work_date || "") === 6,
       missing: row.missing,
     }));
-    let claimRows = (claims.error ? [] : claims.data || []) as { id: string; worker_id: string; work_date: string; kind: string; project_id: string | null; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; review_note: string | null }[];
-    if (!closed.data && !claims.error) {
+    let claimRows = (claimPack.error ? [] : claimPack.data || []) as { id: string; worker_id: string; work_date: string; kind: string; project_id: string | null; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; review_note: string | null; photo_1?: string | null; photo_2?: string | null }[];
+    if (!closed.data && !claimPack.error) {
       const drafts = legacyOtClaims(punchRows.map((row) => ({
         workerId: row.worker_id,
         date: String(row.work_date).slice(0, 10),
@@ -291,6 +294,10 @@ export async function GET(request: Request) {
           status: "cho",
         }))).select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note");
         if (!inserted.error) claimRows = [...claimRows, ...((inserted.data || []) as typeof claimRows)];
+        else if (/duplicate key|unique/i.test(inserted.error.message)) {
+          const again = await readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note, photo_1, photo_2").gte("work_date", from).lte("work_date", to).range(start, end));
+          if (!again.error) claimRows = (again.data || []) as typeof claimRows;
+        }
       }
     }
     const staffSummary = staffMonthSummary({
@@ -312,7 +319,7 @@ export async function GET(request: Request) {
       claims: claimRows,
       rows: all,
       projects: customers,
-      sql: claims.error && /staff_claims|schema cache|does not exist/i.test(claims.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : "",
+      sql: claimPack.error && /staff_claims|schema cache|does not exist/i.test(claimPack.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : "",
     });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không tải được tổng kết tháng.", 400);

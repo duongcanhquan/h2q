@@ -9,6 +9,7 @@ import { groupPeople, isFixedPay, khoiLabel, khoiTone, resolveKhoi, watchKindLab
 import { canReviewAttendance } from "@/lib/construction/duties";
 import { PaperCapture } from "@/components/manage/PaperCapture";
 import { fileOpenHref } from "@/lib/storage/href";
+import { claimPhotoHref } from "@/lib/construction/claim-photo";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { askConfirm } from "@/components/ui/ConfirmHost";
@@ -74,7 +75,7 @@ type Person = {
 type Safety = { id: string; title: string; kind?: string; paperNo?: string; fileUrl?: string; issuedOn: string; expiresOn: string; note: string };
 type Watch = { kind: string; text: string };
 type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean };
-type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string };
+type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; photo_1?: string | null; photo_2?: string | null };
 type MonthPack = { message?: string; closed?: boolean; canEdit?: boolean; staffSummary?: StaffSum[]; claims?: Claim[]; sql?: string };
 type Pack = {
   message?: string;
@@ -841,7 +842,10 @@ function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]
               <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Giờ"><input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /></td>
-              <td className="px-3 py-2 text-slate-600" data-label="Nội dung">{row.note}</td>
+              <td className="px-3 py-2 text-slate-600" data-label="Nội dung">
+                <p>{row.note}</p>
+                <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
+              </td>
               <td className="px-3 py-2" data-label="Duyệt">
                 {closed ? null : (
                   <div className="flex flex-wrap gap-2">
@@ -862,6 +866,20 @@ function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function ClaimPhotos({ photo1, photo2 }: { photo1?: string | null; photo2?: string | null }) {
+  const urls = [photo1, photo2].map((url) => claimPhotoHref(String(url || ""))).filter(Boolean);
+  if (!urls.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {urls.map((url) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer">
+          <img src={url} alt="Ảnh minh chứng" className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200" />
+        </a>
+      ))}
     </div>
   );
 }

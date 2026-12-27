@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   try {
     const folderName = new URL(request.url).searchParams.get("folder");
     const folder = fileFolder(folderName);
+    if (folder === "cham-cong") return jsonError("Ảnh chấm công gửi ở yêu cầu chấm công.", 400);
     if (folder === "khao-gia") {
       const office = await requireDuty("quan_ly");
       if (!office.user) return office.response;

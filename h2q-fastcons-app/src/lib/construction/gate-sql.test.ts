@@ -100,6 +100,22 @@ test("file chép báo giá sang dự toán chỉ chạy sau triển khai và gi�
   assert.match(run, /grant execute on function public.copy_quote_to_boq/);
 });
 
+test("file ảnh yêu cầu thêm hai cột ảnh trên staff_claims", () => {
+  const text = sql("20261227200000_claim_photo.sql");
+  assert.match(text, /staff_claims add column if not exists photo_1/);
+  assert.match(text, /staff_claims add column if not exists photo_2/);
+  const run = sql("20261227201000_run_claim_photo.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.match(run, /photo_1/);
+  assert.match(run, /photo_2/);
+  assert.match(run, /staff_claims_one_active_ot/);
+  assert.match(run, /staff_claim_photos_ok/);
+  assert.match(run, /status in \('cho', 'nhan'\)/);
+  assert.match(run, /cham-cong/);
+  assert.match(run, /site_photos_read/);
+  assert.equal(run.includes("https://%/"), false);
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

@@ -2,7 +2,7 @@ import { createHash, createHmac } from "crypto";
 import { shrinkImage } from "@/lib/media/shrink";
 import { createSupabaseServer, verifySession } from "@/lib/supabase/server";
 
-const FOLDERS = ["vat-lieu", "cong-nhan", "cong-trinh", "tien-do", "hoa-don", "tep", "hien-truong", "dai-dien", "khao-gia"] as const;
+const FOLDERS = ["vat-lieu", "cong-nhan", "cong-trinh", "tien-do", "hoa-don", "tep", "hien-truong", "dai-dien", "khao-gia", "cham-cong"] as const;
 export type FileFolder = (typeof FOLDERS)[number];
 
 export function fileFolder(value: string | null | undefined): FileFolder {
@@ -70,6 +70,7 @@ export async function storeFile(folder: FileFolder, fileName: string, bytes: Uin
   const owner = session.id;
   const key = `${owner}/${folder}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${safe}`;
   const remote = await putR2(key, slim.bytes, slim.type);
+  if (remote && folder === "cham-cong") return { url: `/api/files?key=${encodeURIComponent(key)}`, key, store: "r2" as const };
   if (remote) return remote;
   const uploaded = await supabase.storage.from("site-photos").upload(key, slim.bytes, {
     contentType: slim.type,
@@ -130,6 +131,51 @@ export function storedKeyFromUrl(url: string) {
   }
   if (raw.startsWith("/api/files?key=")) return decodeURIComponent(raw.slice("/api/files?key=".length).split("&")[0] || "");
   return "";
+}
+
+async function getR2(key: string) {
+  const env = r2Env();
+  if (!env) return null;
+  const host = `${env.account}.r2.cloudflarestorage.com`;
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const payload = sha256("");
+  const canonicalUri = `/${env.bucket}/${encodeKey(key)}`;
+  const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payload}\nx-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonical = `GET\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${payload}`;
+  const scope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${sha256(canonical)}`;
+  const signingKey = hmac(hmac(hmac(hmac(`AWS4${env.secret}`, dateStamp), "auto"), "s3"), "aws4_request");
+  const signature = createHmac("sha256", signingKey).update(stringToSign, "utf8").digest("hex");
+  const response = await fetch(`https://${host}${canonicalUri}`, {
+    method: "GET",
+    headers: {
+      authorization: `AWS4-HMAC-SHA256 Credential=${env.access}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+      "x-amz-content-sha256": payload,
+      "x-amz-date": amzDate,
+    },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`R2 không mở được tệp (${response.status}).`);
+  return {
+    bytes: new Uint8Array(await response.arrayBuffer()),
+    type: response.headers.get("content-type") || "application/octet-stream",
+  };
+}
+
+export async function readStoredFile(key: string) {
+  const trimmed = key.trim();
+  if (!trimmed) return null;
+  const supabase = await createSupabaseServer();
+  const downloaded = await supabase.storage.from("site-photos").download(trimmed);
+  if (!downloaded.error && downloaded.data) {
+    return {
+      bytes: new Uint8Array(await downloaded.data.arrayBuffer()),
+      type: downloaded.data.type || "application/octet-stream",
+    };
+  }
+  return getR2(trimmed);
 }
 
 export async function removeStoredFile(key: string) {
