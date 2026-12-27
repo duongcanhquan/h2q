@@ -2,7 +2,7 @@
   "name": "H2Q Cons",
   "short_name": "H2Q Cons",
   "description": "Nhật ký thi công hiện trường H2Q Cons",
-  "start_url": "/overview",
+  "start_url": "/attendance",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

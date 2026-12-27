@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { forgetGeoOk, geoDenied, rememberGeoOk } from "@/lib/geo/clock-geo";
 
 export type GeoFix = {
   lat: number;
@@ -32,11 +33,13 @@ export function useGeolocation() {
           };
           setFix(next);
           setLoading(false);
+          if (typeof window !== "undefined") rememberGeoOk(window.localStorage);
           resolve(next);
         },
         (err) => {
           setError(err.message || "Không lấy được GPS");
           setLoading(false);
+          if (geoDenied(err.code) && typeof window !== "undefined") forgetGeoOk(window.localStorage);
           resolve(null);
         },
         precise

@@ -155,7 +155,7 @@ export function RulesBoard({ initialTab, initialQuery }: { initialTab?: string; 
         </div>
         <div className="phone-actions flex w-full flex-wrap gap-2 sm:w-auto">
           <Link href="/login" className="btn btn-ghost min-h-12 w-full px-4 sm:w-auto">Về đăng nhập</Link>
-          <Link href="/overview" className="btn btn-primary min-h-12 w-full px-4 sm:w-auto">Vào hệ thống</Link>
+          <Link href="/attendance" className="btn btn-primary min-h-12 w-full px-4 sm:w-auto">Vào hệ thống</Link>
         </div>
       </header>
 

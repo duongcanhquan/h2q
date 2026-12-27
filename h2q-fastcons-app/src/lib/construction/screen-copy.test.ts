@@ -467,6 +467,18 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   assert.match(login, /\/attendance/);
   assert.match(home, /\/attendance/);
   assert.match(proxy, /\/attendance/);
+  const manifest = readFileSync(join(root, "../public/manifest.webmanifest"), "utf8");
+  assert.match(manifest, /"start_url":\s*"\/attendance"/);
+  assert.equal(manifest.includes("/overview"), false);
+  const rules = read("components/rules/RulesBoard.tsx");
+  assert.match(rules, /href="\/attendance"[^>]*>Vào hệ thống/);
+  assert.equal(rules.includes('href="/overview"'), false);
+  assert.match(mine, /geoAlreadyAllowed/);
+  assert.match(mine, /if \(ok\) void capture\(true\)/);
+  assert.match(mine, /const fresh = await capture\(true\)/);
+  assert.equal(mine.includes("void load();\n      void capture(true);"), false);
+  assert.match(login, /safeNext/);
+  assert.match(login, /get\("next"\)/);
   assert.match(desk, /clock-tabs/);
   assert.match(desk, /clock-tab/);
   assert.match(mine, /clock-tab/);

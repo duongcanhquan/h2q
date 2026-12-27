@@ -6,6 +6,7 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
+import { geoAlreadyAllowed } from "@/lib/geo/clock-geo";
 
 type Site = { id: string; name: string; project_id?: string; project_code?: string };
 type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string; customer_id?: string };
@@ -134,7 +135,9 @@ export function MineClock() {
   useEffect(() => {
     const boot = window.setTimeout(() => {
       void load();
-      void capture(true);
+      void geoAlreadyAllowed(navigator).then((ok) => {
+        if (ok) void capture(true);
+      }).catch(() => undefined);
     }, 0);
     const timer = window.setInterval(() => setNow(clockNowHoChiMinh()), 1_000);
     return () => {
