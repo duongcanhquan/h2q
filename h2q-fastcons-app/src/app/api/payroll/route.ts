@@ -381,7 +381,7 @@ export async function POST(request: Request) {
         note: String(body.note || "").trim() || null,
       });
       if (saved.error) return jsonError(/pay_month_inputs|schema cache|does not exist/i.test(saved.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : saved.error.message, 400);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, message: "Đã lưu tháng." });
     }
     if (body?.kind === "calc") {
       if (!canRunPayroll(access.role, access.duties)) return jsonError("Bạn không có quyền tính lương.", 403);
@@ -503,7 +503,7 @@ export async function POST(request: Request) {
         ot_policy: row.ot_policy,
         ot_base: row.ot_base,
       });
-      return NextResponse.json(saved.data);
+      return NextResponse.json({ ...saved.data, message: "Đã lưu hồ sơ." });
     }
     if (body?.kind === "confirm_official") {
       if (!canEdit) return jsonError("Nhân sự mới xác nhận chuyển chính thức.", 403);
@@ -537,7 +537,7 @@ export async function POST(request: Request) {
         ot_policy: row.ot_policy || null,
         ot_base: row.ot_base || null,
       });
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, message: "Đã chuyển chính thức." });
     }
     if (body?.kind === "safety" || body?.kind === "safety_remove" || body?.kind === "safety_file") {
       if (!canEditPersonPapers(access.role, access.duties)) return jsonError("Nhân sự hoặc admin hiện trường mới sửa giấy an toàn.", 403);
@@ -593,7 +593,7 @@ export async function POST(request: Request) {
         if (!inserted.error) return NextResponse.json({ ...inserted.data, message: "Đã lưu giấy. Chạy file SQL hồ sơ vào cổng để lưu loại giấy và ảnh." });
       }
       if (inserted.error) return jsonError(/schema cache|does not exist/i.test(inserted.error.message) ? "Chưa chạy file SQL hồ sơ nhân sự." : inserted.error.message, 400);
-      return NextResponse.json(inserted.data);
+      return NextResponse.json({ ...inserted.data, message: "Đã lưu giấy." });
     }
     if (body?.kind === "adjust") {
       if (!canEdit) return jsonError("Nhân sự hoặc kế toán trưởng mới sửa thưởng.", 403);

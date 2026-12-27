@@ -147,7 +147,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
     const body = entry.body as Pack;
     if (!entry.ok) {
       setMessage(body.message || "Không tải được hồ sơ lương.");
-      return;
+      return false;
     }
     setPeople(body.people || []);
     setTotal(Number(body.total) || 0);
@@ -164,6 +164,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
     setWatch(body.watch || []);
     if (body.setup) setSetup(body.setup);
     setMessage(body.sql || "");
+    return true;
   }
 
   async function loadMonth(month = period, force = false) {
@@ -212,8 +213,16 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       return false;
     }
     invalidate("/api/payroll");
-    await load(period, true);
-    if (body.message) setMessage(body.message);
+    const reloaded = await load(period, true);
+    if (reloaded === false) return body as { code?: string };
+    const saved = payload.kind === "month_input" ? "Đã lưu tháng."
+      : payload.kind === "safety" || payload.kind === "safety_file" ? "Đã lưu giấy."
+      : payload.kind === "confirm_official" ? "Đã chuyển chính thức."
+      : payload.kind === "calc" ? "Đã tính lương."
+      : payload.kind === "lock" ? "Đã chốt lương."
+      : payload.kind === "unlock" ? "Đã mở khóa."
+      : "Đã lưu hồ sơ.";
+    setMessage(typeof body.message === "string" && body.message ? body.message : saved);
     return body as { code?: string };
   }
 
@@ -326,22 +335,22 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
         <div className="grid gap-2 lg:grid-cols-[12rem_1fr_auto]">
           <input type="month" className={field} value={period} onChange={(event) => { const next = event.target.value; setPeriod(next); void load(next, true); if (canMonth) void loadMonth(next, true); }} />
           <p className="self-center text-sm">{tab === "luong" ? <>Thực lĩnh <b>{money(total)} đ</b>{journal ? ` · Đã ghi ${journal}` : ""}</> : <>Tổng kết tháng {period}</>}{closed || monthClosed ? " · Công đã chốt" : " · Chưa chốt công"}{pendingClaims ? ` · ${pendingClaims} yêu cầu chờ duyệt` : ""}{locked ? " · Kỳ đã khóa" : ""}</p>
-          {canCloseMonth && !monthClosed ? <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button> : null}
+          {canCloseMonth && !monthClosed ? <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button> : null}
         </div>
       ) : null}
       {tab === "luong" && !closed ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Chốt chấm công tháng trước khi tính lương.</p> : null}
       {tab === "luong" ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary min-h-11" disabled={busy || !canRun || !closed || locked} onClick={() => void send({ kind: "calc", period })}>Tính lương</button>
-          {canLock && !locked ? <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => void send({ kind: "lock", period })}>Chốt lương</button> : null}
+        <div className="phone-actions flex flex-wrap gap-2">
+          <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy || !canRun || !closed || locked} onClick={() => void send({ kind: "calc", period })}>Tính lương</button>
+          {canLock && !locked ? <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void send({ kind: "lock", period })}>Chốt lương</button> : null}
           {locked ? <p className="self-center text-sm text-slate-600">Kỳ này đã khóa.</p> : null}
-          {locked && actor === "superadmin" ? <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => {
+          {locked && actor === "superadmin" ? <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => {
             const note = window.prompt("Lý do mở khóa") || "";
             if (note.trim()) void send({ kind: "unlock", period, note });
           }}>Mở khóa</button> : null}
-          <a className="btn btn-secondary min-h-11" href={`/api/payroll/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
+          <a className="btn btn-secondary min-h-12 w-full" href={`/api/payroll/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
           {canPost && !journal ? (
-            <button type="button" disabled={busy || total <= 0} className="btn btn-primary min-h-11" onClick={async () => {
+            <button type="button" disabled={busy || total <= 0} className="btn btn-primary min-h-12 w-full" onClick={async () => {
               if (!(await askConfirm(`Ghi lương ${period} vào sổ cái, Nợ 642 Có 334?`))) return;
               void send({ kind: "post", period }).then((result) => {
                 if (result && result.code) setMessage(`Đã ghi ${result.code}. Xem ở Ghi sổ.`);
@@ -352,7 +361,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       ) : null}
       {tab === "cham-cong" ? (
         <>
-          <a className="btn btn-secondary min-h-11" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
+          <a className="btn btn-secondary min-h-12 w-full" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
           <Area title="YÊU CẦU CHỜ DUYỆT">
             <ClaimTable claims={claims.filter((row) => row.status === "cho")} names={new Map(staffSummary.map((row) => [row.id, row.name]))} busy={busy} closed={monthClosed || !canCloseMonth} onReview={reviewClaim} />
           </Area>
@@ -365,7 +374,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                 </select>
                 <input type="date" className={field} value={restDate} onChange={(event) => setRestDate(event.target.value)} aria-label="Ngày nghỉ bù" />
                 <input type="date" className={field} value={sundayDate} onChange={(event) => setSundayDate(event.target.value)} aria-label="Chủ nhật đã làm" />
-                <button type="button" className="btn btn-primary min-h-11" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
+                <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
               </div>
             </Area>
           ) : null}
@@ -386,7 +395,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
         </>
       )}
       {open === "watch" ? (
-        <Sheet title="Cần xem" onClose={() => setOpen("")}>
+        <Sheet title="Cần xem" message={message} onClose={() => setOpen("")}>
           <div className="phone-table overflow-x-auto rounded-2xl ring-1 ring-slate-200">
             <table className="w-full text-left text-sm">
               <thead><tr className="bg-[#9A3412] text-xs uppercase tracking-wide text-white"><th className="px-3 py-2">Loại</th><th className="px-3 py-2">Nội dung</th></tr></thead>
@@ -403,7 +412,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
         </Sheet>
       ) : null}
       {open === "ho-so" && person ? (
-        <Sheet title={person.name} onClose={() => setOpen("")}>
+        <Sheet title={person.name} message={message} onClose={() => setOpen("")}>
           <PersonForm
             person={person}
             canEdit={canEdit}
@@ -418,12 +427,12 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
         </Sheet>
       ) : null}
       {open === "luong" && person ? (
-        <Sheet title={`${person.name} · ${period}`} onClose={() => setOpen("")}>
+        <Sheet title={`${person.name} · ${period}`} message={message} onClose={() => setOpen("")}>
           <PaySheet person={person} period={period} canRun={canRun} locked={locked} busy={busy} send={send} />
         </Sheet>
       ) : null}
       {open === "cong" && monthPerson ? (
-        <Sheet title={`${monthPerson.name} · ${period}`} onClose={() => setOpen("")}>
+        <Sheet title={`${monthPerson.name} · ${period}`} message={message} onClose={() => setOpen("")}>
           <Area title="CHẤM CÔNG THÁNG">
             <div className="phone-table overflow-x-auto rounded-2xl ring-1 ring-slate-200">
               <table className="w-full text-left text-sm">
@@ -477,15 +486,23 @@ function Area({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, message, onClose, children }: { title: string; message?: string; onClose: () => void; children: ReactNode }) {
+  const saved = Boolean(message && message.startsWith("Đã"));
+  async function requestClose() {
+    if (!(await askConfirm("Đóng cửa sổ này?"))) return;
+    onClose();
+  }
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={() => void requestClose()}>
       <div className="flex max-h-[94dvh] w-full max-w-6xl flex-col rounded-2xl bg-white" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 rounded-t-2xl bg-[#9A3412] px-4 py-3">
           <h2 className="text-base font-bold uppercase tracking-wide text-white">{title}</h2>
-          <button type="button" className="min-h-11 px-3 text-sm font-semibold text-white" onClick={onClose}>Đóng</button>
+          <button type="button" className="min-h-11 px-3 text-sm font-semibold text-white" onClick={() => void requestClose()}>Đóng</button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {message ? <p className={`mb-3 rounded-2xl px-4 py-3 text-sm ring-1 ${saved ? "bg-emerald-50 text-emerald-900 ring-emerald-200" : "bg-amber-50 text-amber-900 ring-amber-200"}`}>{message}</p> : null}
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -506,7 +523,10 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
   return (
     <form key={person.id} onSubmit={(event) => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
+      const form = event.currentTarget;
+      void (async () => {
+      if (!(await askConfirm("Lưu hồ sơ người này?"))) return;
+      const data = new FormData(form);
       void send({
         kind: "terms",
         worker_id: person.id,
@@ -541,6 +561,7 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
         ot_base: data.get("ot_base"),
         effective_on: data.get("effective_on"),
       });
+      })();
     }}>
       <p className="text-sm text-slate-600">{person.role || "Chưa ghi việc"}{person.phone ? ` · ${person.phone}` : ""} · {khoiLabel(khoi)}</p>
       <div className="mt-3">
@@ -568,7 +589,7 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
             ))}
             <label className="text-sm text-slate-500">Hết thử việc<input name="probation_end" type="date" defaultValue={person.probationEnd} className={field} disabled={!canEdit} /></label>
             {canEdit && person.contractType === "PROBATION" ? (
-              <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => void send({ kind: "confirm_official", worker_id: person.id })}>Chuyển chính thức</button>
+              <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => void (async () => { if (!(await askConfirm("Chuyển người này sang chính thức?"))) return; void send({ kind: "confirm_official", worker_id: person.id }); })()}>Chuyển chính thức</button>
             ) : null}
           </div>
           </Area>
@@ -644,7 +665,8 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
                     <input name="issued_on" type="date" className={field} aria-label="Ngày cấp" />
                     <input name="expires_on" type="date" className={field} aria-label="Ngày hết hạn" />
                     <PaperCapture fileUrl={paperFiles[person.id]} disabled={busy} onUploaded={(url) => setPaperFiles({ ...paperFiles, [person.id]: url })} />
-                    <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => {
+                    <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => void (async () => {
+                      if (!(await askConfirm("Lưu giấy này?"))) return;
                       const box = document.getElementById(`paper-${person.id}`);
                       const value = (name: string) => (box?.querySelector(`[name="${name}"]`) as HTMLInputElement | null)?.value || "";
                       void send({
@@ -656,7 +678,7 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
                         expires_on: value("expires_on"),
                         file_url: paperFiles[person.id] || "",
                       });
-                    }}>Thêm giấy</button>
+                    })()}>Thêm giấy</button>
                   </div>
                 ) : null}
               </div>
@@ -712,7 +734,9 @@ function PaySheet({ person, period, canRun, locked, busy, send }: { person: Pers
         <label className="text-sm text-slate-500">Thưởng<input id={`${prefix}-bonus-${person.id}`} className={field} type="number" defaultValue={person.bonus || 0} disabled={!canRun || locked} /></label>
         <label className="text-sm text-slate-500">Trừ<input id={`${prefix}-deduct-${person.id}`} className={field} type="number" defaultValue={person.deduction || 0} disabled={!canRun || locked} /></label>
       </div>
-      <button type="button" className="btn btn-primary min-h-11" disabled={busy || !canRun || locked} onClick={() => void send({
+      <button type="button" className="btn btn-primary min-h-11" disabled={busy || !canRun || locked} onClick={() => void (async () => {
+        if (!(await askConfirm("Lưu tháng người này?"))) return;
+        void send({
         kind: "month_input",
         worker_id: person.id,
         period,
@@ -722,7 +746,8 @@ function PaySheet({ person, period, canRun, locked, busy, send }: { person: Pers
         advance: (document.getElementById(`${prefix}-adv-${person.id}`) as HTMLInputElement | null)?.value,
         bonus: (document.getElementById(`${prefix}-bonus-${person.id}`) as HTMLInputElement | null)?.value,
         deduction: (document.getElementById(`${prefix}-deduct-${person.id}`) as HTMLInputElement | null)?.value,
-      })}>Lưu tháng</button>
+      });
+      })()}>Lưu tháng</button>
       </Area>
     </div>
   );

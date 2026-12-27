@@ -11,7 +11,7 @@
   --muted: #475569;
   --panel: rgba(255, 255, 255, 0.72);
   --panel-solid: #ffffff;
-  --line: rgba(255, 255, 255, 0.66);
+  --line: #e2e8f0;
   --glass: rgba(255, 255, 255, 0.58);
   --glass-strong: rgba(255, 255, 255, 0.78);
   --glass-dark: #0f172a;
@@ -519,7 +519,7 @@ a.text-blue-700,
 .clock-tabs button.is-on {
   background: #ea580c;
   border-color: #ea580c;
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .ledger-tabs a,
@@ -669,7 +669,7 @@ a.text-blue-700,
     text-decoration: none;
   }
 
-  main button:not(.btn):not([class*="bg-"]):not([class*="w-full"]):not([class*="flex-1"]):not(.phone-tab) {
+  main button:not(.btn):not([class*="bg-"]):not([class*="w-full"]):not([class*="flex-1"]):not(.phone-tab):not(.clock-tab) {
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -82,7 +82,7 @@ export function ConfirmHost() {
           </button>
           <button
             type="button"
-            className={`min-h-12 rounded-xl text-sm font-semibold text-white ${danger ? "bg-rose-700" : "bg-[#EA580C]"}`}
+            className={`min-h-12 rounded-xl text-sm font-semibold ${danger ? "bg-rose-700 text-white" : "bg-[#EA580C] text-[#111111]"}`}
             onClick={() => finish(true)}
           >
             Đồng ý

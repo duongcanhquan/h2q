@@ -169,9 +169,9 @@ export function MonthClock() {
             <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
           ))}
         </div>
-        <a className="btn btn-secondary min-h-12" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
+        <a className="btn btn-secondary min-h-12 w-full" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
         {pack?.closed ? <p className="self-center text-sm text-slate-600">Tháng này đã chốt.</p> : (
-          <button type="button" className="btn btn-primary min-h-12" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
+          <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
         )}
       </div>
       <div className="flex flex-wrap gap-2">

@@ -273,8 +273,8 @@ export function MineClock() {
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-lg text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
       {locked ? <p className="rounded-2xl bg-slate-100 px-4 py-3 text-lg text-slate-700">Tháng đã chốt.</p> : null}
       <div className="clock-tabs">
-        <button type="button" className={pane === "cham" ? "is-on" : ""} onClick={() => setPane("cham")}>Chấm</button>
-        <button type="button" className={pane === "thang" ? "is-on" : ""} onClick={openMonth}>Tháng của tôi</button>
+        <button type="button" className={pane === "cham" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("cham")}>Chấm</button>
+        <button type="button" className={pane === "thang" ? "clock-tab is-on" : "clock-tab"} onClick={openMonth}>Tháng của tôi</button>
       </div>
       {pane === "cham" ? (
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)]">
@@ -342,7 +342,7 @@ export function MineClock() {
               <button type="button" className="btn btn-secondary min-h-12 w-full lg:hidden" onClick={() => setShowLog((open) => !open)}>
                 {showLog ? "Ẩn hôm nay" : "Hôm nay"}
               </button>
-            ) : <p className="hidden text-sm text-slate-500 lg:block">Chưa có lần chấm hôm nay.</p>}
+            ) : <p className="rounded-2xl bg-white px-4 py-3 text-lg text-slate-600 ring-1 ring-slate-200">Chưa có lần chấm hôm nay.</p>}
             {punches.length ? (
               <ul className={`list-rows space-y-2 ${showLog ? "" : "max-lg:hidden"}`}>
                 {punches.map((row) => (
@@ -429,8 +429,8 @@ export function MineClock() {
               {monthClosed ? <p className="text-sm text-slate-600">Tháng đã chốt. Chỉ xem.</p> : (
                 <>
                   <div className="clock-tabs">
-                    <button type="button" className={claimMode === "sua_ngay" ? "is-on" : ""} onClick={() => setClaimMode("sua_ngay")}>Yêu cầu sửa đổi</button>
-                    <button type="button" className={claimMode === "lam_them" ? "is-on" : ""} onClick={() => setClaimMode("lam_them")}>Đăng ký làm thêm</button>
+                    <button type="button" className={claimMode === "sua_ngay" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("sua_ngay")}>Yêu cầu sửa đổi</button>
+                    <button type="button" className={claimMode === "lam_them" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("lam_them")}>Đăng ký làm thêm</button>
                   </div>
                   {claimMode === "sua_ngay" ? (
                     <div className="space-y-3">

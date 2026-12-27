@@ -84,6 +84,7 @@ export function UserAdmin() {
   const [loading, setLoading] = useState(!cached);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<Tab>(0);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
@@ -119,6 +120,7 @@ export function UserAdmin() {
     setPicked(next.id);
     setForm(formFromPerson(next));
     setError("");
+    setNotice("");
     if (nextTab != null) setTab(nextTab);
   }
 
@@ -136,9 +138,10 @@ export function UserAdmin() {
   }
 
   async function savePerson(kind: "new" | "edit") {
-    if (kind === "edit" && !(await askConfirm("Lưu thay đổi người này?"))) return;
+    if (!(await askConfirm(kind === "edit" ? "Lưu thay đổi người này?" : "Lưu người này?"))) return;
     setSaving(true);
     setError("");
+    setNotice("");
     const payload = {
       email: form.email.trim(),
       password: form.password,
@@ -173,6 +176,7 @@ export function UserAdmin() {
         setForm(formFromPerson(saved));
         setPicked(saved.id);
       }
+      setNotice("Đã lưu.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không lưu được.");
     } finally {
@@ -236,6 +240,7 @@ export function UserAdmin() {
   return (
     <div className="space-y-3">
       {error ? <ErrorBanner message={error} /> : null}
+      {notice ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">{notice}</p> : null}
       <div role="tablist" className="desk-tabs">
         {TABS.map((label, at) => (
           <button

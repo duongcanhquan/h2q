@@ -35,7 +35,7 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
     <div className="space-y-3">
       <div role="tablist" className="clock-tabs">
         {tabs.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={tab === item.id ? "is-on" : ""}>
+          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={tab === item.id ? "clock-tab is-on" : "clock-tab"}>
             {item.label}
           </button>
         ))}

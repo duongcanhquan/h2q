@@ -545,9 +545,9 @@ export function AppShell({
             )}
             <div className="min-w-0 flex-1">
               {backHref ? null : (
-                <BrandSlogan className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#475569]" />
+                <BrandSlogan className="line-clamp-2 text-xs font-semibold uppercase leading-tight tracking-[0.06em] text-[#475569]" />
               )}
-              <h1 className="line-clamp-2 text-base font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
+              <h1 className="line-clamp-2 text-lg font-semibold leading-tight text-slate-950">{title || activeLabel}</h1>
             </div>
             <form onSubmit={onLogout}>
               <button
@@ -563,7 +563,7 @@ export function AppShell({
         </header>
 
         <main
-          className="w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pr-12 lg:px-8 lg:!pr-16 lg:pb-8"
+          className={`w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8 ${pathname === "/attendance" ? "pr-3" : "pr-12"}`}
         >
           {error ? (
             <div className="mb-4">
@@ -717,7 +717,7 @@ export function AppShell({
           </div>
         ) : null}
       </div>
-      <ProjectRail code={openProject} />
+      {pathname === "/attendance" ? null : <ProjectRail code={openProject} />}
     </div>
   );
 }

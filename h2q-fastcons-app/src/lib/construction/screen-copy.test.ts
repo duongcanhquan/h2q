@@ -216,6 +216,26 @@ test("điện thoại nút to, chấm công theo khách hàng, tháng chốt th�
   assert.equal(quote.includes("min-h-9"), false);
 });
 
+test("điện thoại hiện đủ, viền rõ, nút đầy hàng, chấm công không bị thanh công trình che", () => {
+  const css = read("app/globals.css");
+  assert.match(css, /--line:\s*#e2e8f0/);
+  assert.equal(css.includes("--line: rgba(255, 255, 255, 0.66)"), false);
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /Chưa có lần chấm hôm nay/);
+  assert.equal(mine.includes('hidden text-sm text-slate-500 lg:block">Chưa có lần chấm hôm nay'), false);
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /pathname === "\/attendance"/);
+  assert.match(shell, /ProjectRail/);
+  const people = read("components/manage/PeopleBoard.tsx");
+  assert.match(people, /phone-actions/);
+  assert.match(people, /Tính lương/);
+  assert.match(people, /btn btn-primary min-h-12 w-full/);
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /phone-actions|min-h-12 w-full/);
+  const confirm = read("components/ui/ConfirmHost.tsx");
+  assert.match(confirm, /text-\[#111111\]/);
+});
+
 test("nút điện thoại bấm như app thuần: đủ lớn, không co, hàng đầy chiều ngang", () => {
   const css = read("app/globals.css");
   assert.match(css, /@media \(max-width: 1023px\)[\s\S]*main button[\s\S]*min-height:\s*48px/);
@@ -406,6 +426,14 @@ test("hồ sơ nhân sự rõ khối, cần xem dạng bảng, popup rộng, có
   assert.match(people, /Sửa đổi/);
   assert.equal(people.includes("Sửa ngày"), false);
   assert.match(people, /thiếu hồ sơ|Thiếu hồ sơ/);
+  assert.match(people, /function Sheet\([\s\S]*message/);
+  assert.match(people, /Lưu hồ sơ người này/);
+  assert.match(people, /Đóng cửa sổ này/);
+  assert.match(people, /Đã lưu hồ sơ/);
+  assert.match(people, /Đã lưu tháng/);
+  const payrollSave = read("app/api/payroll/route.ts");
+  assert.match(payrollSave, /Đã lưu hồ sơ/);
+  assert.match(payrollSave, /Đã lưu tháng/);
   const monthClock = read("components/manage/MonthClock.tsx");
   assert.match(monthClock, /Sửa đổi/);
   assert.equal(monthClock.includes("Sửa ngày"), false);
@@ -440,7 +468,12 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   assert.match(home, /\/attendance/);
   assert.match(proxy, /\/attendance/);
   assert.match(desk, /clock-tabs/);
+  assert.match(desk, /clock-tab/);
+  assert.match(mine, /clock-tab/);
   assert.match(css, /\.clock-tabs/);
+  assert.match(css, /\.clock-tabs button\.is-on[\s\S]*--on-accent/);
+  assert.equal(/\.clock-tabs button\.is-on\s*\{[^}]*color:\s*#fff/.test(css), false);
+  assert.match(css, /:not\(\.clock-tab\)/);
   assert.match(mine, /Đổi địa điểm/);
   assert.match(mine, /Yêu cầu sửa đổi/);
   assert.match(mine, /Đăng ký làm thêm/);
