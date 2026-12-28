@@ -153,6 +153,19 @@ export function UserGuide() {
             <li>Tab <b>Công nhân</b>: chọn khách, rồi công trình. Bấm <b>Có mặt</b> hoặc <b>Vắng</b> trên dòng người.</li>
             <li>Người duyệt công mở <b>Tổng kết tháng</b>, xem một dòng một người, duyệt yêu cầu, tải Excel, rồi chốt tháng.</li>
           </ol>
+          <h3>Xin nghỉ</h3>
+          <ol>
+            <li>Mở <b>Chấm công</b>, tab <b>Xin nghỉ</b>, bấm <b>Xin nghỉ</b>. Chọn từ ngày, đến ngày, lý do: phép năm, hiếu hỉ, ốm, không lương hoặc nghỉ bù. Nghỉ một ngày được chọn cả ngày, sáng hoặc chiều.</li>
+            <li>Bấm <b>Gửi đơn nghỉ</b>. Đơn chờ duyệt. Còn chờ thì tự bấm <b>Hủy</b> được.</li>
+            <li>Đơn đã nhận hiện trong <b>Tháng của tôi</b> và Tổng kết tháng. Phép năm và hiếu hỉ tính nghỉ có lương. Ốm và không lương không tính lương. Nghỉ bù gắn với Chủ nhật đã làm.</li>
+          </ol>
+          <h3>Ngày nghỉ (người duyệt công)</h3>
+          <ol>
+            <li>Tab <b>Ngày nghỉ</b> xem ai nghỉ hôm nay, tuần này, tuần sau.</li>
+            <li>Mục <b>Chờ duyệt</b>: bấm <b>Nhận</b> hoặc <b>Không nhận</b> kèm lý do. Đơn nghỉ bù cần ghi Chủ nhật đã làm.</li>
+            <li>Mục <b>Nhập hộ</b>: tìm tên, chọn ngày và lý do, bấm <b>Lưu đơn nghỉ</b>. Đơn nhập hộ được nhận ngay.</li>
+            <li>Tháng đã chốt thì không gửi, sửa hay hủy đơn nghỉ trong tháng đó.</li>
+          </ol>
         </article>
 
         <article id="mo" className="guide-section">

@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { TimeBoard } from "@/components/manage/TimeBoard";
 import { MineClock } from "@/components/manage/MineClock";
 import { MonthClock } from "@/components/manage/MonthClock";
+import { LeaveBoard } from "@/components/manage/LeaveBoard";
 import { getJson } from "@/lib/api/cache";
 
-type Tab = "toi" | "cong_nhan" | "thang";
+type Tab = "toi" | "cong_nhan" | "thang" | "nghi";
 
 export function ClockDesk({ projectCode }: { projectCode: string }) {
   const [tab, setTab] = useState<Tab>("toi");
@@ -28,7 +29,7 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: "toi", label: "Của tôi" },
     ...(canMarkWorkers ? [{ id: "cong_nhan" as const, label: "Công nhân" }] : []),
-    ...(canMonth ? [{ id: "thang" as const, label: "Tổng kết tháng" }] : []),
+    ...(canMonth ? [{ id: "thang" as const, label: "Tổng kết tháng" }, { id: "nghi" as const, label: "Ngày nghỉ" }] : []),
   ];
 
   return (
@@ -43,6 +44,7 @@ export function ClockDesk({ projectCode }: { projectCode: string }) {
       {tab === "toi" ? <MineClock /> : null}
       {tab === "cong_nhan" && canMarkWorkers ? <TimeBoard projectCode={projectCode} /> : null}
       {tab === "thang" && canMonth ? <MonthClock /> : null}
+      {tab === "nghi" && canMonth ? <LeaveBoard /> : null}
     </div>
   );
 }

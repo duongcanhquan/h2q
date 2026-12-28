@@ -33,5 +33,9 @@ Project mới chạy bốn file trong `h2q-fastcons-app/supabase/migrations`, th
 - `20261224120000_clock_credit.sql` — nửa ca, ghi chú tan ca, admin sửa công
 - `20261225100000_customer_location.sql` — vị trí nhà máy khách hàng để so điểm danh và nhà cung cấp
 - `20261225120000_copy_quote_boq.sql` — chép khối lượng và đơn giá từ báo giá sang dự toán sau khi triển khai
+- `20261227120000_hr_payroll.sql` — lương nhân viên, yêu cầu làm thêm, nghỉ bù, ngày lễ
+- `20261227140000_query_speed.sql` — chỉ mục đọc nhanh
+- `20261227200000_claim_photo.sql` — ảnh minh chứng cho yêu cầu chấm công
+- `20261228100000_leave_requests.sql` — đơn xin nghỉ
 
-Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Cơ sở đang chạy chỉ dán các file `*_run_*.sql` chưa chạy: `20261220180000_run_gate_sql.sql`, `20261222121000_run_lock_access.sql`, `20261224101000_run_staff_clock.sql`, `20261224111000_run_supplier_catalog.sql`, `20261224121000_run_clock_credit.sql`, `20261225101000_run_customer_location.sql`, `20261225121000_run_copy_quote_boq.sql`.
+Cơ sở đã chạy các file cũ thì không chạy lại file gốc. Cơ sở đang chạy chỉ dán các file `*_run_*.sql` chưa chạy: `20261220180000_run_gate_sql.sql`, `20261222121000_run_lock_access.sql`, `20261224101000_run_staff_clock.sql`, `20261224111000_run_supplier_catalog.sql`, `20261224121000_run_clock_credit.sql`, `20261225101000_run_customer_location.sql`, `20261225121000_run_copy_quote_boq.sql`, `20261227121000_run_hr_payroll.sql`, `20261227140000_query_speed.sql`, `20261227201000_run_claim_photo.sql`, `20261228101000_run_leave_requests.sql`.

@@ -8,10 +8,11 @@ import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { geoAlreadyAllowed } from "@/lib/geo/clock-geo";
 import { claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
+import { LeaveMine } from "@/components/manage/LeaveMine";
 
 type Site = { id: string; name: string; project_id?: string; project_code?: string };
 type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string; customer_id?: string };
-type MonthDay = { work_date: string; start: string; end: string; status: string; note: string; missing: boolean; project_id?: string };
+type MonthDay = { work_date: string; start: string; end: string; status: string; note: string; missing: boolean; project_id?: string; leave?: string };
 type Claim = { id: string; work_date: string; kind: string; note: string; status: string; hours: number; photo_1?: string | null; photo_2?: string | null };
 
 const LABELS: Record<string, string> = {
@@ -48,10 +49,10 @@ export function MineClock() {
   const [month, setMonth] = useState<MonthDay[]>([]);
   const [monthBusy, setMonthBusy] = useState(false);
   const monthSeq = useRef(0);
-  const paneRef = useRef<"cham" | "thang">("cham");
+  const paneRef = useRef<"cham" | "thang" | "nghi">("cham");
   const [fullName, setFullName] = useState("");
   const [pendingKind, setPendingKind] = useState("");
-  const [pane, setPane] = useState<"cham" | "thang">("cham");
+  const [pane, setPane] = useState<"cham" | "thang" | "nghi">("cham");
   const [pickedDay, setPickedDay] = useState<MonthDay | null>(null);
   const [claimMode, setClaimMode] = useState<"" | "lam_them" | "sua_ngay">("");
   const [claimFrom, setClaimFrom] = useState("17:00");
@@ -78,7 +79,7 @@ export function MineClock() {
   const askNote = main === "tan" && noteOffered(now, marks);
   const today = todayInHoChiMinh();
   const dayClaims = claims.filter((row) => String(row.work_date).slice(0, 10) === pickedDay?.work_date);
-  const locked = pane === "thang" ? monthClosed : closed;
+  const locked = pane === "thang" ? monthClosed : pane === "cham" ? closed : false;
   const otPending = todayOtPending(claims, today);
   const otTaken = dayOtTaken(claims, today);
   const pastDay = pickedDay ? pastClaimDay(pickedDay.work_date, today) : false;
@@ -352,8 +353,9 @@ export function MineClock() {
       <div className="clock-tabs">
         <button type="button" className={pane === "cham" ? "clock-tab is-on" : "clock-tab"} onClick={() => { monthSeq.current += 1; paneRef.current = "cham"; setPane("cham"); void load(true); }}>Chấm</button>
         <button type="button" className={pane === "thang" ? "clock-tab is-on" : "clock-tab"} onClick={openMonth}>Tháng của tôi</button>
+        <button type="button" className={pane === "nghi" ? "clock-tab is-on" : "clock-tab"} onClick={() => { monthSeq.current += 1; paneRef.current = "nghi"; setPane("nghi"); }}>Xin nghỉ</button>
       </div>
-      {pane === "cham" ? (
+      {pane === "nghi" ? <LeaveMine /> : pane === "cham" ? (
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)]">
           <div className="space-y-4">
             <p className="text-center text-5xl font-semibold tracking-tight text-slate-950">{now}</p>
@@ -481,7 +483,7 @@ export function MineClock() {
                         <td className="px-3 py-2 whitespace-nowrap font-semibold text-slate-950" data-label="Ngày">{row.work_date}</td>
                         <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
                         <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || (row.status === "Chưa chấm" ? "—" : "chưa tan ca")}{row.missing && row.status !== "Chưa chấm" ? " · thiếu chấm" : ""}</td>
-                        <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}</td>
+                        <td className="px-3 py-2" data-label="Công">{row.leave && row.status === "Chưa chấm" ? row.leave : statusLabel(row.status)}{row.leave && row.status !== "Chưa chấm" ? ` · ${row.leave}` : ""}</td>
                         <td className="px-3 py-2 font-semibold text-[#9A3412]" data-label="Yêu cầu">{pending ? "Chờ duyệt" : "Mở"}</td>
                       </tr>
                     );
@@ -510,7 +512,8 @@ export function MineClock() {
                     {[
                       ["Vào", pickedDay.start || "—"],
                       ["Ra", pickedDay.end || "—"],
-                      ["Công", statusLabel(pickedDay.status)],
+                      ["Công", pickedDay.leave && pickedDay.status === "Chưa chấm" ? "Nghỉ" : statusLabel(pickedDay.status)],
+                      ...(pickedDay.leave ? [["Nghỉ", pickedDay.leave]] : []),
                       ["Ghi chú", pickedDay.note || "—"],
                     ].map(([label, value], at) => (
                       <tr key={label} className={`border-b border-slate-200 ${at % 2 ? "bg-slate-50" : "bg-white"}`}>

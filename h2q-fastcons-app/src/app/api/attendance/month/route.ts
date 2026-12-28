@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { gpsCheckText, gpsMark, hideGps, monthSummary, reviewCounts, shiftCredit, staffDayFromPunches, staffOvertimeMinutes, weekdayOf } from "@/lib/construction/staff-clock";
-import { legacyOtClaims, monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
+import { creditUnits, legacyOtClaims, monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
+import { leaveSplit, type LeaveRow } from "@/lib/construction/leave";
 import type { Db } from "@/lib/data/field";
 import { workShift } from "@/lib/construction/rules";
 import { foldSearch, mapPoint } from "@/lib/construction/supplier-catalog";
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   try {
     const from = `${period}-01`;
     const to = monthEnd(period);
-    const [punches, stamps, workers, projects, closed, terms, claims, rests, holidays, setup] = await Promise.all([
+    const [punches, stamps, workers, projects, closed, terms, claims, rests, holidays, setup, leaves] = await Promise.all([
       readPages((start, end) => gate.supabase.from("staff_punches").select("id, worker_id, project_id, customer_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }).range(start, end)),
       readPages((start, end) => gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lte("work_date", to).range(start, end)),
       readPages((start, end) => gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id").range(start, end)),
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
       gate.supabase.from("comp_rest").select("worker_id, rest_date, sunday_date").gte("sunday_date", from).lte("sunday_date", to),
       gate.supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
       loadPaySetup(gate.supabase),
+      readPages((start, end) => gate.supabase.from("leave_requests").select("id, worker_id, date_from, date_to, part, reason, note, status").eq("status", "nhan").lte("date_from", to).gte("date_to", from).range(start, end)),
     ]);
     const claimPack = claims.error && /photo_1|photo_2/i.test(claims.error.message)
       ? await readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", from).lte("work_date", to).range(start, end))
@@ -121,7 +123,7 @@ export async function GET(request: Request) {
       const key = `${row.worker_id}|${String(row.work_date).slice(0, 10)}`;
       staffDays.set(key, [...(staffDays.get(key) || []), row]);
     }
-    const staff = [...staffDays.entries()].map(([key, rows]) => {
+    const punchedStaff = [...staffDays.entries()].map(([key, rows]) => {
       const [workerId, workDate] = key.split("|");
       const siteId = rows[0]?.project_id || "";
       const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: workDate, khoi: khoiOf.get(workerId || ""), marks });
@@ -197,8 +199,71 @@ export async function GET(request: Request) {
         attendance_id: stamp?.id || "",
         review,
         punches: punchesOut,
+        leave: "",
+        leaveClash: false,
+        leaveOnly: false,
       };
     });
+    const holidayList = ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10));
+    const leaveRows = ((leaves.error ? [] : leaves.data || []) as LeaveRow[]).map((row) => ({ ...row, date_from: String(row.date_from).slice(0, 10), date_to: String(row.date_to).slice(0, 10) }));
+    const workedOn = new Map(punchedStaff.map((row) => [`${row.worker_id}|${row.work_date}`, reviewCounts(row.review === "mot_phan" ? "dong_y" : row.review) ? creditUnits(row.status || "") : 0]));
+    for (const stamp of stampRows) {
+      const key = `${stamp.worker_id}|${String(stamp.work_date).slice(0, 10)}`;
+      if (stamp.source !== "tu_cham" || !stamp.admin_edit || stamp.shift_kind === "tang_ca" || staffDays.has(key)) continue;
+      workedOn.set(key, creditUnits(stamp.status || ""));
+    }
+    const leaveOf = new Map<string, ReturnType<typeof leaveSplit>>();
+    for (const workerId of new Set(leaveRows.map((row) => row.worker_id))) {
+      leaveOf.set(workerId, leaveSplit(leaveRows.filter((row) => row.worker_id === workerId), {
+        from,
+        to,
+        khoi: khoiOf.get(workerId),
+        holidays: holidayList,
+        saturdayHalf: marks.officeSaturdayHalf !== false,
+        workedOf: (date) => workedOn.get(`${workerId}|${date}`) || 0,
+      }));
+    }
+    const markedStaff = punchedStaff.map((row) => {
+      const hit = leaveOf.get(row.worker_id || "")?.byDate.get(row.work_date || "");
+      return hit ? { ...row, missing: false, leave: hit.note, leaveClash: hit.clash } : row;
+    });
+    const leaveOnlyRows: typeof markedStaff = [];
+    for (const [workerId, split] of leaveOf) {
+      const person = names.get(workerId);
+      if (!person || (!person.profile_id && person.kind === "nhan_cong")) continue;
+      for (const [date, hit] of split.byDate) {
+        if (staffDays.has(`${workerId}|${date}`)) continue;
+        leaveOnlyRows.push({
+          id: `${workerId}|${date}|nghi`,
+          group: "nhan_vien" as const,
+          worker_id: workerId,
+          worker_name: person.full_name || "",
+          role_title: person.role_title || "",
+          project_id: "",
+          project_ids: [],
+          project_code: "",
+          project_name: "",
+          customer_id: "",
+          work_date: date,
+          start: "",
+          end: "",
+          ot_start: "",
+          ot_end: "",
+          ot_minutes: 0,
+          missing: false,
+          present: false,
+          status: "Nghỉ" as (typeof markedStaff)[number]["status"],
+          note: hit.rows.map((item) => item.note).filter(Boolean).join("; "),
+          attendance_id: "",
+          review: "dong_y",
+          punches: [],
+          leave: hit.note,
+          leaveClash: hit.clash,
+          leaveOnly: true,
+        });
+      }
+    }
+    const staff = [...markedStaff, ...leaveOnlyRows];
     const workerRows = stampRows
       .filter((row) => row.source !== "tu_cham" && row.shift_kind !== "tang_ca")
       .map((row) => {
@@ -250,7 +315,7 @@ export async function GET(request: Request) {
       if (status === "lech" && !row.punches.some((punch) => "gpsFlag" in punch && (punch.gpsFlag === "lech" || punch.gpsFlag === "nghi_ao" || punch.gpsFlag === "thieu"))) return false;
       return true;
     });
-    const summary = monthSummary(all.map((row) => ({
+    const summary = monthSummary(all.filter((row) => !("leaveOnly" in row && row.leaveOnly)).map((row) => ({
       workerId: row.worker_id || "",
       workDate: row.work_date || "",
       group: row.group,
@@ -262,7 +327,7 @@ export async function GET(request: Request) {
     const staffPeople = ((workers.data || []) as { id: string; full_name: string; kind?: string | null; profile_id: string | null }[])
       .filter((row) => row.profile_id || row.kind !== "nhan_cong")
       .map((row) => ({ id: row.id, name: row.full_name, khoi: resolveKhoi({ khoi: khoiOf.get(row.id), kind: row.kind, profileId: row.profile_id }) }));
-    const staffDayRows = staff.filter((row) => reviewCounts(row.review === "mot_phan" ? "dong_y" : row.review)).map((row) => ({
+    const staffDayRows = staff.filter((row) => !row.leaveOnly && reviewCounts(row.review === "mot_phan" ? "dong_y" : row.review)).map((row) => ({
       workerId: row.worker_id || "",
       date: row.work_date || "",
       status: row.status || "Vắng",
@@ -315,7 +380,7 @@ export async function GET(request: Request) {
       canEdit: canReview,
       seeGps,
       summary,
-      staffSummary,
+      staffSummary: staffSummary.map((row) => ({ ...row, paidLeave: leaveOf.get(row.id)?.paid || 0, unpaidLeave: leaveOf.get(row.id)?.unpaid || 0 })),
       claims: claimRows,
       rows: all,
       projects: customers,

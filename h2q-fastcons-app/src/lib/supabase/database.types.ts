@@ -924,6 +924,22 @@ export type Database = {
         photo_2: string | null;
       }>;
       comp_rest: Table<{ id: string; worker_id: string; rest_date: string; sunday_date: string }>;
+      leave_requests: Table<{
+        id: string;
+        worker_id: string;
+        date_from: string;
+        date_to: string;
+        part: string;
+        reason: string;
+        note: string;
+        sunday_date: string | null;
+        status: string;
+        review_note: string | null;
+        created_by: string | null;
+        reviewed_by: string | null;
+        reviewed_at: string | null;
+        created_at: string;
+      }>;
       pay_runs: Table<{ period: string; step: number; locked: boolean; locked_by: string | null; locked_at: string | null; unlock_note: string | null }>;
       pay_month_inputs: Table<{
         worker_id: string;

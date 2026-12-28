@@ -29,8 +29,11 @@ type Row = {
   attendance_id?: string;
   review: string;
   punches: Punch[];
+  leave?: string;
+  leaveClash?: boolean;
+  leaveOnly?: boolean;
 };
-type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean };
+type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean; paidLeave?: number; unpaidLeave?: number };
 type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; photo_1?: string | null; photo_2?: string | null };
 type Pack = {
   closed: boolean;
@@ -263,14 +266,17 @@ function StaffSummaryTable({ rows, days, seeGps }: { rows: StaffSum[]; days: Row
               <p data-label="Ngày thêm">Ngày thêm <b>{person.extraDays}</b></p>
               <p data-label="Chờ duyệt">Chờ duyệt <b>{person.pendingHours}</b></p>
               <p data-label="Thiếu chấm">Thiếu chấm <b>{person.missingDays}</b></p>
+              <p data-label="Nghỉ có lương">Nghỉ có lương <b>{person.paidLeave || 0}</b></p>
+              <p data-label="Nghỉ không lương">Nghỉ không lương <b>{person.unpaidLeave || 0}</b></p>
             </div>
             <h3 className="mt-4 mb-2 text-sm font-semibold text-[#9A3412]">Từng ngày</h3>
             {personDays.length ? (
               <ul className="space-y-2">
                 {personDays.map((day) => (
                   <li key={day.id} className="rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
-                    <p className="font-semibold text-slate-950">{day.work_date} · {day.project_name}</p>
-                    <p className="text-slate-600">{day.start || "—"}–{day.end || "chưa tan ca"} · {statusLabel(day.status)}{day.missing ? " · thiếu chấm" : ""}</p>
+                    <p className="font-semibold text-slate-950">{day.work_date}{day.project_name ? ` · ${day.project_name}` : ""}</p>
+                    <p className="text-slate-600">{timeText(day)}{day.missing ? " · thiếu chấm" : ""}</p>
+                    <LeaveTag row={day} />
                     {day.note ? <p className="text-slate-600">{day.note}</p> : null}
                     {day.punches.map((punch) => (
                       <p key={punch.id} className="flex flex-wrap gap-x-2">
@@ -376,6 +382,21 @@ function statusLabel(status?: string) {
   return status || "";
 }
 
+function timeText(row: Pick<Row, "start" | "end" | "status" | "leaveOnly">) {
+  if (row.leaveOnly) return statusLabel(row.status);
+  return `${row.start || "—"}–${row.end || "chưa tan ca"} · ${statusLabel(row.status)}`;
+}
+
+function LeaveTag({ row }: { row: Pick<Row, "leave" | "leaveClash"> }) {
+  if (!row.leave) return null;
+  return (
+    <span className="block text-amber-800">
+      {row.leave}
+      {row.leaveClash ? <b className="ml-1 text-red-700">· Nghỉ mà có chấm</b> : null}
+    </span>
+  );
+}
+
 function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên tự chấm trong tháng này.</p>;
   return (
@@ -399,10 +420,10 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
               <tr key={row.id} className="border-b border-slate-100 align-top">
                 <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}</td>
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
-                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
+                <td className="px-3 py-2" data-label="Khách">{row.project_name || "—"}</td>
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "chưa tan ca"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || (row.leaveOnly ? "—" : "chưa tan ca")}</td>
+                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}<LeaveTag row={row} /></td>
                 <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
                 <td className="px-3 py-2" data-label="Lần chấm">
                   <div className="space-y-2">
@@ -418,7 +439,7 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
                         ) : null}
                       </div>
                     ))}
-                    {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+                    {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
                   </div>
                 </td>
               </tr>
@@ -429,8 +450,9 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
       <ul className="list-rows space-y-2 lg:hidden">
         {rows.map((row) => (
           <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
-            <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date} · {row.project_name}</p>
-            <p className="text-sm text-slate-600">{row.start || "—"}–{row.end || "chưa tan ca"} · {statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}</p>
+            <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date}{row.project_name ? ` · ${row.project_name}` : ""}</p>
+            <p className="text-sm text-slate-600">{timeText(row)}{row.missing ? " · thiếu chấm" : ""}</p>
+            <LeaveTag row={row} />
             {row.note ? <p className="text-sm text-slate-600">{row.note}</p> : null}
             {row.punches.map((punch) => (
               <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -444,7 +466,7 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
                 ) : null}
               </div>
             ))}
-            {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+            {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
           </li>
         ))}
       </ul>
@@ -488,7 +510,7 @@ function WorkerTable({ rows, canVeto, canEdit, busy, onVeto }: { rows: Row[]; ca
                         {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
                       </button>
                     ) : null}
-                    {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+                    {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
                   </div>
                 </td>
               </tr>
@@ -508,7 +530,7 @@ function WorkerTable({ rows, canVeto, canEdit, busy, onVeto }: { rows: Row[]; ca
               ) : null}
             </div>
             {row.note ? <p className="text-slate-600">{row.note}</p> : null}
-            {canEdit ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
+            {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
           </li>
         ))}
       </ul>

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { jsonError, readPages } from "@/lib/data/field";
 import { requirePeopleDesk } from "@/lib/data/people";
-import { monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
+import { creditUnits, monthEnd, staffMonthSummary } from "@/lib/construction/month-staff";
+import { leaveSplit, type LeaveRow } from "@/lib/construction/leave";
 import { staffDayFromPunches } from "@/lib/construction/staff-clock";
 import { loadPaySetup } from "@/lib/data/pay";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   if (!PERIOD.test(period)) return jsonError("Chọn tháng.", 400);
   const from = `${period}-01`;
   const to = monthEnd(period);
-  const [workers, terms, punches, claims, rests, holidays, stamps] = await Promise.all([
+  const [workers, terms, punches, claims, rests, holidays, stamps, leaves] = await Promise.all([
     readPages((start, end) => gate.supabase.from("workers").select("id, full_name, kind, profile_id").range(start, end)),
     readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
     readPages((start, end) => gate.supabase.from("staff_punches").select("worker_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lte("work_date", to).range(start, end)),
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
     readPages((start, end) => gate.supabase.from("comp_rest").select("worker_id, sunday_date").gte("sunday_date", from).lte("sunday_date", to).range(start, end)),
     gate.supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
     readPages((start, end) => gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time, admin_edit, source, shift_kind").gte("work_date", from).lte("work_date", to).range(start, end)),
+    readPages((start, end) => gate.supabase.from("leave_requests").select("id, worker_id, date_from, date_to, part, reason, note, status").eq("status", "nhan").lte("date_from", to).gte("date_to", from).range(start, end)),
   ]);
   if (punches.error) return jsonError(punches.error.message, 400);
   const setup = await loadPaySetup(gate.supabase);
@@ -62,12 +64,31 @@ export async function GET(request: Request) {
     };
   });
   const claimRows = (claims.error ? [] : claims.data || []) as { worker_id: string; work_date: string; kind: string; note: string; hours: number; status: string; time_from: string | null; time_to: string | null; project_id: string | null }[];
+  const holidayList = ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10));
+  const leaveRows = ((leaves.error ? [] : leaves.data || []) as LeaveRow[]).map((row) => ({ ...row, date_from: String(row.date_from).slice(0, 10), date_to: String(row.date_to).slice(0, 10) }));
+  const workedOn = new Map(days.map((row) => [`${row.workerId}|${row.date}`, creditUnits(row.status || "")]));
+  const leaveOf = new Map<string, ReturnType<typeof leaveSplit>>();
+  for (const workerId of new Set(leaveRows.map((row) => row.worker_id))) {
+    leaveOf.set(workerId, leaveSplit(leaveRows.filter((row) => row.worker_id === workerId), {
+      from,
+      to,
+      khoi: khoiOf.get(workerId),
+      holidays: holidayList,
+      saturdayHalf: marks.officeSaturdayHalf !== false,
+      workedOf: (date) => workedOn.get(`${workerId}|${date}`) || 0,
+    }));
+  }
+  const leaveText = (workerId: string, date: string) => {
+    const hit = leaveOf.get(workerId)?.byDate.get(date);
+    if (!hit) return "";
+    return hit.clash ? `${hit.note} · Nghỉ mà có chấm` : hit.note;
+  };
   const summary = staffMonthSummary({
     people,
     days,
     claims: claimRows.map((row) => ({ workerId: row.worker_id, status: row.status, hours: Number(row.hours) || 0 })),
     rests: ((rests.error ? [] : rests.data || []) as { worker_id: string; sunday_date: string }[]).map((row) => ({ workerId: row.worker_id, sundayDate: String(row.sunday_date).slice(0, 10) })),
-    holidays: ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10)),
+    holidays: holidayList,
     standardDays: setup.standardDays,
   });
   const book = XLSX.utils.book_new();
@@ -79,6 +100,8 @@ export async function GET(request: Request) {
     "Sáng thứ 7": row.saturday,
     "Chủ nhật": row.sunday,
     "Nghỉ bù": row.restDays,
+    "Nghỉ có lương": leaveOf.get(row.id)?.paid || 0,
+    "Nghỉ không lương": leaveOf.get(row.id)?.unpaid || 0,
     "Làm thêm đã duyệt": row.otHours,
     "Ngày làm thêm": row.extraDays,
     "Chờ duyệt": row.pendingHours,
@@ -87,7 +110,11 @@ export async function GET(request: Request) {
   }))), "Tong hop");
   const names = new Map(people.map((row) => [row.id, row.name]));
   const weekday = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(days.map((row) => {
+  const peopleIds = new Set(people.map((row) => row.id));
+  const leaveOnly = [...leaveOf.entries()].flatMap(([workerId, split]) => peopleIds.has(workerId)
+    ? [...split.byDate.keys()].filter((date) => !grouped.has(`${workerId}|${date}`)).map((date) => ({ workerId, date, status: "Nghỉ", start: "", end: "" }))
+    : []);
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([...days, ...leaveOnly].map((row) => {
     const dayClaims = claimRows.filter((claim) => claim.worker_id === row.workerId && String(claim.work_date).slice(0, 10) === row.date);
     const ot = dayClaims.filter((claim) => claim.kind === "lam_them" && claim.status === "nhan");
     const fix = dayClaims.filter((claim) => claim.kind === "sua_ngay");
@@ -98,6 +125,7 @@ export async function GET(request: Request) {
       Vào: row.start,
       Ra: row.end,
       Công: row.status,
+      Nghỉ: leaveText(row.workerId, row.date),
       "Làm thêm": ot.map((claim) => `${claim.hours} giờ`).join("; "),
       "Dự án": ot.map((claim) => claim.project_id || "").filter(Boolean).join("; "),
       "Nội dung làm thêm": ot.map((claim) => claim.note).join("; "),

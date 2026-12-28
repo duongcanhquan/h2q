@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { fillMonthDays, monthEnd } from "@/lib/construction/month-staff";
+import { leaveSplit, type LeaveDay, type LeaveRow } from "@/lib/construction/leave";
 import { mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
@@ -64,9 +65,14 @@ export async function GET(request: Request) {
       wantMonth ? Promise.resolve([] as Awaited<ReturnType<typeof clockSites>>) : clockSites(gate.supabase, gate.user.id),
     ]);
     if (wantMonth) {
-      const punched = worker ? await monthOf(gate.supabase, worker.id, period) : [];
+      const [punched, leaveByDate] = worker
+        ? await Promise.all([monthOf(gate.supabase, worker.id, period), leaveDaysOf(gate.supabase, worker.id, period)])
+        : [[], new Map<string, LeaveDay>()];
       return NextResponse.json({
-        month: fillMonthDays(period, today, punched),
+        month: fillMonthDays(period, today, punched).map((day) => {
+          const hit = leaveByDate.get(day.work_date);
+          return hit ? { ...day, missing: false, leave: hit.note } : day;
+        }),
         closed: await monthClosed(gate.supabase, period),
       });
     }
@@ -370,6 +376,27 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
       otMinutes: staffOvertimeMinutes(day),
     };
   });
+}
+
+async function leaveDaysOf(supabase: Db, workerId: string, period: string) {
+  if (!/^\d{4}-\d{2}$/.test(period)) return new Map<string, LeaveDay>();
+  const from = `${period}-01`;
+  const to = monthEnd(period);
+  const [listed, terms, holidays, marks] = await Promise.all([
+    supabase.from("leave_requests").select("id, worker_id, date_from, date_to, part, reason, note, status").eq("worker_id", workerId).eq("status", "nhan").lte("date_from", to).gte("date_to", from),
+    supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle(),
+    supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
+    loadShiftMarks(supabase),
+  ]);
+  if (listed.error) return new Map<string, LeaveDay>();
+  const rows = ((listed.data || []) as LeaveRow[]).map((row) => ({ ...row, date_from: String(row.date_from).slice(0, 10), date_to: String(row.date_to).slice(0, 10) }));
+  return leaveSplit(rows, {
+    from,
+    to,
+    khoi: terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || ""),
+    holidays: ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10)),
+    saturdayHalf: marks.officeSaturdayHalf !== false,
+  }).byDate;
 }
 
 function labelOf(kind: string) {

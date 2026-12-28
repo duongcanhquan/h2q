@@ -116,6 +116,27 @@ test("file ảnh yêu cầu thêm hai cột ảnh trên staff_claims", () => {
   assert.equal(run.includes("https://%/"), false);
 });
 
+test("file đơn nghỉ tạo bảng, khóa quyền, chặn tháng đã chốt", () => {
+  const text = sql("20261228100000_leave_requests.sql");
+  const createAt = text.indexOf("create table if not exists public.leave_requests");
+  const rlsAt = text.indexOf("alter table public.leave_requests enable row level security");
+  assert.ok(createAt >= 0, "thiếu bảng leave_requests");
+  assert.ok(rlsAt > createAt, "phải bật RLS sau khi tạo bảng");
+  assert.match(text, /'phep_nam', 'hieu_hy', 'om', 'khong_luong', 'nghi_bu'/);
+  assert.match(text, /part = 'ca_ngay' or date_from = date_to/);
+  assert.match(text, /reason <> 'nghi_bu' or date_from = date_to/);
+  assert.match(text, /attendance_closes/);
+  assert.match(text, /leave_requests_guard/);
+  assert.match(text, /has_duty\('nhan_su'\)/);
+  assert.match(text, /has_duty\('duyet_cong'\)/);
+  assert.match(text, /profile_id = auth\.uid\(\)/);
+  assert.match(text, /new\.note is distinct from old\.note/);
+  assert.match(text, /new\.review_note is distinct from old\.review_note/);
+  const run = sql("20261228101000_run_leave_requests.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.equal(run.slice(run.indexOf("create table")), text.slice(text.indexOf("create table")));
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");

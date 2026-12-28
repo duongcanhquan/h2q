@@ -8,6 +8,7 @@ import type { ShiftMarks } from "@/lib/construction/staff-clock";
 import { staffPay, type ContractType, type PayMonth, type PayProfile } from "@/lib/construction/pay-engine";
 import { claimHours, creditUnits, extraDayUnits, nightMinutes, paidLeaveOf, splitPayDays } from "@/lib/construction/month-staff";
 import { loadPaySetup } from "@/lib/data/pay";
+import { leaveSplit, type LeaveRow } from "@/lib/construction/leave";
 import { weekdayOf } from "@/lib/construction/staff-clock";
 import { canLockPayroll, canRunPayroll } from "@/lib/construction/duties";
 import { isFixedPay, isKhoi, resolveKhoi } from "@/lib/construction/khoi";
@@ -130,7 +131,7 @@ export async function GET(request: Request) {
   const to = payrollDate(period, "9999-12-31");
   const seeSafety = canSeePayrollSafety(gate.access.role, gate.access.duties);
   const historyCols = "worker_id, effective_on, pay_kind, base_pay, standard_days, khoi, contract_type, probation_end, p1_base, p2_meal, p2_field_daily, p2_phone, p2_responsibility, p3_target, probation_salary, daily_rate, use_camp, bhxh_enabled, dependents, has_ck08, ot_policy, ot_base";
-  const [workers, terms, stamps, adjustments, posted, safety, closed, setupRow, claims, holidays, rests, inputs, run, history] = await Promise.all([
+  const [workers, terms, stamps, adjustments, posted, safety, closed, setupRow, claims, holidays, rests, inputs, run, history, leaves] = await Promise.all([
     readPages((start, end) => gate.supabase.from("workers").select("id, full_name, role_title, phone, kind, profile_id").order("full_name").range(start, end)),
     readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, pay_kind, base_pay, standard_days, ot_weekday, ot_weekend, id_no, started_on, dossier_note, born_on, address, emergency_name, emergency_phone, khoi, contract_type, probation_end, p1_base, p2_meal, p2_field_daily, p2_phone, p2_responsibility, p3_target, probation_salary, daily_rate, use_camp, bhxh_enabled, dependents, has_ck08, ot_policy, ot_base").range(start, end)),
     readPages((start, end) => gate.supabase.from("attendance").select("worker_id, work_date, status, start_time, end_time, review_status, shift_kind, source, admin_edit").gte("work_date", from).lte("work_date", to).range(start, end)),
@@ -147,6 +148,7 @@ export async function GET(request: Request) {
     readPages((start, end) => gate.supabase.from("pay_month_inputs").select("worker_id, paid_leave_days, field_days, kpi_k, bonus, advance, deduction, note").eq("period", period).range(start, end)),
     gate.supabase.from("pay_runs").select("period, step, locked, unlock_note").eq("period", period).maybeSingle(),
     readPages((start, end) => gate.supabase.from("pay_term_history").select(historyCols).lte("effective_on", to).range(start, end)),
+    readPages((start, end) => gate.supabase.from("leave_requests").select("id, worker_id, date_from, date_to, part, reason, note, status").eq("status", "nhan").lte("date_from", to).gte("date_to", from).range(start, end)),
   ]);
   const safetyRows = safety.error && /kind|paper_no|file_url|schema cache|column/i.test(safety.error.message)
     ? await gate.supabase.from("worker_safety").select("id, worker_id, title, issued_on, expires_on, note").order("expires_on")
@@ -194,6 +196,10 @@ export async function GET(request: Request) {
   for (const row of ((claims.error ? [] : claims.data || []) as { worker_id: string; work_date: string; kind: string; hours: number; status: string; time_from: string | null; time_to: string | null }[])) {
     claimOf.set(row.worker_id, [...(claimOf.get(row.worker_id) || []), row]);
   }
+  const leaveOf = new Map<string, LeaveRow[]>();
+  for (const row of ((leaves.error ? [] : leaves.data || []) as LeaveRow[])) {
+    leaveOf.set(row.worker_id, [...(leaveOf.get(row.worker_id) || []), { ...row, date_from: String(row.date_from).slice(0, 10), date_to: String(row.date_to).slice(0, 10) }]);
+  }
   const inputOf = new Map(((inputs.error ? [] : inputs.data || []) as { worker_id: string; paid_leave_days: number; field_days: number | null; kpi_k: number; bonus: number; advance: number; deduction: number; note: string | null }[]).map((row) => [row.worker_id, row]));
   const people = ((workers.data || []) as (Worker & { kind?: string | null; profile_id?: string | null })[]).map((worker) => {
     const current = termOf.get(worker.id);
@@ -222,7 +228,15 @@ export async function GET(request: Request) {
     const nightHrs = approved.reduce((sum, row) => sum + nightMinutes(String(row.time_from || "").slice(0, 5), String(row.time_to || "").slice(0, 5)) / 60, 0);
     const khoi = resolveKhoi({ khoi: file?.khoi, kind: worker.kind, profileId: worker.profile_id });
     const fieldDays = isFixedPay(khoi) ? 0 : monthIn?.field_days != null ? Number(monthIn.field_days) : khoi === "ky_thuat" && !file?.use_camp ? days.reduce((sum, row) => sum + creditUnits(row.status), 0) : 0;
-    const paidLeave = isFixedPay(khoi) ? 0 : paidLeaveOf(monthIn ? monthIn.paid_leave_days : null, [...holidaySet].filter((day) => !days.some((row) => row.date === day && row.status !== "Vắng")).length);
+    const leavePaid = leaveSplit(leaveOf.get(worker.id) || [], {
+      from,
+      to,
+      khoi,
+      holidays: holidaySet,
+      saturdayHalf: marks.officeSaturdayHalf !== false,
+      workedOf: (date) => days.filter((row) => row.date === date).reduce((sum, row) => sum + creditUnits(row.status), 0),
+    }).paid;
+    const paidLeave = isFixedPay(khoi) ? 0 : paidLeaveOf(monthIn ? monthIn.paid_leave_days : null, [...holidaySet].filter((day) => !days.some((row) => row.date === day && row.status !== "Vắng")).length + leavePaid);
     const profile: PayProfile = {
       contractType: contract,
       khoi,
