@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shiftCredit } from "./staff-clock.ts";
-import { approvedOtHours, claimHours, extraDayUnits, fillMonthDays, legacyOtClaims, monthEnd, nightMinutes, paidLeaveOf, splitPayDays, staffMonthSummary, sundayKind } from "./month-staff.ts";
+import { approvedOtHours, claimHours, extraDayUnits, fillMonthDays, legacyOtClaims, monthEnd, nightMinutes, paidLeaveOf, splitPayDays, staffDaysOf, staffMonthSummary, sundayKind } from "./month-staff.ts";
+
+test("bấm vào một người thì lấy đúng các ngày tự chấm của người đó, ngày mới trước", () => {
+  const rows = [
+    { group: "nhan_vien" as const, worker_id: "a", work_date: "2026-12-26" },
+    { group: "cong_nhan" as const, worker_id: "a", work_date: "2026-12-28" },
+    { group: "nhan_vien" as const, worker_id: "b", work_date: "2026-12-28" },
+    { group: "nhan_vien" as const, worker_id: "a", work_date: "2026-12-28" },
+  ];
+  assert.deepEqual(staffDaysOf(rows, "a").map((row) => row.work_date), ["2026-12-28", "2026-12-26"]);
+  assert.deepEqual(staffDaysOf(rows, ""), []);
+});
 
 test("văn phòng thứ 7 vào trước 11:30 tan đến 11:30 là nửa công", () => {
   assert.equal(shiftCredit({ start: "07:30", end: "11:30", date: "2026-12-26", khoi: "van_phong" }), "Nửa ngày");

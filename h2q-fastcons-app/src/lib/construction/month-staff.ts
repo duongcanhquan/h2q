@@ -22,6 +22,13 @@ export function fillMonthDays<T extends { work_date: string }>(period: string, t
   return out.reverse();
 }
 
+export function staffDaysOf<T extends { group: string; worker_id: string; work_date: string }>(rows: T[], workerId: string) {
+  if (!workerId) return [];
+  return rows
+    .filter((row) => row.group === "nhan_vien" && row.worker_id === workerId)
+    .sort((left, right) => String(right.work_date).localeCompare(String(left.work_date)));
+}
+
 export function approvedOtHours(claims: { status: string; hours: number }[]) {
   return claims.filter((row) => row.status === "nhan").reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
 }

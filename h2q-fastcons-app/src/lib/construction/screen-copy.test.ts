@@ -747,6 +747,17 @@ test("cài đặt lương và tổng kết tháng thu gọn thành danh sách, m
   assert.match(month, /role="dialog"/);
 });
 
+test("cửa sổ một người hiện từng ngày, giờ từng lần chấm và định vị", () => {
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /staffDaysOf\(/);
+  assert.match(month, /<StaffSummaryTable rows=\{pack\?\.staffSummary \|\| \[\]\} days=\{staffRows\} seeGps=/);
+  const dialog = month.slice(month.indexOf("function StaffSummaryTable"), month.indexOf("function ClaimTable"));
+  assert.match(dialog, /Từng ngày/);
+  assert.match(dialog, /punch\.at/);
+  assert.match(dialog, /gpsNote\(punch\)/);
+  assert.match(dialog, /max-h-\[/);
+});
+
 test("nhãn ô và đề mục dùng màu cam đậm", () => {
   const css = read("app/globals.css");
   assert.match(css, /\.field-label/);

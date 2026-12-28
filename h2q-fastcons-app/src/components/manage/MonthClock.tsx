@@ -7,6 +7,7 @@ import { DeskTabs } from "@/components/ui/DeskTabs";
 import { groupPeople, isFixedPay, khoiLabel } from "@/lib/construction/khoi";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { claimPhotoHref } from "@/lib/construction/claim-photo";
+import { staffDaysOf } from "@/lib/construction/month-staff";
 
 type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsLat?: number | null; gpsLng?: number | null };
 type Row = {
@@ -197,7 +198,7 @@ export function MonthClock() {
       ) : null}
       <DeskTabs tabs={["Tổng hợp", "Nhân viên", "Công nhân", "Chờ duyệt"]}>
         <div className="space-y-3">
-          <StaffSummaryTable rows={pack?.staffSummary || []} />
+          <StaffSummaryTable rows={pack?.staffSummary || []} days={staffRows} seeGps={Boolean(pack?.seeGps)} />
           {canEdit ? (
             <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 lg:grid-cols-[1fr_10rem_10rem_auto]">
               <select className="field min-h-11" value={restWorker} onChange={(event) => setRestWorker(event.target.value)} aria-label="Người nghỉ bù">
@@ -218,11 +219,12 @@ export function MonthClock() {
   );
 }
 
-function StaffSummaryTable({ rows }: { rows: StaffSum[] }) {
+function StaffSummaryTable({ rows, days, seeGps }: { rows: StaffSum[]; days: Row[]; seeGps: boolean }) {
   const [picked, setPicked] = useState("");
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên trong tháng này.</p>;
   const groups = groupPeople(rows);
   const person = rows.find((row) => row.id === picked) || null;
+  const personDays = staffDaysOf(days, picked);
   return (
     <div className="space-y-3">
       {groups.map((group) => (
@@ -245,7 +247,7 @@ function StaffSummaryTable({ rows }: { rows: StaffSum[] }) {
       ))}
       {person ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={person.name} onClick={() => setPicked("")}>
-          <div className="w-full max-w-lg rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="section-title">{person.name}</h2>
               <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setPicked("")}>Đóng</button>
@@ -262,6 +264,27 @@ function StaffSummaryTable({ rows }: { rows: StaffSum[] }) {
               <p data-label="Chờ duyệt">Chờ duyệt <b>{person.pendingHours}</b></p>
               <p data-label="Thiếu chấm">Thiếu chấm <b>{person.missingDays}</b></p>
             </div>
+            <h3 className="mt-4 mb-2 text-sm font-semibold text-[#9A3412]">Từng ngày</h3>
+            {personDays.length ? (
+              <ul className="space-y-2">
+                {personDays.map((day) => (
+                  <li key={day.id} className="rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
+                    <p className="font-semibold text-slate-950">{day.work_date} · {day.project_name}</p>
+                    <p className="text-slate-600">{day.start || "—"}–{day.end || "chưa tan ca"} · {statusLabel(day.status)}{day.missing ? " · thiếu chấm" : ""}</p>
+                    {day.note ? <p className="text-slate-600">{day.note}</p> : null}
+                    {day.punches.map((punch) => (
+                      <p key={punch.id} className="flex flex-wrap gap-x-2">
+                        <span>{labelOf(punch.kind)} {punch.at}</span>
+                        {punch.review === "phu_quyet" ? <span className="font-semibold text-red-700">Phủ quyết</span> : null}
+                        {seeGps && gpsNote(punch) ? <span className="text-slate-600">{gpsNote(punch)}</span> : null}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">Chưa có lần tự chấm trong tháng, hoặc bộ lọc đang ẩn các ngày này.</p>
+            )}
           </div>
         </div>
       ) : null}
