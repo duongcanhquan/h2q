@@ -7,6 +7,7 @@ import { PERSON_PAPER_KINDS, paperKindLabel } from "@/lib/construction/papers";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { groupPeople, isFixedPay, khoiLabel, khoiTone, resolveKhoi, watchKindLabel } from "@/lib/construction/khoi";
 import { canReviewAttendance } from "@/lib/construction/duties";
+import { OT_BASE_GUIDE, OT_POLICY_GUIDE, PAY_CHECKS, PAY_FIELDS, payChecklist, payExplain, payFieldUsed, payMonthHints, type PayExplain, type PayFieldId } from "@/lib/construction/pay-guide";
 import { PaperCapture } from "@/components/manage/PaperCapture";
 import { fileOpenHref } from "@/lib/storage/href";
 import { claimPhotoHref } from "@/lib/construction/claim-photo";
@@ -55,6 +56,8 @@ type Person = {
   advance?: number;
   mealPay?: number;
   fieldPay?: number;
+  phoneAllow?: number;
+  p3Pay?: number;
   bhxhWorker?: number;
   tax?: number;
   gross?: number;
@@ -93,8 +96,24 @@ type Pack = {
   run?: { step?: number; locked?: boolean };
   watch?: Watch[];
   sql?: string;
-  setup?: { field1: number; field2: number; field3: number; probationDays: number };
+  setup?: Partial<Setup>;
 };
+type Setup = {
+  field1: number;
+  field2: number;
+  field3: number;
+  probationDays: number;
+  standardDays: number;
+  mealCap: number;
+  bhxhFloor: number;
+  hoursPerDay: number;
+  bhxhWorker: number;
+  bhxhCompany: number;
+  selfDeduct: number;
+  dependentDeduct: number;
+  fieldOnExtra: boolean;
+};
+type Draft = { khoi: string; contractType: string; p1: number; probationSalary: number; probationEnd: string; dailyRate: number; fieldDaily: number; camp: boolean };
 
 const money = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value || 0));
 const field = "field text-sm";
@@ -104,6 +123,26 @@ const KHOI_PICK = [
   ["van_phong", "Khối văn phòng"],
   ["cong_nhan", "Khối công nhân"],
 ] as const;
+const CONTRACT_PICK = [
+  ["OFFICIAL", "Chính thức", "Lương 3P: P1, phụ cấp, P3. Có BHXH, thuế lũy tiến."],
+  ["PROBATION", "Thử việc", "Một mức lương thử việc. Không BHXH. Trừ 10% thuế nếu không có cam kết 08."],
+  ["SEASONAL", "Thời vụ", "Trả theo ngày công. Không BHXH. Trừ 10% thuế nếu không có cam kết 08."],
+] as const;
+
+function readDraft(form: HTMLFormElement): Draft {
+  const data = new FormData(form);
+  const num = (name: string) => Number(data.get(name)) || 0;
+  return {
+    khoi: String(data.get("khoi") || ""),
+    contractType: String(data.get("contract_type") || ""),
+    p1: num("p1"),
+    probationSalary: num("probation_salary"),
+    probationEnd: String(data.get("probation_end") || ""),
+    dailyRate: num("daily_rate"),
+    fieldDaily: num("field_daily"),
+    camp: data.get("camp") === "on",
+  };
+}
 
 export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   const router = useRouter();
@@ -141,7 +180,21 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [paperFiles, setPaperFiles] = useState<Record<string, string>>({});
-  const [setup, setSetup] = useState({ field1: 150_000, field2: 200_000, field3: 300_000, probationDays: 60 });
+  const [setup, setSetup] = useState<Setup>({
+    field1: 150_000,
+    field2: 200_000,
+    field3: 300_000,
+    probationDays: 60,
+    standardDays: 26,
+    mealCap: 1_200_000,
+    bhxhFloor: 5_310_000,
+    hoursPerDay: 8,
+    bhxhWorker: 0.105,
+    bhxhCompany: 0.215,
+    selfDeduct: 15_500_000,
+    dependentDeduct: 6_200_000,
+    fieldOnExtra: true,
+  });
 
   async function load(month = period, force = false) {
     const entry = await getJson(`/api/payroll?period=${month}`, force);
@@ -163,7 +216,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
     setClosed(Boolean(body.closed));
     setLocked(Boolean(body.run?.locked));
     setWatch(body.watch || []);
-    if (body.setup) setSetup(body.setup);
+    if (body.setup) setSetup((old) => ({ ...old, ...body.setup }));
     setMessage(body.sql || "");
     return true;
   }
@@ -335,7 +388,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       {tab !== "ho-so" ? (
         <div className="grid gap-2 lg:grid-cols-[12rem_1fr_auto]">
           <input type="month" className={field} value={period} onChange={(event) => { const next = event.target.value; setPeriod(next); void load(next, true); if (canMonth) void loadMonth(next, true); }} />
-          <p className="self-center text-sm">{tab === "luong" ? <>Thực lĩnh <b>{money(total)} đ</b>{journal ? ` · Đã ghi ${journal}` : ""}</> : <>Tổng kết tháng {period}</>}{closed || monthClosed ? " · Công đã chốt" : " · Chưa chốt công"}{pendingClaims ? ` · ${pendingClaims} yêu cầu chờ duyệt` : ""}{locked ? " · Kỳ đã khóa" : ""}</p>
+          <p className="self-center text-sm">{tab === "luong" ? (closed ? <>Tổng thực lĩnh <b>{money(total)} đ</b>{journal ? ` · Đã ghi ${journal}` : ""}</> : <>Tổng thực lĩnh hiện sau khi chốt công</>) : <>Tổng kết tháng {period}</>}{closed || monthClosed ? " · Công đã chốt" : " · Chưa chốt công"}{pendingClaims ? ` · ${pendingClaims} yêu cầu chờ duyệt` : ""}{locked ? " · Kỳ đã khóa" : ""}</p>
           {canCloseMonth && !monthClosed ? <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button> : null}
         </div>
       ) : null}
@@ -390,7 +443,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
           <input className={field} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm người" aria-label="Tìm người" />
           {groups.length ? groups.map((group) => (
             <KhoiBlock key={group.id || "none"} id={group.id} label={group.label} count={group.people.length} shut={Boolean(shut[group.id || "none"])} onToggle={() => toggleGroup(group.id || "none")}>
-              <PersonTable rows={group.people} pay={tab === "luong"} onOpen={(id) => openPerson(id, tab === "luong" ? "luong" : "ho-so")} />
+              <PersonTable rows={group.people} pay={tab === "luong"} closed={closed} onOpen={(id) => openPerson(id, tab === "luong" ? "luong" : "ho-so")} />
             </KhoiBlock>
           )) : <p className="text-sm text-slate-500">Chưa có nhân sự.</p>}
         </>
@@ -415,6 +468,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       {open === "ho-so" && person ? (
         <Sheet title={person.name} message={message} onClose={() => setOpen("")}>
           <PersonForm
+            key={person.id}
             person={person}
             canEdit={canEdit}
             canEditSafety={canEditSafety}
@@ -429,7 +483,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       ) : null}
       {open === "luong" && person ? (
         <Sheet title={`${person.name} · ${period}`} message={message} onClose={() => setOpen("")}>
-          <PaySheet person={person} period={period} canRun={canRun} locked={locked} busy={busy} send={send} />
+          <PaySheet key={person.id} person={person} period={period} canRun={canRun} locked={locked} closed={closed} busy={busy} setup={setup} send={send} />
         </Sheet>
       ) : null}
       {open === "cong" && monthPerson ? (
@@ -478,6 +532,22 @@ function KhoiBlock({ id, label, count, shut, onToggle, children }: { id: string;
   );
 }
 
+function Explain({ item }: { item: PayExplain }) {
+  return (
+    <details className="mt-2 rounded-xl bg-slate-50 text-sm ring-1 ring-slate-200">
+      <summary className="flex min-h-12 cursor-pointer items-center px-3 font-semibold text-[#9A3412]">Giải thích: {item.title}</summary>
+      <dl className="space-y-2 px-3 pb-3">
+        {item.rows.map(([label, text]) => (
+          <div key={label}>
+            <dt className="font-bold text-slate-800">{label}</dt>
+            <dd className="text-slate-700">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 function Area({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl ring-1 ring-slate-200">
@@ -515,14 +585,52 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
   canEditSafety: boolean;
   canSeeSafety: boolean;
   busy: boolean;
-  setup: { field1: number; field2: number; field3: number; probationDays: number };
+  setup: Setup;
   paperFiles: Record<string, string>;
   setPaperFiles: (value: Record<string, string>) => void;
   send: (payload: Record<string, unknown>) => Promise<unknown>;
 }) {
   const khoi = resolveKhoi(person);
+  const [draft, setDraft] = useState<Draft>(() => ({
+    khoi,
+    contractType: person.contractType || "",
+    p1: Number(person.p1) || 0,
+    probationSalary: Number(person.probationSalary) || 0,
+    probationEnd: person.probationEnd || "",
+    dailyRate: Number(person.dailyRate) || 0,
+    fieldDaily: Number(person.fieldDaily) || 0,
+    camp: Boolean(person.camp),
+  }));
+  const missing = payChecklist(draft);
+  const explain = payExplain(setup);
+  const explainOf: Partial<Record<PayFieldId, PayExplain>> = { p1: explain.p1, meal: explain.meal, p3: explain.p3, dependents: explain.dependents };
+  const payBox = (id: PayFieldId) => {
+    const item = PAY_FIELDS.find((row) => row.id === id)!;
+    const value = { p1: person.p1, meal: person.meal, field_daily: person.fieldDaily, phone_pay: person.phonePay, responsibility: person.responsibility, p3: person.p3, probation_salary: person.probationSalary, daily_rate: person.dailyRate, dependents: person.dependents }[id];
+    const more = explainOf[id];
+    return (
+      <div key={id} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+        <label className="block">
+          <span className="field-label">{item.label} <span className="font-normal text-slate-500">({item.unit})</span></span>
+          <input name={id} type="number" min="0" inputMode="numeric" defaultValue={value} className={`${field} mt-1`} disabled={!canEdit} />
+          <span className="mt-1 block text-xs text-slate-600">{item.hint(setup)}</span>
+        </label>
+        {more ? <Explain item={more} /> : null}
+      </div>
+    );
+  };
+  const group = (title: string, contract: string, ids: PayFieldId[], extra?: ReactNode) => {
+    const used = ids.some((id) => payFieldUsed(id, draft.contractType));
+    return (
+      <section className={`rounded-2xl p-3 ring-1 ${used ? "bg-orange-50 ring-[#9A3412]" : "bg-slate-50 opacity-60 ring-slate-200"}`}>
+        <h4 className="text-sm font-bold uppercase tracking-wide text-slate-800">{title}</h4>
+        <p className="mb-2 text-xs text-slate-600">{used ? `Đang dùng: điền các ô này.` : `Chỉ dùng cho hợp đồng ${contract}. Để 0 nếu không dùng.`}</p>
+        <div className="grid gap-2 lg:grid-cols-3">{ids.map(payBox)}{extra}</div>
+      </section>
+    );
+  };
   return (
-    <form key={person.id} onSubmit={(event) => {
+    <form key={person.id} onChange={(event) => setDraft(readDraft(event.currentTarget))} onSubmit={(event) => {
       event.preventDefault();
       const form = event.currentTarget;
       void (async () => {
@@ -575,6 +683,7 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
                   <label key={id} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3"><input type="radio" name="khoi" value={id} defaultChecked={khoi === id} disabled={!canEdit} />{label}</label>
                 ))}
               </div>
+              <span className="mt-1 block text-xs text-slate-600">Khối quản trị nhận đủ lương tháng, không lưu động, không làm thêm. Khối kỹ thuật không ở camp nhận lưu động theo ngày công trường.</span>
             </label>
             <input type="hidden" name="pay_kind" value={person.payKind} />
             <input type="hidden" name="base_pay" value={person.basePay} />
@@ -585,61 +694,84 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
           </Area>
           <Area title="HỢP ĐỒNG">
           <div className="grid gap-2 lg:grid-cols-3">
-            {[["OFFICIAL", "Chính thức"], ["PROBATION", "Thử việc"], ["SEASONAL", "Thời vụ"]].map(([id, label]) => (
-              <label key={id} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3"><input type="radio" name="contract_type" value={id} defaultChecked={person.contractType === id} disabled={!canEdit} />{label}</label>
+            {CONTRACT_PICK.map(([id, label, hint]) => (
+              <label key={id} className="flex min-h-12 items-start gap-2 rounded-xl bg-slate-50 px-3 py-2"><input type="radio" name="contract_type" value={id} defaultChecked={person.contractType === id} disabled={!canEdit} className="mt-1" /><span><b className="block">{label}</b><span className="text-xs text-slate-600">{hint}</span></span></label>
             ))}
-            <label className="text-sm text-slate-500">Hết thử việc<input name="probation_end" type="date" defaultValue={person.probationEnd} className={field} disabled={!canEdit} /></label>
+            <label className="text-sm text-slate-500">Hết thử việc<input name="probation_end" type="date" defaultValue={person.probationEnd} className={field} disabled={!canEdit} /><span className="mt-1 block text-xs text-slate-600">Chỉ điền khi thử việc. Thường {setup.probationDays} ngày sau ngày vào làm.</span></label>
             {canEdit && person.contractType === "PROBATION" ? (
               <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => void (async () => { if (!(await askConfirm("Chuyển người này sang chính thức?"))) return; void send({ kind: "confirm_official", worker_id: person.id }); })()}>Chuyển chính thức</button>
             ) : null}
           </div>
           </Area>
           <Area title="LƯƠNG">
-          <div className="grid gap-2 lg:grid-cols-3">
-            <input name="p1" type="number" min="0" defaultValue={person.p1} placeholder="P1" className={field} disabled={!canEdit} />
-            <input name="meal" type="number" min="0" defaultValue={person.meal} placeholder="Ăn ca" className={field} disabled={!canEdit} />
-            <label className="block lg:col-span-3">
-              <span className="field-label">Lưu động mức</span>
+          <div className="space-y-3">
+            <div className={`rounded-2xl px-4 py-3 text-sm ring-1 ${missing.length ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-emerald-50 text-emerald-900 ring-emerald-200"}`}>
+              <p className="font-bold">Cần điền để tính đúng</p>
+              {missing.length ? <ul className="mt-1 list-disc pl-5">{missing.map((line) => <li key={line}>{line}</li>)}</ul> : <p className="mt-1">Đã đủ ô bắt buộc. Kiểm tra lại số rồi chọn ngày hiệu lực và bấm Lưu hồ sơ.</p>}
+              <p className="mt-2 text-xs">Cách điền: chọn Khối ở tab Việc, chọn Loại hợp đồng ở tab Hợp đồng, rồi điền nhóm ô có viền cam bên dưới. Nhóm mờ không dùng cho người này. Mọi số tiền nhập số đồng, không dấu chấm.</p>
+            </div>
+            {group("Chính thức · 3P", "chính thức", ["p1", "meal", "phone_pay", "responsibility", "p3", "dependents"], (
+            <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200 lg:col-span-3">
+              <span className="field-label">{explain.field.title} <span className="font-normal text-slate-500">(đ/ngày)</span></span>
               <div className="mt-1 grid grid-cols-3 gap-2">
-                {[setup.field1, setup.field2, setup.field3].map((level) => (
-                  <label key={level} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm"><input type="radio" name="field_pick" defaultChecked={Number(person.fieldDaily) === level} disabled={!canEdit} onChange={() => {
+                {[setup.field1, setup.field2, setup.field3].map((level, at) => (
+                  <label key={`${at}-${level}`} className="flex min-h-12 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm"><input type="radio" name="field_pick" defaultChecked={Number(person.fieldDaily) === level} disabled={!canEdit} onChange={() => {
                     const box = document.getElementById(`field-daily-${person.id}`) as HTMLInputElement | null;
                     if (box) box.value = String(level);
-                  }} />{money(level)}</label>
+                  }} /><span>Mức {at + 1}<b className="block">{money(level)}</b></span></label>
                 ))}
               </div>
-              <input id={`field-daily-${person.id}`} name="field_daily" type="number" min="0" defaultValue={person.fieldDaily} placeholder="Lưu động/ngày" className={`${field} mt-2`} disabled={!canEdit} />
-            </label>
-            <input name="phone_pay" type="number" min="0" defaultValue={person.phonePay} placeholder="Điện thoại" className={field} disabled={!canEdit} />
-            <input name="responsibility" type="number" min="0" defaultValue={person.responsibility} placeholder="Trách nhiệm" className={field} disabled={!canEdit} />
-            <input name="p3" type="number" min="0" defaultValue={person.p3} placeholder="P3" className={field} disabled={!canEdit} />
-            <input name="probation_salary" type="number" min="0" defaultValue={person.probationSalary} placeholder="Lương thử việc" className={field} disabled={!canEdit} />
-            <input name="daily_rate" type="number" min="0" defaultValue={person.dailyRate} placeholder="Đơn giá thời vụ" className={field} disabled={!canEdit} />
-            <input name="dependents" type="number" min="0" defaultValue={person.dependents} placeholder="Người phụ thuộc" className={field} disabled={!canEdit} />
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="camp" defaultChecked={person.camp} disabled={!canEdit} />Ở camp</label>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="bhxh" defaultChecked={person.bhxh} disabled={!canEdit} />BHXH</label>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="ck08" defaultChecked={person.ck08} disabled={!canEdit} />Cam kết 08</label>
-            <label className="text-sm text-slate-500">Ngày hiệu lực<input name="effective_on" type="date" defaultValue={todayInHoChiMinh()} className={field} disabled={!canEdit} /></label>
-            <label className="block lg:col-span-3">
-              <span className="field-label">Làm thêm</span>
-              <div className="mt-1 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                {([["", "Theo cài đặt"], ["STATUTORY", "Theo luật"], ["NORMAL", "Mức thường"], ["CUSTOM", "Mức riêng"]] as const).map(([id, label]) => (
-                  <label key={id || "setup"} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm"><input type="radio" name="ot_policy" value={id} defaultChecked={(person.otPolicy || "") === id} disabled={!canEdit} />{label}</label>
+              <input id={`field-daily-${person.id}`} name="field_daily" type="number" min="0" inputMode="numeric" defaultValue={person.fieldDaily} aria-label="Lưu động mỗi ngày" className={`${field} mt-2`} disabled={!canEdit} />
+              <span className="mt-1 block text-xs text-slate-600">{PAY_FIELDS.find((row) => row.id === "field_daily")!.hint(setup)} Bấm một mức có sẵn hoặc gõ số khác. Không đi công trường thì để 0.</span>
+              <Explain item={explain.field} />
+            </div>
+            ))}
+            {group("Thử việc", "thử việc", ["probation_salary"])}
+            {group("Thời vụ", "thời vụ", ["daily_rate"])}
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <h4 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-800">Chỗ ở, bảo hiểm, thuế</h4>
+              <div className="grid gap-2 lg:grid-cols-3">
+                {([["camp", person.camp, PAY_CHECKS.camp, explain.camp], ["bhxh", person.bhxh, PAY_CHECKS.bhxh, explain.bhxh], ["ck08", person.ck08, PAY_CHECKS.ck08, explain.ck08]] as const).map(([name, on, hint, more]) => (
+                  <div key={name} className="rounded-xl bg-slate-50 p-2">
+                    <label className="flex min-h-12 items-start gap-2 px-1 py-2 text-sm"><input type="checkbox" name={name} defaultChecked={on} disabled={!canEdit} className="mt-1" /><span>{hint}</span></label>
+                    <Explain item={more} />
+                  </div>
                 ))}
               </div>
-            </label>
-            <label className="block lg:col-span-3">
-              <span className="field-label">Nền đơn giá</span>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                {([["", "Theo cài đặt"], ["P1_ONLY", "P1"], ["P1_PLUS_P3", "P1+P3"], ["FULL_GROSS", "Gross"], ["CUSTOM_FIXED", "Khoán"]] as const).map(([id, label]) => (
-                  <label key={id || "setup"} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm"><input type="radio" name="ot_base" value={id} defaultChecked={(person.otBase || "") === id} disabled={!canEdit} />{label}</label>
+            </section>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <h4 className="text-sm font-bold uppercase tracking-wide text-slate-800">Làm thêm giờ</h4>
+              <p className="mb-2 text-xs text-slate-600">Không có thỏa thuận riêng thì để Theo cài đặt ở cả hai dòng. Thử việc và thời vụ luôn tính đơn giá từ lương thử việc hoặc đơn giá ngày. Khối quản trị không tính làm thêm.</p>
+              <span className="field-label">Hệ số làm thêm</span>
+              <div className="mt-1 grid gap-2 lg:grid-cols-4">
+                {OT_POLICY_GUIDE.map((item) => (
+                  <label key={item.id || "setup"} className="flex min-h-12 items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm"><input type="radio" name="ot_policy" value={item.id} defaultChecked={(person.otPolicy || "") === item.id} disabled={!canEdit} className="mt-1" /><span><b className="block">{item.label}</b><span className="text-xs text-slate-600">{item.hint}</span></span></label>
                 ))}
               </div>
+              <Explain item={explain.ot_policy} />
+              <span className="field-label mt-3 block">Nền đơn giá giờ</span>
+              <div className="mt-1 grid gap-2 lg:grid-cols-5">
+                {OT_BASE_GUIDE.map((item) => (
+                  <label key={item.id || "setup"} className="flex min-h-12 items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm"><input type="radio" name="ot_base" value={item.id} defaultChecked={(person.otBase || "") === item.id} disabled={!canEdit} className="mt-1" /><span><b className="block">{item.label}</b><span className="text-xs text-slate-600">{item.hint}</span></span></label>
+                ))}
+              </div>
+              <Explain item={explain.ot_base} />
+            </section>
+            <label className="block rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <span className="field-label">Ngày hiệu lực</span>
+              <input name="effective_on" type="date" defaultValue={todayInHoChiMinh()} className={`${field} mt-1`} disabled={!canEdit} />
+              <span className="mt-1 block text-xs text-slate-600">Mức lương mới tính từ ngày này. Ngày trước vẫn giữ mức cũ. Tháng đổi mức giữa chừng chia theo số ngày. Sửa nhầm thì chọn lại đúng ngày cũ.</span>
             </label>
-            <input name="base_pay_show" type="number" min="0" defaultValue={person.basePay} placeholder="Lương cũ nếu chưa gắn 3P" className={field} disabled={!canEdit} onChange={(event) => {
-              const hidden = event.currentTarget.form?.elements.namedItem("base_pay") as HTMLInputElement | null;
-              if (hidden) hidden.value = event.currentTarget.value;
-            }} />
+            {draft.contractType ? null : (
+              <label className="block rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+                <span className="field-label">Lương cũ <span className="font-normal text-slate-500">({person.payKind === "ngay" ? "đ/ngày" : "đ/tháng"})</span></span>
+                <input name="base_pay_show" type="number" min="0" inputMode="numeric" defaultValue={person.basePay} className={`${field} mt-1`} disabled={!canEdit} onChange={(event) => {
+                  const hidden = event.currentTarget.form?.elements.namedItem("base_pay") as HTMLInputElement | null;
+                  if (hidden) hidden.value = event.currentTarget.value;
+                }} />
+                <span className="mt-1 block text-xs text-slate-600">Chỉ dùng khi chưa chọn loại hợp đồng. Nên chọn loại hợp đồng và điền nhóm ô phía trên để tính đủ phụ cấp, BHXH, thuế.</span>
+              </label>
+            )}
           </div>
           </Area>
           <Area title="GIẤY TỜ">
@@ -693,9 +825,29 @@ function PersonForm({ person, canEdit, canEditSafety, canSeeSafety, busy, setup,
   );
 }
 
-function PaySheet({ person, period, canRun, locked, busy, send }: { person: Person; period: string; canRun: boolean; locked: boolean; busy: boolean; send: (payload: Record<string, unknown>) => Promise<unknown> }) {
+function PaySheet({ person, period, canRun, locked, closed, busy, setup, send }: { person: Person; period: string; canRun: boolean; locked: boolean; closed: boolean; busy: boolean; setup: Setup; send: (payload: Record<string, unknown>) => Promise<unknown> }) {
   const prefix = "pay";
   const fixed = isFixedPay(person.khoi);
+  const hints = payMonthHints(setup);
+  const vnd = (value?: number) => `${money(value || 0)} đ`;
+  const parts: [string, string][] = person.contractType
+    ? ([
+        ["Lương theo công", person.base],
+        ["Ăn ca", person.mealPay],
+        ["Lưu động", person.fieldPay],
+        ["Điện thoại, trách nhiệm", person.phoneAllow],
+        ["P3 × K", person.p3Pay],
+        ["Làm thêm", person.overtime],
+        ["Thưởng", person.bonus],
+      ] as [string, number | undefined][]).filter(([, value]) => Number(value) > 0).map(([label, value]) => [label, vnd(value)])
+    : [["Lương theo công", vnd(person.base)], ["Làm thêm", vnd(person.overtime)], ["Thưởng", vnd(person.bonus)]];
+  const monthBox = (key: keyof typeof hints, label: string, id: string, value: number, step = "1") => (
+    <label className="block rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
+      <span className="field-label">{label}</span>
+      <input id={`${prefix}-${id}-${person.id}`} className={`${field} mt-1`} type="number" min="0" step={step} inputMode="decimal" defaultValue={value} disabled={!canRun || locked} />
+      <span className="mt-1 block text-xs text-slate-600">{hints[key]}</span>
+    </label>
+  );
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">{person.role || "Chưa ghi việc"} · {khoiLabel(person.khoi)}</p>
@@ -706,10 +858,12 @@ function PaySheet({ person, period, canRun, locked, busy, send }: { person: Pers
             <tbody>
               {[
                 ["Công", fixed ? "Lương cố định" : String(person.dayUnits)],
-                ["Gross", `${money(person.gross || person.base)} đ`],
-                ["BHXH", `${money(person.bhxhWorker || 0)} đ`],
-                ["Thuế", `${money(person.tax || 0)} đ`],
-                ["Thực lĩnh", `${money(person.net)} đ`],
+                ...parts,
+                ["Gross · tổng thu nhập", vnd(person.gross || person.base)],
+                ["BHXH người lao động", vnd(person.bhxhWorker)],
+                ["Thuế thu nhập", vnd(person.tax)],
+                ["Tạm ứng và trừ", vnd((person.advance || 0) + (person.deduction || 0))],
+                ["Thực lĩnh", closed ? vnd(person.net) : "Chốt công tháng để ra thực lĩnh"],
               ].map(([label, value], at) => (
                 <tr key={label} className={`border-b border-slate-200 ${at % 2 ? "bg-slate-50" : "bg-white"}`}>
                   <td className="px-3 py-2 font-semibold text-slate-700" data-label="Chỉ số">{label}</td>
@@ -723,17 +877,18 @@ function PaySheet({ person, period, canRun, locked, busy, send }: { person: Pers
         {fixed ? <p className="text-sm text-slate-600">Khối quản trị nhận đủ lương tháng. Chỉ sửa thưởng, tạm ứng hoặc khấu trừ khi cần.</p> : null}
       </Area>
       <Area title="ĐIỀU CHỈNH THÁNG">
+      <p className="text-xs text-slate-600">Chỉ sửa số của riêng tháng {period}. Mức lương hằng tháng sửa ở Hồ sơ. Sửa xong bấm Lưu tháng, bảng phía trên tự tính lại.</p>
       <div className="grid gap-2 lg:grid-cols-3">
         {fixed ? null : (
           <>
-            <label className="text-sm text-slate-500">Phép<input id={`${prefix}-leave-${person.id}`} className={field} type="number" defaultValue={person.paidLeaveDays || 0} disabled={!canRun || locked} /></label>
-            <label className="text-sm text-slate-500">Hiện trường<input id={`${prefix}-field-${person.id}`} className={field} type="number" defaultValue={person.fieldDays || 0} disabled={!canRun || locked} /></label>
-            <label className="text-sm text-slate-500">K<input id={`${prefix}-k-${person.id}`} className={field} type="number" step="0.1" defaultValue={person.kpiK || 1} disabled={!canRun || locked} /></label>
+            {monthBox("leave", "Phép có lương (ngày)", "leave", person.paidLeaveDays || 0, "0.5")}
+            {monthBox("field", "Ngày hiện trường (ngày)", "field", person.fieldDays || 0, "0.5")}
+            {monthBox("k", "Hệ số K", "k", person.kpiK ?? 1, "0.1")}
           </>
         )}
-        <label className="text-sm text-slate-500">Tạm ứng<input id={`${prefix}-adv-${person.id}`} className={field} type="number" defaultValue={person.advance || 0} disabled={!canRun || locked} /></label>
-        <label className="text-sm text-slate-500">Thưởng<input id={`${prefix}-bonus-${person.id}`} className={field} type="number" defaultValue={person.bonus || 0} disabled={!canRun || locked} /></label>
-        <label className="text-sm text-slate-500">Trừ<input id={`${prefix}-deduct-${person.id}`} className={field} type="number" defaultValue={person.deduction || 0} disabled={!canRun || locked} /></label>
+        {monthBox("advance", "Tạm ứng (đ)", "adv", person.advance || 0)}
+        {monthBox("bonus", "Thưởng (đ)", "bonus", person.bonus || 0)}
+        {monthBox("deduct", "Trừ khác (đ)", "deduct", person.deduction || 0)}
       </div>
       <button type="button" className="btn btn-primary min-h-11" disabled={busy || !canRun || locked} onClick={() => void (async () => {
         if (!(await askConfirm("Lưu tháng người này?"))) return;
@@ -754,7 +909,7 @@ function PaySheet({ person, period, canRun, locked, busy, send }: { person: Pers
   );
 }
 
-function PersonTable({ rows, pay, onOpen }: { rows: Person[]; pay: boolean; onOpen: (id: string) => void }) {
+function PersonTable({ rows, pay, closed, onOpen }: { rows: Person[]; pay: boolean; closed: boolean; onOpen: (id: string) => void }) {
   return (
     <div className="phone-table overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -772,7 +927,7 @@ function PersonTable({ rows, pay, onOpen }: { rows: Person[]; pay: boolean; onOp
               <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.name}{pay && row.missing ? " · thiếu hồ sơ" : ""}</td>
               <td className="px-3 py-2 text-slate-600" data-label="Việc">{row.role || "Chưa ghi việc"}</td>
               <td className="px-3 py-2" data-label={pay ? "Công" : "Điện thoại"}>{pay ? (isFixedPay(row.khoi) ? "Lương cố định" : row.dayUnits) : (row.phone || "—")}</td>
-              <td className="px-3 py-2 font-semibold text-[#9A3412]" data-label={pay ? "Thực lĩnh" : "Mở"}>{pay ? `${money(row.net)} đ` : "Mở"}</td>
+              <td className="px-3 py-2 font-semibold text-[#9A3412]" data-label={pay ? "Thực lĩnh" : "Mở"}>{pay ? (closed ? `${money(row.net)} đ` : "Chờ chốt công") : "Mở"}</td>
             </tr>
           ))}
         </tbody>

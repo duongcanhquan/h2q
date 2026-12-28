@@ -241,6 +241,8 @@ export function UserGuide() {
           <h3>Lương và hồ sơ</h3>
           <ol>
             <li>Nhân sự mở <b>Hồ Sơ Nhân Sự</b> để lưu mức lương, ngày sinh, người liên hệ và giấy an toàn. Ô <b>Cần xem</b> nhắc hồ sơ thiếu, giấy sắp hết hạn, sinh nhật trong 7 ngày, và ngày chốt lương từ ngày 25.</li>
+            <li>Điền lương: chọn <b>Khối</b> ở tab Việc, chọn <b>Loại hợp đồng</b> ở tab Hợp đồng, rồi ở tab Lương điền nhóm ô viền cam. Hộp <b>Cần điền để tính đúng</b> báo ô còn thiếu. BHXH, Cam kết 08, Lưu động, Nền đơn giá và các mục khó khác có nút <b>Giải thích</b> kèm ví dụ.</li>
+            <li>Trong lương tháng, ô Phép và Hiện trường tự điền. Đã bấm <b>Lưu tháng</b> thì giữ số đã lưu, đơn nghỉ duyệt sau phải cộng tay. Hệ số K = 0 là không có P3.</li>
             <li>Tab <b>Chấm công tháng</b> xem tổng kết theo khối, duyệt yêu cầu, ghi nghỉ bù, rồi bấm <b>Chốt tháng</b>. Tab <b>Tính lương tháng</b> chỉ tính sau khi công đã chốt.</li>
             <li>Kế toán mở <b>Tiền</b>, tab <b>Tính lương tháng</b>. Kế toán không sửa giấy hiện trường.</li>
             <li>Admin hiện trường mở <b>Hồ sơ vào cổng</b>. Bấm <b>Lấy người và máy đang gắn</b> để điền danh sách. Chụp ảnh, tải ảnh hoặc tải file scan. Tab <b>Theo ngày</b> lấy hạng mục và người có mặt, rồi ghi xe trong ngày. Thiếu giấy không chặn chạy việc.</li>

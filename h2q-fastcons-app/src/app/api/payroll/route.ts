@@ -269,7 +269,7 @@ export async function GET(request: Request) {
       otWeekendHrs,
       otHolidayHrs,
       nightHrs,
-      kpiK: Number(monthIn?.kpi_k) || 1,
+      kpiK: monthIn?.kpi_k != null && Number.isFinite(Number(monthIn.kpi_k)) ? Number(monthIn.kpi_k) : 1,
       bonus: Number(monthIn?.bonus ?? extra?.bonus) || 0,
       advance: Number(monthIn?.advance) || 0,
       deduction: Number(monthIn?.deduction ?? extra?.deduction) || 0,
@@ -311,6 +311,8 @@ export async function GET(request: Request) {
       advance: month.advance,
       mealPay: slip3?.meal || 0,
       fieldPay: slip3?.field || 0,
+      phoneAllow: slip3?.phone || 0,
+      p3Pay: slip3?.p3 || 0,
       bhxhWorker: slip3?.bhxhWorker || 0,
       tax: slip3?.tax || 0,
       gross: slip3?.gross || slip.base,
@@ -354,7 +356,7 @@ export async function GET(request: Request) {
     canRun: canRunPayroll(access.role, access.duties),
     canLock: canLockPayroll(access.role, access.duties),
     canUnlock: access.role === "superadmin",
-    setup: { field1: setup.field1, field2: setup.field2, field3: setup.field3, probationDays: setup.probationDays },
+    setup: { field1: setup.field1, field2: setup.field2, field3: setup.field3, probationDays: setup.probationDays, standardDays: setup.standardDays, mealCap: setup.mealCap, bhxhFloor: setup.bhxhFloor, hoursPerDay: setup.hoursPerDay, bhxhWorker: setup.bhxhWorker, bhxhCompany: setup.bhxhCompany, selfDeduct: setup.selfDeduct, dependentDeduct: setup.dependentDeduct, fieldOnExtra: setup.fieldOnExtra },
     sql: setupRow.error && /pay_setup|schema cache|does not exist/i.test(setupRow.error.message) ? "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại." : "",
   });
 }
@@ -376,7 +378,7 @@ export async function POST(request: Request) {
       if ((locked.data as { locked?: boolean } | null)?.locked) return jsonError("Kỳ lương đã chốt.", 400);
       const paidLeave = Number(body.paid_leave_days);
       const fieldDays = body.field_days === "" || body.field_days == null ? null : Number(body.field_days);
-      const kpi = Number(body.kpi_k);
+      const kpi = body.kpi_k === "" || body.kpi_k == null ? 1 : Number(body.kpi_k);
       const bonus = Math.round(Number(body.bonus) || 0);
       const advance = Math.round(Number(body.advance) || 0);
       const deduction = Math.round(Number(body.deduction) || 0);
@@ -388,7 +390,7 @@ export async function POST(request: Request) {
         period,
         paid_leave_days: paidLeave,
         field_days: fieldDays,
-        kpi_k: kpi || 1,
+        kpi_k: kpi,
         bonus,
         advance,
         deduction,

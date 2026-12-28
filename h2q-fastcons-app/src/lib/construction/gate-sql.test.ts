@@ -137,6 +137,25 @@ test("file đơn nghỉ tạo bảng, khóa quyền, chặn tháng đã chốt",
   assert.equal(run.slice(run.indexOf("create table")), text.slice(text.indexOf("create table")));
 });
 
+test("file quyền đọc lương mở đủ bảng cho tính lương, chốt lương và kế toán", () => {
+  const text = sql("20261228150000_payroll_read.sql");
+  assert.match(text, /create or replace function public\.can_read_payroll\(\)/);
+  for (const duty of ["nhan_su", "ke_toan", "ke_toan_truong", "tinh_luong", "chot_luong"]) {
+    assert.match(text, new RegExp(`has_duty\\('${duty}'\\)`));
+  }
+  for (const table of ["workers", "pay_terms", "pay_adjustments", "pay_posts", "attendance", "pay_month_inputs", "staff_claims", "comp_rest", "leave_requests"]) {
+    assert.match(text, new RegExp(`on public\\.${table} for select`), `thiếu quyền đọc ${table}`);
+  }
+  assert.equal(text.match(/for (all|insert|update|delete)/g)?.length, 1, "chỉ mở thêm quyền ghi kỳ lương");
+  const runs = text.slice(text.indexOf("create policy pay_runs_write"));
+  assert.match(runs, /on public\.pay_runs for all/);
+  for (const duty of ["tinh_luong", "chot_luong", "nhan_su", "ke_toan_truong"]) assert.match(runs, new RegExp(`has_duty\\('${duty}'\\)`));
+  assert.match(runs, /with check[\s\S]*locked = false/, "nhân sự và kế toán trưởng không được tự khóa kỳ");
+  const run = sql("20261228151000_run_payroll_read.sql");
+  assert.match(run, /Dán toàn bộ file này/);
+  assert.equal(run.slice(run.indexOf("create or replace")), text.slice(text.indexOf("create or replace")));
+});
+
 test("file sửa hệ thống mới thêm cột kind trước khi cập nhật loại giấy", () => {
   const text = sql("20261220170000_fix_new_systems.sql");
   const addAt = text.indexOf("add column if not exists kind");
