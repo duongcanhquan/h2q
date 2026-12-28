@@ -6,6 +6,7 @@ import { creditUnits, monthEnd, staffMonthSummary } from "@/lib/construction/mon
 import { leaveSplit, type LeaveRow } from "@/lib/construction/leave";
 import { staffDayFromPunches } from "@/lib/construction/staff-clock";
 import { loadPaySetup } from "@/lib/data/pay";
+import { khoiByWorker } from "@/lib/data/khoi-read";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
 import { khoiLabel, resolveKhoi } from "@/lib/construction/khoi";
 
@@ -20,9 +21,9 @@ export async function GET(request: Request) {
   if (!PERIOD.test(period)) return jsonError("Chọn tháng.", 400);
   const from = `${period}-01`;
   const to = monthEnd(period);
-  const [workers, terms, punches, claims, rests, holidays, stamps, leaves] = await Promise.all([
+  const [workers, khoiOf, punches, claims, rests, holidays, stamps, leaves] = await Promise.all([
     readPages((start, end) => gate.supabase.from("workers").select("id, full_name, kind, profile_id").range(start, end)),
-    readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
+    khoiByWorker(gate.supabase),
     readPages((start, end) => gate.supabase.from("staff_punches").select("worker_id, work_date, kind, clock_hm, review_status").gte("work_date", from).lte("work_date", to).range(start, end)),
     readPages((start, end) => gate.supabase.from("staff_claims").select("worker_id, work_date, kind, note, hours, status, time_from, time_to, project_id").gte("work_date", from).lte("work_date", to).range(start, end)),
     readPages((start, end) => gate.supabase.from("comp_rest").select("worker_id, sunday_date").gte("sunday_date", from).lte("sunday_date", to).range(start, end)),
@@ -33,7 +34,6 @@ export async function GET(request: Request) {
   if (punches.error) return jsonError(punches.error.message, 400);
   const setup = await loadPaySetup(gate.supabase);
   const marks = marksFromSetup(setup);
-  const khoiOf = new Map(((terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
   const people = ((workers.data || []) as { id: string; full_name: string; kind?: string | null; profile_id: string | null }[])
     .filter((row) => row.kind !== "nhan_cong" || row.profile_id)
     .map((row) => ({ id: row.id, name: row.full_name, khoi: resolveKhoi({ khoi: khoiOf.get(row.id), kind: row.kind, profileId: row.profile_id }) }));

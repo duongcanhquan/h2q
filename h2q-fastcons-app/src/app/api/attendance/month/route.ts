@@ -8,6 +8,7 @@ import { foldSearch, mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, readPages, requireUser } from "@/lib/data/field";
 import { loadAccess, requirePeopleDesk } from "@/lib/data/people";
 import { loadPaySetup } from "@/lib/data/pay";
+import { khoiByWorker, khoiOfWorker } from "@/lib/data/khoi-read";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
 import { isKhoi, resolveKhoi } from "@/lib/construction/khoi";
 
@@ -34,13 +35,13 @@ export async function GET(request: Request) {
   try {
     const from = `${period}-01`;
     const to = monthEnd(period);
-    const [punches, stamps, workers, projects, closed, terms, claims, rests, holidays, setup, leaves] = await Promise.all([
+    const [punches, stamps, workers, projects, closed, khoiOf, claims, rests, holidays, setup, leaves] = await Promise.all([
       readPages((start, end) => gate.supabase.from("staff_punches").select("id, worker_id, project_id, customer_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }).range(start, end)),
       readPages((start, end) => gate.supabase.from("attendance").select("id, worker_id, project_id, work_date, status, start_time, end_time, review_status, source, shift_kind, note, admin_edit").gte("work_date", from).lte("work_date", to).range(start, end)),
       readPages((start, end) => gate.supabase.from("workers").select("id, full_name, role_title, kind, profile_id").range(start, end)),
       gate.supabase.from("projects").select("id, code, name, customer, customer_id, geofence"),
       gate.supabase.from("attendance_closes").select("period, closed_at").eq("period", period).maybeSingle(),
-      readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
+      khoiByWorker(gate.supabase),
       readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note, photo_1, photo_2").gte("work_date", from).lte("work_date", to).range(start, end)),
       gate.supabase.from("comp_rest").select("worker_id, rest_date, sunday_date").gte("sunday_date", from).lte("sunday_date", to),
       gate.supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
@@ -50,7 +51,6 @@ export async function GET(request: Request) {
     const claimPack = claims.error && /photo_1|photo_2/i.test(claims.error.message)
       ? await readPages((start, end) => gate.supabase.from("staff_claims").select("id, worker_id, work_date, kind, project_id, note, time_from, time_to, hours, status, review_note").gte("work_date", from).lte("work_date", to).range(start, end))
       : claims;
-    const khoiOf = new Map(((terms.error ? [] : terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
     const marks = marksFromSetup(setup);
     const punchNoted = punches.error && /customer_id|note|schema cache|column/i.test(punches.error.message)
       ? await gate.supabase.from("staff_punches").select("id, worker_id, project_id, work_date, kind, clock_hm, review_status, note").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false })
@@ -433,8 +433,7 @@ async function resyncStaffDay(supabase: Db, workerId: string, _projectId: string
   if (listed.error) throw new Error(listed.error.message);
   const locked = await supabase.from("attendance").select("id, admin_edit").eq("worker_id", workerId).eq("work_date", workDate).eq("shift_kind", "ca").limit(5);
   if (((locked.data || []) as { admin_edit?: boolean }[]).some((row) => row.admin_edit)) return;
-  const terms = await supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle();
-  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+  const khoi = await khoiOfWorker(supabase, workerId);
   const marks = marksFromSetup(await loadPaySetup(supabase));
   const day = staffDayFromPunches(((listed.data || []) as { kind: string; clock_hm: string; review_status: string }[]).map((row) => ({
     kind: row.kind as "vao",
@@ -514,12 +513,11 @@ async function closeMonth(body: Record<string, unknown>) {
   if (!PERIOD.test(period)) return jsonError("Chọn tháng.", 400);
   const pending = await gate.supabase.from("staff_claims").select("id").eq("status", "cho").gte("work_date", `${period}-01`).lte("work_date", monthEnd(period));
   if (!pending.error && (pending.data || []).length) return jsonError("Còn yêu cầu chờ duyệt. Không chốt tháng.", 400);
-  const [terms, workers] = await Promise.all([
-    gate.supabase.from("pay_terms").select("worker_id, khoi"),
+  const [khoiOf, workers] = await Promise.all([
+    khoiByWorker(gate.supabase),
     gate.supabase.from("workers").select("id, profile_id, kind"),
   ]);
-  if (!terms.error && !workers.error) {
-    const khoiOf = new Map(((terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""]));
+  if (!workers.error) {
     const missing = ((workers.data || []) as { id: string; profile_id: string | null; kind?: string | null }[])
       .filter((row) => row.profile_id && row.kind !== "nhan_cong" && !isKhoi(khoiOf.get(row.id)));
     if (missing.length) return jsonError("Còn người chưa chọn khối. Không chốt tháng.", 400);

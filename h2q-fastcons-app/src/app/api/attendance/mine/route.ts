@@ -8,6 +8,7 @@ import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field"
 import { assignedIds, loadAccess, seesProject } from "@/lib/data/people";
 import { loadPaySetup, loadShiftMarks } from "@/lib/data/pay";
 import { marksFromSetup } from "@/lib/construction/pay-setup";
+import { khoiOfWorker } from "@/lib/data/khoi-read";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -90,9 +91,9 @@ export async function GET(request: Request) {
         sql: "Chưa gắn được hồ sơ nhân viên. Nhờ nhân sự gắn tài khoản với hồ sơ.",
       });
     }
-    const [punches, terms, setup, closed] = await Promise.all([
+    const [punches, khoi, setup, closed] = await Promise.all([
       gpsWriter(gate.supabase).from("staff_punches").select("id, kind, clock_hm, review_status, work_date, project_id, customer_id, note").eq("worker_id", worker.id).eq("work_date", today).order("punched_at"),
-      gate.supabase.from("pay_terms").select("khoi").eq("worker_id", worker.id).maybeSingle(),
+      khoiOfWorker(gate.supabase, worker.id),
       loadPaySetup(gate.supabase),
       monthClosed(gate.supabase, today.slice(0, 7)),
     ]);
@@ -107,7 +108,6 @@ export async function GET(request: Request) {
     }
     if (punchPlain.error) return jsonError(punchPlain.error.message, 400);
     const rows = (punchPlain.data || []) as { id: string; kind: string; clock_hm: string; review_status: string; work_date: string; project_id: string; customer_id?: string | null; note?: string | null }[];
-    const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
     const marks = marksFromSetup(setup);
     const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: today, khoi, marks });
     return NextResponse.json({
@@ -253,8 +253,7 @@ async function syncAttendance(supabase: Db, userId: string, workerId: string, pr
     : listed;
   if (punchRows.error) throw new Error(punchRows.error.message);
   const punches = (punchRows.data || []) as { kind: string; clock_hm: string; review_status: string; note?: string | null }[];
-  const terms = await supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle();
-  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+  const khoi = await khoiOfWorker(supabase, workerId);
   const marks = await loadShiftMarks(supabase);
   const day = staffDayFromPunches(punches.map((row) => ({
     kind: row.kind as "vao",
@@ -341,10 +340,10 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
   const from = `${period}-01`;
   const to = monthEnd(period);
   const db = gpsWriter(supabase);
-  const [punches, stamps, terms, marks] = await Promise.all([
+  const [punches, stamps, khoi, marks] = await Promise.all([
     db.from("staff_punches").select("kind, clock_hm, review_status, work_date, project_id, note").eq("worker_id", workerId).gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }),
     db.from("attendance").select("work_date, project_id, status, start_time, end_time, note, admin_edit, shift_kind, source").eq("worker_id", workerId).gte("work_date", from).lte("work_date", to),
-    db.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle(),
+    khoiOfWorker(supabase, workerId),
     loadShiftMarks(supabase),
   ]);
   const punchRows = punches.error && /note|schema cache|column/i.test(punches.error.message)
@@ -358,7 +357,6 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
     const key = String(row.work_date).slice(0, 10);
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
-  const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
   return [...grouped.entries()].map(([workDate, rows]) => {
     const projectId = rows[0]?.project_id || "";
     const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: workDate, khoi, marks });
@@ -382,9 +380,9 @@ async function leaveDaysOf(supabase: Db, workerId: string, period: string) {
   if (!/^\d{4}-\d{2}$/.test(period)) return new Map<string, LeaveDay>();
   const from = `${period}-01`;
   const to = monthEnd(period);
-  const [listed, terms, holidays, marks] = await Promise.all([
+  const [listed, khoi, holidays, marks] = await Promise.all([
     supabase.from("leave_requests").select("id, worker_id, date_from, date_to, part, reason, note, status").eq("worker_id", workerId).eq("status", "nhan").lte("date_from", to).gte("date_to", from),
-    supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle(),
+    khoiOfWorker(supabase, workerId),
     supabase.from("pay_holidays").select("holiday_on").gte("holiday_on", from).lte("holiday_on", to),
     loadShiftMarks(supabase),
   ]);
@@ -393,7 +391,7 @@ async function leaveDaysOf(supabase: Db, workerId: string, period: string) {
   return leaveSplit(rows, {
     from,
     to,
-    khoi: terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || ""),
+    khoi,
     holidays: ((holidays.error ? [] : holidays.data || []) as { holiday_on: string }[]).map((row) => String(row.holiday_on).slice(0, 10)),
     saturdayHalf: marks.officeSaturdayHalf !== false,
   }).byDate;

@@ -5,6 +5,7 @@ import { canReviewAttendance } from "@/lib/construction/duties";
 import { claimHours, monthEnd } from "@/lib/construction/month-staff";
 import { claimPhotoOk, claimPhotoUrls, pastClaimDay } from "@/lib/construction/claim-photo";
 import { loadShiftMarks } from "@/lib/data/pay";
+import { khoiOfWorker } from "@/lib/data/khoi-read";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 
 export const runtime = "nodejs";
@@ -94,8 +95,7 @@ export async function POST(request: Request) {
           return jsonError("Ngày này admin đã sửa. Xác nhận sửa nếu vẫn muốn đè.", 400);
         }
         const { shiftCredit } = await import("@/lib/construction/staff-clock");
-        const terms = await gate.supabase.from("pay_terms").select("khoi").eq("worker_id", claim.worker_id).maybeSingle();
-        const khoi = terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || "");
+        const khoi = await khoiOfWorker(gate.supabase, claim.worker_id);
         const marks = await loadShiftMarks(gate.supabase);
         const statusDay = shiftCredit({ start, end, date: String(claim.work_date).slice(0, 10), khoi, marks });
         const dayPatch = {

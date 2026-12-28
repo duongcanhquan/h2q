@@ -5,6 +5,7 @@ import { canReviewAttendance } from "@/lib/construction/duties";
 import { addDays, checkLeaveInput, leaveMonths, leaveOverlaps, leaveTotal, type LeaveRow } from "@/lib/construction/leave";
 import { weekdayOf } from "@/lib/construction/staff-clock";
 import { loadShiftMarks } from "@/lib/data/pay";
+import { khoiByWorker, khoiOfWorker } from "@/lib/data/khoi-read";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
 
 export const runtime = "nodejs";
@@ -65,12 +66,12 @@ async function saturdayHalfOf(supabase: Db) {
 }
 
 async function dayOptsOf(supabase: Db, workerId: string, from: string, to: string) {
-  const [terms, holidays, saturdayHalf] = await Promise.all([
-    supabase.from("pay_terms").select("khoi").eq("worker_id", workerId).maybeSingle(),
+  const [khoi, holidays, saturdayHalf] = await Promise.all([
+    khoiOfWorker(supabase, workerId),
     holidaysBetween(supabase, from, to),
     saturdayHalfOf(supabase),
   ]);
-  return { khoi: terms.error ? "" : String((terms.data as { khoi?: string | null } | null)?.khoi || ""), holidays, saturdayHalf };
+  return { khoi, holidays, saturdayHalf };
 }
 
 async function sundayMonthClosed(supabase: Db, sunday: string) {
@@ -113,11 +114,11 @@ export async function GET(request: Request) {
     }
     const from = DAY.test(url.searchParams.get("from") || "") ? String(url.searchParams.get("from")) : addDays(today, -31);
     const to = DAY.test(url.searchParams.get("to") || "") ? String(url.searchParams.get("to")) : addDays(today, 31);
-    const [ranged, pending, workers, terms, holidays, saturdayHalf] = await Promise.all([
+    const [ranged, pending, workers, khoiOf, holidays, saturdayHalf] = await Promise.all([
       readPages((start, end) => gate.supabase.from("leave_requests").select(COLS).lte("date_from", to).gte("date_to", from).order("date_from").range(start, end)),
       readPages((start, end) => gate.supabase.from("leave_requests").select(COLS).eq("status", "cho").order("date_from").range(start, end)),
       readPages((start, end) => gate.supabase.from("workers").select("id, full_name, kind, profile_id").order("full_name").range(start, end)),
-      readPages((start, end) => gate.supabase.from("pay_terms").select("worker_id, khoi").range(start, end)),
+      khoiByWorker(gate.supabase),
       holidaysBetween(gate.supabase, from, addDays(to, 365)),
       saturdayHalfOf(gate.supabase),
     ]);
@@ -131,7 +132,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       requests: [...merged.values()].map((row) => ({ ...row, worker_name: names.get(row.worker_id) || "Nhân viên" })),
       people: workerRows.filter((row) => row.profile_id || row.kind !== "nhan_cong").map((row) => ({ id: row.id, name: row.full_name })),
-      khoiOf: Object.fromEntries(((terms.error ? [] : terms.data || []) as { worker_id: string; khoi?: string | null }[]).map((row) => [row.worker_id, row.khoi || ""])),
+      khoiOf: Object.fromEntries(khoiOf),
       holidays,
       saturdayHalf,
       canReview: true,

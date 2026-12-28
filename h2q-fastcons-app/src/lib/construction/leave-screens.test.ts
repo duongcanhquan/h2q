@@ -89,6 +89,24 @@ test("tháng, Excel và lương đọc đơn nghỉ đã nhận", () => {
   assert.match(board, /Nghỉ mà có chấm/);
 });
 
+test("chấm công đọc khối qua hàm dùng chung, không bị RLS lương che với nhân viên và người duyệt công", () => {
+  const helper = read("lib/data/khoi-read.ts");
+  assert.match(helper, /createSupabaseAdmin/);
+  assert.match(helper, /select\("khoi"\)/);
+  assert.match(helper, /select\("worker_id, khoi"\)/);
+  for (const path of [
+    "app/api/attendance/leave/route.ts",
+    "app/api/attendance/mine/route.ts",
+    "app/api/attendance/month/route.ts",
+    "app/api/attendance/month/xlsx/route.ts",
+    "app/api/attendance/claims/route.ts",
+  ]) {
+    const text = read(path);
+    assert.equal(/from\("pay_terms"\)\.select\("(worker_id, )?khoi"\)/.test(text), false, `${path} còn tự đọc khối`);
+    assert.match(text, /khoi-read/, `${path} chưa dùng hàm đọc khối`);
+  }
+});
+
 test("hướng dẫn có mục xin nghỉ", () => {
   const guide = read("components/guide/UserGuide.tsx");
   assert.match(guide, /Xin nghỉ/);
