@@ -35,7 +35,9 @@ type Row = {
 };
 type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean; paidLeave?: number; unpaidLeave?: number };
 type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; photo_1?: string | null; photo_2?: string | null };
+export type GpsFailRow = { id: string; worker_name: string; work_date: string; kind: string; at: string; place: string; reason: string; device: string; later: string };
 type Pack = {
+  gpsFails?: GpsFailRow[];
   closed: boolean;
   canVeto: boolean;
   canEdit: boolean;
@@ -199,6 +201,7 @@ export function MonthClock() {
           <Stat label="Phủ quyết" value={pack.summary.vetoed} />
         </div>
       ) : null}
+      {pack?.seeGps && pack.gpsFails?.length ? <GpsFailList rows={pack.gpsFails} /> : null}
       <DeskTabs tabs={["Tổng hợp", "Nhân viên", "Công nhân", "Chờ duyệt"]}>
         <div className="space-y-3">
           <StaffSummaryTable rows={pack?.staffSummary || []} days={staffRows} seeGps={Boolean(pack?.seeGps)} />
@@ -219,6 +222,27 @@ export function MonthClock() {
         <ClaimTable claims={(pack?.claims || []).filter((row) => row.status === "cho")} names={new Map((pack?.staffSummary || []).map((row) => [row.id, row.name]))} busy={busy} closed={Boolean(pack?.closed)} onReview={reviewClaim} />
       </DeskTabs>
     </div>
+  );
+}
+
+export function GpsFailList({ rows }: { rows: GpsFailRow[] }) {
+  return (
+    <details className="group rounded-2xl bg-white ring-1 ring-amber-200">
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-amber-900">
+        <span>Lỗi vị trí khi chấm · {rows.length}</span>
+        <span className="shrink-0 text-xs text-[#9A3412] group-open:hidden">Xổ ra</span>
+        <span className="hidden shrink-0 text-xs text-[#9A3412] group-open:inline">Thu vào</span>
+      </summary>
+      <ul className="border-t border-slate-100">
+        {rows.map((row) => (
+          <li key={row.id} className="border-b border-slate-100 px-3 py-2 text-sm last:border-0">
+            <p className="font-semibold text-slate-950">{row.worker_name || "Nhân viên"} · {row.work_date} · {labelOf(row.kind)} {row.at}</p>
+            <p className="text-amber-900">{row.reason}{row.device ? ` · ${row.device}` : ""}{row.place ? ` · ${row.place}` : ""}</p>
+            <p className={row.later ? "text-emerald-800" : "text-slate-600"}>{row.later ? `Đã chấm lại được lúc ${row.later}` : "Chưa chấm lại được"}</p>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -317,15 +341,16 @@ function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]
         </thead>
         <tbody>
           {claims.map((row) => (
-            <tr key={row.id} className="border-b border-slate-100 align-top">
+            <tr key={`${row.id}|${row.time_from}|${row.time_to}`} className="border-b border-slate-100 align-top">
               <td className="px-3 py-2 font-semibold" data-label="Người">{names.get(row.worker_id) || "Nhân viên"}</td>
               <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{String(row.work_date).slice(0, 10)}</td>
               <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"}</td>
               <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
-              <td className="px-3 py-2" data-label="Giờ"><input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /></td>
+              <td className="px-3 py-2" data-label="Giờ">{row.kind === "lam_them" ? <input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /> : "—"}</td>
               <td className="px-3 py-2 text-slate-600" data-label="Nội dung">
                 <p>{row.note}</p>
+                {row.kind === "sua_ngay" && (!row.time_from || !row.time_to) ? <p className="mt-1 text-amber-800">Cần đủ giờ vào (Từ) và giờ ra (Đến) mới nhận được.</p> : null}
                 <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
               </td>
               <td className="px-3 py-2" data-label="Duyệt">

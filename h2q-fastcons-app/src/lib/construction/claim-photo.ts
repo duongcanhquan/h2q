@@ -2,6 +2,11 @@ export function pastClaimDay(workDate: string, today: string) {
   return workDate.slice(0, 10) < today.slice(0, 10);
 }
 
+export function claimPhotoDay(kind: string, workDate: string, today: string) {
+  if (kind === "sua_ngay") return workDate.slice(0, 10) <= today.slice(0, 10);
+  return pastClaimDay(workDate, today);
+}
+
 function decodeKey(value: string) {
   try {
     return decodeURIComponent(value);

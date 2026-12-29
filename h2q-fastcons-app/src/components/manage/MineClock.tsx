@@ -6,14 +6,16 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
-import { geoAlreadyAllowed } from "@/lib/geo/clock-geo";
-import { claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
+import { phoneScreen } from "@/lib/geo/clock-geo";
+import { backupLeaveClaim, clockFailClaim, todayBackup, gpsFailHelp, type GpsFail } from "@/lib/geo/clock-gate";
+import { claimPhotoDay, claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
+import { compressImageFile } from "@/lib/media/compress";
 import { LeaveMine } from "@/components/manage/LeaveMine";
 
 type Site = { id: string; name: string; project_id?: string; project_code?: string };
 type Punch = { id: string; kind: string; at: string; review: string; note?: string; project_id?: string; customer_id?: string };
 type MonthDay = { work_date: string; start: string; end: string; status: string; note: string; missing: boolean; project_id?: string; leave?: string };
-type Claim = { id: string; work_date: string; kind: string; note: string; status: string; hours: number; photo_1?: string | null; photo_2?: string | null };
+type Claim = { id: string; work_date: string; kind: string; note: string; status: string; hours: number; time_from?: string | null; time_to?: string | null; photo_1?: string | null; photo_2?: string | null };
 
 const LABELS: Record<string, string> = {
   vao: "Vào ca",
@@ -31,7 +33,8 @@ function statusLabel(status: string) {
 }
 
 export function MineClock() {
-  const { fix, loading: gpsLoading, error: gpsError, captureClock } = useGeolocation();
+  const { loading: gpsLoading, captureClock } = useGeolocation();
+  const [gpsFail, setGpsFail] = useState<{ reason: GpsFail; at: string; phone: boolean } | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [query, setQuery] = useState("");
@@ -76,11 +79,17 @@ export function MineClock() {
     return sites.filter((site) => foldSearch(site.name).includes(needle));
   }, [query, sites]);
   const choosing = picking || !picked;
+  const gpsHelp = gpsFail ? gpsFailHelp(gpsFail.reason, gpsFail.phone) : null;
+  // Hộp ngày chỉ mở ở màn Chấm khi gửi chấm bù.
+  const fromFail = pane === "cham" && Boolean(pickedDay);
   const askNote = main === "tan" && noteOffered(now, marks);
   const today = todayInHoChiMinh();
   const dayClaims = claims.filter((row) => String(row.work_date).slice(0, 10) === pickedDay?.work_date);
   const locked = pane === "thang" ? monthClosed : pane === "cham" ? closed : false;
   const otPending = todayOtPending(claims, today);
+  const backup = todayBackup(claims, today, done);
+  // Chừa một chỗ cho ảnh lúc tan ca khi báo giờ vào riêng.
+  const photoLimit = fromFail && (backup || (!done.includes("vao") && !fixTo)) ? 1 : 2;
   const otTaken = dayOtTaken(claims, today);
   const pastDay = pickedDay ? pastClaimDay(pickedDay.work_date, today) : false;
   const dayOtLocked = Boolean(pickedDay && dayOtTaken(claims, pickedDay.work_date));
@@ -161,18 +170,13 @@ export function MineClock() {
   useEffect(() => {
     const boot = window.setTimeout(() => {
       void load();
-      void geoAlreadyAllowed(navigator).then((ok) => {
-        if (ok) void captureClock();
-      }).catch(() => undefined);
     }, 0);
     const timer = window.setInterval(() => setNow(clockNowHoChiMinh()), 1_000);
     return () => {
       window.clearTimeout(boot);
       window.clearInterval(timer);
     };
-    // Boot once on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [captureClock]);
+  }, []);
 
   function choose(id: string) {
     setCustomerId(id);
@@ -192,6 +196,7 @@ export function MineClock() {
       return;
     }
     setMessage("");
+    setGpsFail(null);
     setPendingKind(kind);
   }
 
@@ -207,7 +212,20 @@ export function MineClock() {
     }
     setBusy(true);
     try {
+      const phone = phoneScreen();
+      const device = phone ? "dien_thoai" : "may_tinh";
       const fresh = await captureClock();
+      if (!fresh.ok) {
+        setGpsFail((old) => ({ reason: fresh.reason, at: old?.at || clockNowHoChiMinh(), phone }));
+        void fetch("/api/attendance/mine", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind, customer_id: customerId, project_code: picked?.project_code || "", gps_fail: fresh.reason, device }),
+        }).catch(() => undefined);
+        return;
+      }
+      setGpsFail(null);
       const response = await fetch("/api/attendance/mine", {
         method: "POST",
         credentials: "include",
@@ -217,9 +235,10 @@ export function MineClock() {
           customer_id: customerId,
           project_code: picked?.project_code || "",
           note: kind === "tan" ? note.trim() : "",
-          lat: fresh?.lat ?? fix?.lat,
-          lng: fresh?.lng ?? fix?.lng,
-          accuracy: fresh?.accuracy ?? fix?.accuracy,
+          lat: fresh.lat,
+          lng: fresh.lng,
+          accuracy: fresh.accuracy,
+          device,
         }),
       });
       const body = await response.json();
@@ -258,15 +277,34 @@ export function MineClock() {
     setClaimPhotos([]);
   }
 
-  async function addClaimPhotos(files: FileList | null) {
+  function askClockBackup(kind: string) {
+    if (!gpsFail) return;
+    const started = punches.find((row) => row.kind === "vao")?.at || "";
+    const draft = clockFailClaim({ kind: backup ? "tan" : kind, at: gpsFail.at, reason: gpsFail.reason, started: started || backup?.from || "" });
+    openBackup(started, punches.find((row) => row.kind === "vao")?.project_id || "", { ...draft, note: kind === "tan" && note.trim() ? `${draft.note} ${note.trim()}` : draft.note });
+  }
+
+  function openBackup(started: string, projectId: string, draft: { note: string; from: string; to: string }) {
+    openDay({ work_date: today, start: started, end: "", status: started ? "Chưa tan ca" : "Chưa chấm", note: "", missing: false, project_id: projectId || picked?.project_id || "" });
+    setMessage("");
+    setPeriod(today.slice(0, 7));
+    setMonthClosed(closed);
+    setClaimMode("sua_ngay");
+    setFixNote(draft.note);
+    setFixFrom(draft.from);
+    setFixTo(draft.to);
+  }
+
+  async function addClaimPhotos(files: FileList | null, limit = 2) {
     if (!files?.length) return;
     setBusy(true);
+    const picked = Array.from(files);
     const next = [...claimPhotos];
     try {
-      for (const file of Array.from(files)) {
-        if (next.length >= 2) break;
+      for (const file of picked) {
+        if (next.length >= limit) break;
         const data = new FormData();
-        data.append("file", file);
+        data.append("file", await compressImageFile(file));
         const response = await fetch("/api/attendance/claim-photo", { method: "POST", credentials: "include", body: data });
         const body = await response.json();
         if (!response.ok) {
@@ -297,7 +335,7 @@ export function MineClock() {
       void load(true);
       return;
     }
-    const photos = pastClaimDay(workDate, today) ? claimPhotos : [];
+    const photos = claimPhotoDay(kind, workDate, today) ? claimPhotos : [];
     setBusy(true);
     try {
       const response = await fetch("/api/attendance/claims", {
@@ -318,6 +356,7 @@ export function MineClock() {
           work_date: workDate,
           project_id: projectId,
           note: fixNote,
+          leave_report: fromFail && Boolean(backup),
           time_from: fixFrom,
           time_to: fixTo,
           photo_1: photos[0] || "",
@@ -330,6 +369,10 @@ export function MineClock() {
         return;
       }
       setClaimNote("");
+      if (fromFail) {
+        setPendingKind("");
+        setGpsFail(null);
+      }
       setFixNote("");
       setClaimMode("");
       setClaimPhotos([]);
@@ -338,6 +381,7 @@ export function MineClock() {
       setMessage("Đã gửi yêu cầu.");
       invalidateAfterMutation("/api/attendance/claims");
       await load(true);
+      if (fromFail) setMessage("Đã gửi yêu cầu. Chờ người duyệt công xử lý.");
       if (pane === "thang") await loadMonth(period);
     } catch {
       setMessage("Không gửi được yêu cầu.");
@@ -386,7 +430,6 @@ export function MineClock() {
                 <span className="text-lg font-semibold text-[#9A3412]">Đổi địa điểm</span>
               </button>
             )}
-            {gpsError ? <p className="text-lg text-amber-800">{gpsError}</p> : null}
             <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p>
             {!choosing ? (
               <>
@@ -398,13 +441,47 @@ export function MineClock() {
                 ) : null}
                 {pendingKind ? (
                   <div className="space-y-3 rounded-2xl bg-[#FFF7ED] px-4 py-4 ring-1 ring-orange-200">
-                    <p className="text-2xl font-semibold text-slate-950">{clockCheer(pendingKind, fullName, now)}</p>
+                    {gpsHelp ? (
+                      <div role="alert" className="space-y-2 rounded-2xl bg-amber-50 px-3 py-3 text-base text-amber-900 ring-1 ring-amber-300">
+                        <p className="text-lg font-semibold">Chưa ghi công. {gpsHelp.title}</p>
+                        <ol className="list-decimal space-y-1 pl-5">
+                          {gpsHelp.steps.map((step) => <li key={step}>{step}</li>)}
+                        </ol>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-2xl font-semibold text-slate-950">{clockCheer(pendingKind, fullName, now)}</p>
+                        <p className="text-base text-slate-700">Cần có vị trí để chấm công. Máy hỏi thì bấm Cho phép.</p>
+                        {backup ? <p className="text-base text-amber-900">Máy sẽ ghi giờ vào là {now}. Muốn giữ giờ {backup.from} đã báo thì phải chờ người duyệt chấp nhận.</p> : null}
+                      </>
+                    )}
                     <button type="button" disabled={busy || closed} onClick={() => void punch(pendingKind)} className="btn btn-primary min-h-20 w-full text-2xl">
-                      {busy ? (gpsLoading ? "Đang lấy vị trí…" : "Đang chấm…") : "Xác nhận"}
+                      {busy ? (gpsLoading ? "Đang lấy vị trí…" : "Đang chấm…") : gpsHelp ? "Thử lại" : "Xác nhận"}
                     </button>
-                    <button type="button" disabled={busy} onClick={() => setPendingKind("")} className="btn btn-secondary min-h-16 w-full text-xl">
+                    {gpsHelp ? (
+                      <button type="button" disabled={busy || closed} onClick={() => askClockBackup(pendingKind)} className="btn btn-secondary min-h-16 w-full text-xl">
+                        Gửi yêu cầu chấm bù
+                      </button>
+                    ) : null}
+                    <button type="button" disabled={busy} onClick={() => { setGpsFail(null); setPendingKind(""); }} className="btn btn-secondary min-h-16 w-full text-xl">
                       Quay lại
                     </button>
+                  </div>
+                ) : backup ? (
+                  <div className="space-y-3 rounded-2xl bg-[#FFF7ED] px-4 py-4 ring-1 ring-orange-200">
+                    <p className="text-xl font-semibold text-slate-950">Yêu cầu chấm bù hôm nay: {backup.approved ? "Đã nhận" : "Chờ duyệt"}</p>
+                    <p className="text-lg text-slate-800">Vào {backup.from}{backup.to ? ` · Ra ${backup.to}` : " · Chưa báo giờ ra"}</p>
+                    {backup.to ? null : (
+                      <>
+                        <button type="button" disabled={busy || closed} onClick={() => openBackup("", "", backupLeaveClaim(backup.from, clockNowHoChiMinh()))} className="btn btn-primary min-h-20 w-full text-2xl">
+                          Báo giờ tan ca
+                        </button>
+                        <p className="text-base text-slate-700">Bấm khi hết ca để gửi đủ giờ vào và giờ ra cho người duyệt.</p>
+                        <button type="button" disabled={busy || closed} onClick={() => askPunch("vao")} className="btn btn-secondary min-h-12 w-full text-base">
+                          Vẫn chấm vào ca lúc {now}
+                        </button>
+                      </>
+                    )}
                   </div>
                 ) : main ? (
                   <button type="button" disabled={busy || closed} onClick={() => askPunch(main)} className="btn btn-primary min-h-20 w-full text-2xl">
@@ -532,19 +609,22 @@ export function MineClock() {
               )) : null}
               {monthClosed ? <p className="text-sm text-slate-600">Tháng đã chốt. Chỉ xem.</p> : (
                 <>
+                  {fromFail ? null : <>
                   {!claimsReady ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Chưa tải được yêu cầu làm thêm.</p> : dayOtPending ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{pickedDay.work_date === today ? "Làm thêm hôm nay: Chờ duyệt" : "Ngày này đã gửi làm thêm. Đang chờ duyệt."}</p> : dayOtLocked ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{pickedDay.work_date === today ? "Làm thêm hôm nay: Đã nhận" : "Ngày này đã nhận làm thêm."}</p> : null}
                   <div className="clock-tabs">
                     <button type="button" className={claimMode === "sua_ngay" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("sua_ngay")}>Yêu cầu sửa đổi</button>
                     {!claimsReady || dayOtLocked ? null : <button type="button" className={claimMode === "lam_them" ? "clock-tab is-on" : "clock-tab"} onClick={() => setClaimMode("lam_them")}>Đăng ký làm thêm</button>}
                   </div>
+                  </>}
                   {claimMode === "sua_ngay" ? (
                     <div className="space-y-3">
+                      {fromFail ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-base text-amber-900">Ghi thêm nơi bạn đang làm và chụp ảnh ngay tại chỗ.{fixTo ? "" : " Nếu chưa tan ca thì để trống giờ ra. Hết ca, quay lại đây bấm Báo giờ tan ca."}</p> : null}
                       <label className="block"><span className="field-label">Lý do</span><textarea className="field mt-1 min-h-20" value={fixNote} onChange={(event) => setFixNote(event.target.value)} /></label>
                       <div className="grid grid-cols-2 gap-2">
-                        <label className="block"><span className="field-label">Giờ vào</span><input type="time" className="field mt-1" value={fixFrom} onChange={(event) => setFixFrom(event.target.value)} /></label>
+                        <label className="block"><span className="field-label">Giờ vào</span><input type="time" className="field mt-1" value={fixFrom} readOnly={fromFail && Boolean(backup)} onChange={(event) => setFixFrom(event.target.value)} /></label>
                         <label className="block"><span className="field-label">Giờ ra</span><input type="time" className="field mt-1" value={fixTo} onChange={(event) => setFixTo(event.target.value)} /></label>
                       </div>
-                      {pastDay ? <ClaimPhotoField photos={claimPhotos} busy={busy} onPick={(files) => void addClaimPhotos(files)} onDrop={(at) => setClaimPhotos((current) => current.filter((_, index) => index !== at))} /> : null}
+                      {claimPhotoDay("sua_ngay", pickedDay.work_date, today) ? <ClaimPhotoField limit={photoLimit} photos={claimPhotos} busy={busy} onPick={(files) => void addClaimPhotos(files, photoLimit)} onDrop={(at) => setClaimPhotos((current) => current.filter((_, index) => index !== at))} /> : null}
                       <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void sendClaim("sua_ngay", pickedDay.work_date)}>Gửi yêu cầu sửa đổi</button>
                     </div>
                   ) : null}
@@ -583,11 +663,11 @@ function ClaimPhotos({ photo1, photo2 }: { photo1?: string | null; photo2?: stri
   );
 }
 
-function ClaimPhotoField({ photos, busy, onPick, onDrop }: { photos: string[]; busy: boolean; onPick: (files: FileList | null) => void; onDrop: (at: number) => void }) {
+function ClaimPhotoField({ photos, busy, onPick, onDrop, limit = 2 }: { limit?: number; photos: string[]; busy: boolean; onPick: (files: FileList | null) => void; onDrop: (at: number) => void }) {
   return (
     <div className="block">
       <span className="field-label">Ảnh minh chứng</span>
-      <input type="file" accept="image/jpeg,image/jpg,image/png,image/webp" multiple className="field mt-1" disabled={busy || photos.length >= 2} onChange={(event) => { onPick(event.target.files); event.target.value = ""; }} />
+      <input type="file" accept="image/jpeg,image/jpg,image/png,image/webp" multiple={limit > 1} className="field mt-1" disabled={busy || photos.length >= limit} onChange={(event) => { onPick(event.target.files); event.target.value = ""; }} />
       <div className="mt-2 flex flex-wrap gap-2">
         {photos.map((url, at) => {
           const href = claimPhotoHref(url);

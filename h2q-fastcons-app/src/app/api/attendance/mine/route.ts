@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
-import { fillMonthDays, monthEnd } from "@/lib/construction/month-staff";
+import { clockFixOf, isGpsFail } from "@/lib/geo/clock-gate";
+import { editedOnlyStamps, fillMonthDays, monthEnd } from "@/lib/construction/month-staff";
 import { leaveSplit, type LeaveDay, type LeaveRow } from "@/lib/construction/leave";
 import { mapPoint } from "@/lib/construction/supplier-catalog";
 import { geofenceRing, jsonError, requireUser, type Db } from "@/lib/data/field";
@@ -151,6 +152,21 @@ export async function POST(request: Request) {
     const expect = nextPunch(prior.map((row) => row.kind));
     if (expect !== kind) return jsonError(expect ? `Bước tiếp theo là ${labelOf(expect)}.` : "Hôm nay đã chấm đủ.", 400);
     const clock = clockNowHoChiMinh();
+    const fix = clockFixOf(body);
+    if (!fix) {
+      const device = body?.device === "dien_thoai" || body?.device === "may_tinh" ? body.device : "";
+      // Trùng cùng lý do trong ngày thì bỏ qua, giữ lần đầu. Chưa có bảng vẫn chặn như thường.
+      await punchDb.from("staff_gps_fails").insert({
+        worker_id: worker.id,
+        project_id: projectId,
+        work_date: today,
+        kind,
+        clock_hm: clock,
+        reason: isGpsFail(body?.gps_fail) ? body.gps_fail : "khong_gui",
+        device,
+      });
+      return jsonError("Chưa có vị trí nên chưa ghi công. Bật định vị, cho phép dùng vị trí rồi thử lại. Nếu vẫn lỗi, đóng hẳn trang và mở lại.", 400);
+    }
     const note = String(body?.note || "").trim();
     const marks = await loadShiftMarks(gate.supabase);
     if (kind === "tan" && noteRequired(clock, marks) && !note) return jsonError(`Tan ca trước ${marks.fullLeave} cần ghi chú.`, 400);
@@ -189,9 +205,7 @@ export async function POST(request: Request) {
     const punchId = (inserted.data as { id: string }).id;
     const site = await gate.supabase.from("projects").select("geofence").eq("id", projectId).maybeSingle();
     const ring = geofenceRing((site.data as { geofence?: unknown } | null)?.geofence as never);
-    const lat = num(body?.lat);
-    const lng = num(body?.lng);
-    const accuracy = num(body?.accuracy);
+    const { lat, lng, accuracy } = fix;
     const lastGps = await previousFix(gate.supabase, prior);
     const mapped = customer?.site_lat != null && customer?.site_lng != null
       ? { lat: Number(customer.site_lat), lng: Number(customer.site_lng) }
@@ -209,7 +223,7 @@ export async function POST(request: Request) {
       at: Date.now(),
     });
     const gpsDb = gpsWriter(gate.supabase);
-    const gps = await gpsDb.from("staff_punch_gps").insert({
+    const gpsRow = {
       punch_id: punchId,
       lat,
       lng,
@@ -219,9 +233,16 @@ export async function POST(request: Request) {
       label: gpsCheckText({
         label: mark.label,
         factory: point,
-        punch: lat != null && lng != null ? { lat, lng } : null,
+        punch: { lat, lng },
       }),
-    });
+    };
+    let gps = await gpsDb.from("staff_punch_gps").insert(gpsRow);
+    if (gps.error) gps = await gpsDb.from("staff_punch_gps").insert(gpsRow);
+    const gpsLost = Boolean(gps.error && !/duplicate|unique/i.test(gps.error.message));
+    if (gpsLost) {
+      const undone = await gpsDb.from("staff_punches").delete().eq("id", punchId).select("id");
+      if (!undone.error && (undone.data || []).length) return jsonError("Chưa lưu được vị trí nên chưa ghi công. Bấm thử lại.", 400);
+    }
     try {
       await syncAttendance(gpsWriter(gate.supabase), gate.user.id, worker.id, projectId, today);
     } catch {
@@ -231,7 +252,7 @@ export async function POST(request: Request) {
         // Lần chấm đã lưu. Bảng tháng đọc từ staff_punches.
       }
     }
-    return NextResponse.json({ ok: true, kind, at: clock, gps: gps.error ? "thieu" : mark.flag });
+    return NextResponse.json({ ok: true, kind, at: clock, gps: gpsLost ? "thieu" : mark.flag });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Không chấm được công.", 400);
   }
@@ -357,7 +378,17 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
     const key = String(row.work_date).slice(0, 10);
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
-  return [...grouped.entries()].map(([workDate, rows]) => {
+  const editedOnly = editedOnlyStamps(stampRows, (row) => String(row.work_date).slice(0, 10), grouped.keys()).map((row) => ({
+    work_date: String(row.work_date).slice(0, 10),
+    project_id: row.project_id || "",
+    start: String(row.start_time || "").slice(0, 5),
+    end: String(row.end_time || "").slice(0, 5),
+    status: row.status as ReturnType<typeof staffDayFromPunches>["status"],
+    note: row.note || "",
+    missing: false,
+    otMinutes: 0,
+  }));
+  return [...[...grouped.entries()].map(([workDate, rows]) => {
     const projectId = rows[0]?.project_id || "";
     const day = staffDayFromPunches(rows.map((row) => ({ kind: row.kind as "vao", at: String(row.clock_hm).slice(0, 5), review: row.review_status })), { date: workDate, khoi, marks });
     const stamp = stampRows.find((row) => String(row.work_date).slice(0, 10) === workDate && (row.admin_edit || row.project_id === projectId))
@@ -373,7 +404,7 @@ async function monthOf(supabase: Db, workerId: string, period: string) {
       missing: edited ? false : day.missing,
       otMinutes: staffOvertimeMinutes(day),
     };
-  });
+  }), ...editedOnly];
 }
 
 async function leaveDaysOf(supabase: Db, workerId: string, period: string) {
@@ -402,11 +433,6 @@ function labelOf(kind: string) {
   if (kind === "tan") return "Tan ca";
   if (kind === "tang_ca_vao") return "Tăng ca vào";
   return "Kết thúc tăng ca";
-}
-
-function num(value: unknown) {
-  const next = Number(value);
-  return Number.isFinite(next) ? next : null;
 }
 
 type ClockSite = {

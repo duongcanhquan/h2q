@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { forgetGeoOk, geoDenied, phoneScreen, preciseTimeoutMs, readClockFix, rememberGeoOk, type ClockRead } from "@/lib/geo/clock-geo";
+import { forgetGeoOk, geoAlreadyAllowed, geoDenied, phoneScreen, preciseTimeoutMs, rememberGeoOk, type ClockRead } from "@/lib/geo/clock-geo";
+import { geoDeadline, takeClockFix, type ClockTake } from "@/lib/geo/clock-gate";
 
 export type GeoFix = {
   lat: number;
@@ -61,37 +62,28 @@ export function useGeolocation() {
     });
   }, [readOnce]);
 
-  const captureClock = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setError("Thiết bị không hỗ trợ GPS");
-      return Promise.resolve(null);
-    }
+  const captureClock = useCallback(async (): Promise<ClockTake> => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return { ok: false, reason: "khong_ho_tro" };
     setLoading(true);
-    setError("");
-    let denied = false;
-    const failCopy = () => (phoneScreen()
-      ? "Không lấy được vị trí."
-      : "Không lấy được vị trí. Máy tính cần bật Vị trí rồi Cho phép trình duyệt.");
-    return readClockFix(async (precise) => {
-      const result = await readOnce(precise, precise ? preciseTimeoutMs(phoneScreen()) : 10_000);
-      if (!result.ok && geoDenied(result.code)) denied = true;
-      return result;
-    }, !phoneScreen()).then((found) => {
-      setLoading(false);
-      if (!found) {
-        if (denied && typeof window !== "undefined") forgetGeoOk(window.localStorage);
-        setError(denied ? "Chưa cho phép vị trí" : failCopy());
-        return null;
-      }
-      const next = { ...found, at: Date.now() };
-      setFix(next);
-      if (typeof window !== "undefined") rememberGeoOk(window.localStorage);
-      return next;
-    }).catch(() => {
-      setLoading(false);
-      setError(failCopy());
-      return null;
-    });
+    let found: ClockTake;
+    try {
+      found = await takeClockFix((precise) => {
+        const limit = precise ? preciseTimeoutMs(phoneScreen()) : 10_000;
+        const read = readOnce(precise, limit);
+        // Chưa cấp quyền thì chờ lâu hơn để người dùng kịp bấm Cho phép.
+        return geoDeadline(read, geoAlreadyAllowed(navigator).then((ok) => limit + (ok ? 5_000 : 45_000)));
+      });
+    } catch {
+      found = { ok: false, reason: "khong_bat" };
+    }
+    setLoading(false);
+    try {
+      if (found.ok) rememberGeoOk(window.localStorage);
+      else if (found.reason === "tu_choi") forgetGeoOk(window.localStorage);
+    } catch {
+      // Trình duyệt chặn bộ nhớ vẫn chấm được.
+    }
+    return found;
   }, [readOnce]);
 
   return { fix, loading, error, capture, captureClock, setFix };

@@ -593,6 +593,18 @@ export type StaffPunchGpsRow = {
   label: string;
 };
 
+export type StaffGpsFailRow = {
+  id: string;
+  worker_id: string;
+  project_id: string | null;
+  work_date: string;
+  kind: string;
+  clock_hm: string;
+  reason: string;
+  device: string;
+  created_at: string;
+};
+
 export type AttendanceCloseRow = {
   period: string;
   closed_by: string | null;
@@ -882,6 +894,7 @@ export type Database = {
       attendance: Table<AttendanceRow>;
       staff_punches: Table<StaffPunchRow>;
       staff_punch_gps: Table<StaffPunchGpsRow>;
+      staff_gps_fails: Table<StaffGpsFailRow>;
       attendance_closes: Table<AttendanceCloseRow>;
       pay_setup: Table<{
         id: string;

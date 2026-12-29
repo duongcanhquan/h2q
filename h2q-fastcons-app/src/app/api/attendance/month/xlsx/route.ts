@@ -86,7 +86,7 @@ export async function GET(request: Request) {
   const summary = staffMonthSummary({
     people,
     days,
-    claims: claimRows.map((row) => ({ workerId: row.worker_id, status: row.status, hours: Number(row.hours) || 0 })),
+    claims: claimRows.map((row) => ({ workerId: row.worker_id, kind: row.kind, status: row.status, hours: Number(row.hours) || 0 })),
     rests: ((rests.error ? [] : rests.data || []) as { worker_id: string; sunday_date: string }[]).map((row) => ({ workerId: row.worker_id, sundayDate: String(row.sunday_date).slice(0, 10) })),
     holidays: holidayList,
     standardDays: setup.standardDays,

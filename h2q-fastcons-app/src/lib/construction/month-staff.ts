@@ -29,6 +29,30 @@ export function staffDaysOf<T extends { group: string; worker_id: string; work_d
     .sort((left, right) => String(right.work_date).localeCompare(String(left.work_date)));
 }
 
+export function editedOnlyStamps<T extends { source?: string | null; admin_edit?: boolean | null; shift_kind?: string | null }>(
+  stamps: T[],
+  keyOf: (row: T) => string,
+  punched: Iterable<string>,
+) {
+  const seen = new Set(punched);
+  const out: T[] = [];
+  for (const row of stamps) {
+    if (row.source !== "tu_cham" || !row.admin_edit || row.shift_kind === "tang_ca") continue;
+    const key = keyOf(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
+}
+
+export function claimStampOf<T extends { source?: string | null; admin_edit?: boolean | null }>(rows: T[]): T | null {
+  return rows.find((row) => row.source === "tu_cham" && row.admin_edit)
+    || rows.find((row) => row.source === "tu_cham")
+    || rows[0]
+    || null;
+}
+
 export function approvedOtHours(claims: { status: string; hours: number }[]) {
   return claims.filter((row) => row.status === "nhan").reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
 }
@@ -78,7 +102,7 @@ export function extraDayUnits(
 export function staffMonthSummary(input: {
   people: { id: string; name: string; khoi: string }[];
   days: { workerId: string; date: string; status: string; sunday: boolean; saturday: boolean; missing?: boolean }[];
-  claims: { workerId: string; status: string; hours: number }[];
+  claims: { workerId: string; kind?: string; status: string; hours: number }[];
   rests?: { workerId: string; sundayDate: string }[];
   holidays?: string[];
   standardDays?: number;
@@ -90,8 +114,9 @@ export function staffMonthSummary(input: {
     const halfDays = days.filter((row) => row.status === "Nửa ngày").length;
     const saturday = days.filter((row) => row.saturday && row.status !== "Vắng").length;
     const sunday = days.filter((row) => row.sunday && row.status !== "Vắng").length;
-    const pendingHours = input.claims.filter((row) => row.workerId === person.id && row.status === "cho").reduce((sum, row) => sum + row.hours, 0);
-    const otHours = approvedOtHours(input.claims.filter((row) => row.workerId === person.id));
+    const extraClaims = input.claims.filter((row) => row.workerId === person.id && (row.kind ?? "lam_them") === "lam_them");
+    const pendingHours = extraClaims.filter((row) => row.status === "cho").reduce((sum, row) => sum + row.hours, 0);
+    const otHours = approvedOtHours(extraClaims);
     const restSundays = new Set((input.rests || []).filter((row) => row.workerId === person.id).map((row) => row.sundayDate));
     const extra = extraDayUnits(days, { holidays: input.holidays || [], restSundays, workDays, standard });
     const extraNormal = Math.max(0, workDays - standard - extra.extraWeekend - extra.extraHoliday);

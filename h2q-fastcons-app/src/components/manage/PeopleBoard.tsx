@@ -12,6 +12,7 @@ import { PaperCapture } from "@/components/manage/PaperCapture";
 import { fileOpenHref } from "@/lib/storage/href";
 import { claimPhotoHref } from "@/lib/construction/claim-photo";
 import { ChoiceButtons } from "@/components/ui/ChoiceButtons";
+import { GpsFailList, type GpsFailRow } from "@/components/manage/MonthClock";
 import { DeskTabs } from "@/components/ui/DeskTabs";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 
@@ -79,7 +80,7 @@ type Safety = { id: string; title: string; kind?: string; paperNo?: string; file
 type Watch = { kind: string; text: string };
 type StaffSum = { id: string; name: string; khoi: string; workDays: number; halfDays: number; saturday: number; sunday: number; restDays: number; otHours: number; extraDays: number; pendingHours: number; missingDays: number; missingKhoi: boolean };
 type Claim = { id: string; worker_id: string; work_date: string; kind: string; note: string; time_from: string | null; time_to: string | null; hours: number; status: string; photo_1?: string | null; photo_2?: string | null };
-type MonthPack = { message?: string; closed?: boolean; canEdit?: boolean; staffSummary?: StaffSum[]; claims?: Claim[]; sql?: string };
+type MonthPack = { message?: string; closed?: boolean; canEdit?: boolean; staffSummary?: StaffSum[]; claims?: Claim[]; sql?: string; seeGps?: boolean; gpsFails?: GpsFailRow[] };
 type Pack = {
   message?: string;
   people?: Person[];
@@ -170,6 +171,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const [staffSummary, setStaffSummary] = useState<StaffSum[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [gpsFails, setGpsFails] = useState<GpsFailRow[]>([]);
   const [pendingClaims, setPendingClaims] = useState(0);
   const [canCloseMonth, setCanCloseMonth] = useState(false);
   const [monthClosed, setMonthClosed] = useState(false);
@@ -231,6 +233,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
     }
     setStaffSummary(body.staffSummary || []);
     setClaims(body.claims || []);
+    setGpsFails(body.seeGps ? body.gpsFails || [] : []);
     setPendingClaims((body.claims || []).filter((row) => row.status === "cho").length);
     setCanCloseMonth(Boolean(body.canEdit));
     setMonthClosed(Boolean(body.closed));
@@ -416,6 +419,7 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
       {tab === "cham-cong" ? (
         <>
           <a className="btn btn-secondary min-h-12 w-full" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
+          {gpsFails.length ? <GpsFailList rows={gpsFails} /> : null}
           <Area title="YÊU CẦU CHỜ DUYỆT">
             <ClaimTable claims={claims.filter((row) => row.status === "cho")} names={new Map(staffSummary.map((row) => [row.id, row.name]))} busy={busy} closed={monthClosed || !canCloseMonth} onReview={reviewClaim} />
           </Area>
@@ -990,15 +994,16 @@ function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]
         </thead>
         <tbody>
           {claims.map((row, at) => (
-            <tr key={row.id} className={`border-b border-slate-200 align-top ${at % 2 ? "bg-slate-50" : "bg-white"}`}>
+            <tr key={`${row.id}|${row.time_from}|${row.time_to}`} className={`border-b border-slate-200 align-top ${at % 2 ? "bg-slate-50" : "bg-white"}`}>
               <td className="px-3 py-2 font-semibold" data-label="Người">{names.get(row.worker_id) || "Nhân viên"}</td>
               <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{String(row.work_date).slice(0, 10)}</td>
               <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"}</td>
               <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
               <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
-              <td className="px-3 py-2" data-label="Giờ"><input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /></td>
+              <td className="px-3 py-2" data-label="Giờ">{row.kind === "lam_them" ? <input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /> : "—"}</td>
               <td className="px-3 py-2 text-slate-600" data-label="Nội dung">
                 <p>{row.note}</p>
+                {row.kind === "sua_ngay" && (!row.time_from || !row.time_to) ? <p className="mt-1 text-amber-800">Cần đủ giờ vào (Từ) và giờ ra (Đến) mới nhận được.</p> : null}
                 <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
               </td>
               <td className="px-3 py-2" data-label="Duyệt">

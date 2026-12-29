@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { jsonError, readPages, requireUser } from "@/lib/data/field";
+import { mergeLeaveReport } from "@/lib/geo/clock-gate";
+import { reviewWriter } from "@/lib/data/review-writer";
 import { loadAccess } from "@/lib/data/people";
 import { canReviewAttendance } from "@/lib/construction/duties";
-import { claimHours, monthEnd } from "@/lib/construction/month-staff";
-import { claimPhotoOk, claimPhotoUrls, pastClaimDay } from "@/lib/construction/claim-photo";
+import { claimHours, claimStampOf, monthEnd } from "@/lib/construction/month-staff";
+import { claimPhotoDay, claimPhotoOk, claimPhotoUrls } from "@/lib/construction/claim-photo";
 import { loadShiftMarks } from "@/lib/data/pay";
 import { khoiOfWorker } from "@/lib/data/khoi-read";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
@@ -20,6 +22,9 @@ function missingPhoto(message: string) {
 
 const CLAIM_SQL = "Chưa chạy file SQL nhân sự lương trên Supabase. Dán file 20261227121000_run_hr_payroll.sql rồi tải lại.";
 const PHOTO_SQL = "Chưa chạy file SQL ảnh yêu cầu trên Supabase. Dán file 20261227201000_run_claim_photo.sql rồi tải lại.";
+
+const DAY_DENIED = "Tài khoản này chưa ghi được công ở công trình đó. Nhờ superadmin duyệt. Yêu cầu vẫn đang chờ.";
+
 
 async function workerOf(supabase: { from: (table: string) => { select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => Promise<{ data: { id: string } | null; error: { message: string } | null }> } } } }, userId: string) {
   const found = await supabase.from("workers").select("id").eq("profile_id", userId).maybeSingle();
@@ -79,7 +84,7 @@ export async function POST(request: Request) {
       const claim = found.data as { id: string; worker_id: string; work_date: string; kind: string; project_id: string | null; time_from: string | null; time_to: string | null; hours: number; status: string } | null;
       if (!claim) return jsonError("Không thấy yêu cầu.", 404);
       if (await monthClosed(gate.supabase as never, String(claim.work_date).slice(0, 7))) return jsonError("Tháng này đã chốt.", 400);
-      const hours = body.hours != null ? Number(body.hours) : Number(claim.hours) || claimHours(String(body.time_from || claim.time_from || ""), String(body.time_to || claim.time_to || ""));
+      const hours = claim.kind !== "lam_them" ? 0 : body.hours != null ? Number(body.hours) : Number(claim.hours) || claimHours(String(body.time_from || claim.time_from || ""), String(body.time_to || claim.time_to || ""));
       if (!Number.isFinite(hours) || hours < 0 || hours > 24) return jsonError("Giờ làm thêm từ 0 đến 24.", 400);
       if (status === "nhan" && claim.kind === "lam_them") {
         const taken = await gate.supabase.from("staff_claims").select("id").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).eq("kind", "lam_them").eq("status", "nhan").neq("id", claim.id).limit(1);
@@ -90,8 +95,13 @@ export async function POST(request: Request) {
         const start = String(body.time_from || claim.time_from || "").slice(0, 5);
         const end = String(body.time_to || claim.time_to || "").slice(0, 5);
         if (!start || !end) return jsonError("Điền giờ vào-ra rồi mới chấp nhận.", 400);
-        const stamp = await gate.supabase.from("attendance").select("id, admin_edit, project_id").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).eq("shift_kind", "ca").maybeSingle();
-        if (stamp.data && (stamp.data as { admin_edit?: boolean }).admin_edit && body.confirm_edit !== true) {
+        if (end <= start) return jsonError("Giờ ra phải sau giờ vào.", 400);
+        // Đã kiểm quyền duyệt công và tháng chưa chốt ở trên.
+        const dayDb = reviewWriter(gate.supabase);
+        const dayRows = await dayDb.from("attendance").select("id, admin_edit, project_id, source").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).eq("shift_kind", "ca");
+        if (dayRows.error) return jsonError(dayRows.error.message, 400);
+        const stamp = claimStampOf((dayRows.data || []) as { id: string; admin_edit?: boolean; project_id: string; source?: string }[]);
+        if (stamp?.admin_edit && body.confirm_edit !== true) {
           return jsonError("Ngày này admin đã sửa. Xác nhận sửa nếu vẫn muốn đè.", 400);
         }
         const { shiftCredit } = await import("@/lib/construction/staff-clock");
@@ -105,17 +115,18 @@ export async function POST(request: Request) {
           admin_edit: true,
           review_status: statusDay === "Vắng" ? "phu_quyet" : "dong_y",
         };
-        if (stamp.data) {
-          const written = await gate.supabase.from("attendance").update(dayPatch).eq("id", (stamp.data as { id: string }).id);
+        if (stamp) {
+          const written = await dayDb.from("attendance").update(dayPatch).eq("id", stamp.id).select("id");
           if (written.error) return jsonError(written.error.message, 400);
+          if (!(written.data || []).length) return jsonError(DAY_DENIED, 403);
         } else {
           let projectId = String(claim.project_id || "");
           if (!projectId) {
-            const punch = await gate.supabase.from("staff_punches").select("project_id").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).limit(1);
+            const punch = await dayDb.from("staff_punches").select("project_id").eq("worker_id", claim.worker_id).eq("work_date", String(claim.work_date).slice(0, 10)).limit(1);
             projectId = String(((punch.data || []) as { project_id?: string }[])[0]?.project_id || "");
           }
           if (!projectId) return jsonError("Chưa có dự án để ghi ngày này.", 400);
-          const created = await gate.supabase.from("attendance").insert({
+          const created = await dayDb.from("attendance").insert({
             worker_id: claim.worker_id,
             project_id: projectId,
             work_date: String(claim.work_date).slice(0, 10),
@@ -124,7 +135,7 @@ export async function POST(request: Request) {
             created_by: gate.user.id,
             ...dayPatch,
           });
-          if (created.error) return jsonError(created.error.message, 400);
+          if (created.error) return /row-level security/i.test(created.error.message) ? jsonError(DAY_DENIED, 403) : jsonError(created.error.message, 400);
         }
       }
       const saved = await gate.supabase.from("staff_claims").update({
@@ -159,11 +170,22 @@ export async function POST(request: Request) {
       if (rows.some((row) => row.status === "nhan")) return jsonError(workDate === today ? "Hôm nay đã nhận làm thêm." : "Ngày này đã nhận làm thêm.", 400);
       if (rows.some((row) => row.status === "cho")) return jsonError(workDate === today ? "Hôm nay đã gửi làm thêm. Đang chờ duyệt." : "Ngày này đã gửi làm thêm. Đang chờ duyệt.", 400);
     }
-    const asked = pastClaimDay(workDate, today)
+    const asked = claimPhotoDay(kind, workDate, today)
       ? [body?.photo_1, body?.photo_2].map((value) => String(value || "").trim()).filter(Boolean)
       : [];
     if (asked.some((url) => !claimPhotoOk(url, gate.user.id))) return jsonError("Ảnh minh chứng không hợp lệ.", 400);
     const photos = claimPhotoUrls(asked, gate.user.id);
+    if (body?.leave_report === true && kind === "sua_ngay" && workDate === today && timeTo) {
+      const ownDb = reviewWriter(gate.supabase);
+      const opened = await ownDb.from("staff_claims").select("id, time_from, note, photo_1, photo_2").eq("worker_id", worker.id).eq("work_date", today).eq("kind", "sua_ngay").eq("status", "cho").is("time_to", null).not("time_from", "is", null).order("time_from").limit(1);
+      const open = ((opened.error ? [] : opened.data || []) as { id: string; time_from: string | null; note: string | null; photo_1: string | null; photo_2: string | null }[])[0];
+      const merged = open ? mergeLeaveReport(open, { to: timeTo, note, photos }) : null;
+      if (open && merged) {
+        // Giữ nguyên giờ vào đã báo để nhân viên không sửa lùi.
+        const filled = await ownDb.from("staff_claims").update(merged).eq("id", open.id).eq("worker_id", worker.id).eq("status", "cho").is("time_to", null).select("id");
+        if (!filled.error && (filled.data || []).length) return NextResponse.json({ id: open.id });
+      }
+    }
     const row = {
       worker_id: worker.id,
       work_date: workDate,
@@ -172,7 +194,7 @@ export async function POST(request: Request) {
       note,
       time_from: timeFrom || null,
       time_to: timeTo || null,
-      hours: claimHours(timeFrom, timeTo),
+      hours: kind === "lam_them" ? claimHours(timeFrom, timeTo) : 0,
       status: "cho" as const,
       photo_1: photos[0] || null,
       photo_2: photos[1] || null,
