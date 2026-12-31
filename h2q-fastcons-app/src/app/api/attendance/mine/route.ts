@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { clockCustomers, gpsCheckText, gpsMark, isPunchKind, nextPunch, clockNowHoChiMinh, noteOffered, noteRequired, staffDayFromPunches, staffOvertimeMinutes } from "@/lib/construction/staff-clock";
 import { todayInHoChiMinh } from "@/lib/construction/rules";
-import { clockFixOf, isGpsFail } from "@/lib/geo/clock-gate";
+import { clockAccuracyOk, clockFixOf, isGpsFail } from "@/lib/geo/clock-gate";
 import { editedOnlyStamps, fillMonthDays, monthEnd } from "@/lib/construction/month-staff";
 import { leaveSplit, type LeaveDay, type LeaveRow } from "@/lib/construction/leave";
 import { mapPoint } from "@/lib/construction/supplier-catalog";
@@ -153,6 +153,19 @@ export async function POST(request: Request) {
     if (expect !== kind) return jsonError(expect ? `Bước tiếp theo là ${labelOf(expect)}.` : "Hôm nay đã chấm đủ.", 400);
     const clock = clockNowHoChiMinh();
     const fix = clockFixOf(body);
+    if (fix && !clockAccuracyOk(fix.accuracy)) {
+      const device = body?.device === "dien_thoai" || body?.device === "may_tinh" ? body.device : "";
+      await punchDb.from("staff_gps_fails").insert({
+        worker_id: worker.id,
+        project_id: projectId,
+        work_date: today,
+        kind,
+        clock_hm: clock,
+        reason: "sai_so",
+        device,
+      });
+      return jsonError("Vị trí sai số quá lớn nên chưa ghi công. Bật vị trí chính xác, ra gần cửa sổ rồi thử lại.", 400);
+    }
     if (!fix) {
       const device = body?.device === "dien_thoai" || body?.device === "may_tinh" ? body.device : "";
       // Trùng cùng lý do trong ngày thì bỏ qua, giữ lần đầu. Chưa có bảng vẫn chặn như thường.

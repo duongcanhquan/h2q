@@ -1,6 +1,13 @@
 import { shouldRetryCoarse, type ClockFix, type ClockRead } from "./clock-geo.ts";
 
-export const GPS_FAILS = ["tu_choi", "het_gio", "khong_bat", "khong_ho_tro", "khong_gui"] as const;
+export const GPS_FAILS = ["tu_choi", "het_gio", "khong_bat", "sai_so", "khong_ho_tro", "khong_gui"] as const;
+
+// Sai số trên mức này thường là vị trí theo mạng hoặc IP, lệch hàng chục km dù người đứng tại nhà máy.
+export const CLOCK_MAX_ACCURACY_M = 2000;
+
+export function clockAccuracyOk(accuracy: number | null | undefined) {
+  return typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy > 0 && accuracy <= CLOCK_MAX_ACCURACY_M;
+}
 export type GpsFail = (typeof GPS_FAILS)[number];
 export type ClockTake = ({ ok: true } & ClockFix) | { ok: false; reason: GpsFail };
 
@@ -8,6 +15,7 @@ const LABELS: Record<GpsFail, string> = {
   tu_choi: "Chưa cho phép dùng vị trí hoặc đang tắt định vị",
   het_gio: "Chờ quá lâu mà chưa bắt được vị trí",
   khong_bat: "Máy không xác định được vị trí",
+  sai_so: "Vị trí sai số quá lớn, máy đang ước lượng theo mạng",
   khong_ho_tro: "Trình duyệt không hỗ trợ vị trí",
   khong_gui: "Không gửi kèm vị trí, có thể đang dùng bản cũ",
 };
@@ -47,8 +55,14 @@ export async function takeClockFix(read: (precise: boolean) => Promise<ClockRead
     const again = await read(false);
     if (again.ok || again.code === 1) got = again;
   }
+  // Lần đầu có thể là điểm mạng sai số hàng chục km. Đọc lại GPS một lần trước khi chặn.
+  if (got.ok && clockFixOf(got) && !clockAccuracyOk(got.accuracy)) {
+    const again = await read(true);
+    if (again.ok) got = again;
+  }
   if (!got.ok) return { ok: false, reason: got.code === GEO_STUCK ? "het_gio" : gpsFailOf(got.code) };
   if (!clockFixOf(got)) return { ok: false, reason: "khong_bat" };
+  if (!clockAccuracyOk(got.accuracy)) return { ok: false, reason: "sai_so" };
   return { ok: true, lat: got.lat, lng: got.lng, accuracy: got.accuracy };
 }
 
@@ -69,6 +83,16 @@ export function gpsFailHelp(reason: GpsFail, phone: boolean): { title: string; s
         "Bật Vị trí trong cài đặt của máy tính.",
         "Bấm biểu tượng cạnh địa chỉ web, chọn Cho phép Vị trí. Nếu đã cài ứng dụng thì mở menu ⋯ của cửa sổ, vào cài đặt ứng dụng.",
         "Nếu vẫn lỗi, hãy chấm bằng điện thoại.",
+      ],
+    };
+  }
+  if (reason === "sai_so") {
+    return {
+      title,
+      steps: [
+        "Bật vị trí chính xác cho trình duyệt. iPhone: Cài đặt → Quyền riêng tư → Dịch vụ định vị. Android: bật Vị trí và Google 位置情報の精度.",
+        "Bật Wi-Fi, tắt VPN và chế độ tiết kiệm pin, ra gần cửa sổ rồi bấm Thử lại.",
+        browser,
       ],
     };
   }

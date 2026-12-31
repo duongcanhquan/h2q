@@ -309,6 +309,19 @@ test("định vị theo điểm nhà máy khách: trong bán kính là khớp, n
   assert.ok((outside.meters || 0) > 300);
 });
 
+test("sai số 50000 m không được ghi là lệch 24825 m", () => {
+  const mark = gpsMark({
+    lat: 21.0285,
+    lng: 105.8542,
+    accuracy: 50000,
+    ring: null,
+    point: { lat: 21.007976, lng: 105.628494, radius: 300 },
+  });
+  assert.equal(mark.flag, "nghi_ao");
+  assert.equal(mark.meters, null);
+  assert.match(mark.label, /Sai số 50000 m/);
+});
+
 test("GPS yếu vẫn đối chiếu check-in với nhà máy, không nuốt khoảng cách", () => {
   const inside = gpsMark({
     lat: 21.0286,

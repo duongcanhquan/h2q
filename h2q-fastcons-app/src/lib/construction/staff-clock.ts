@@ -230,6 +230,9 @@ export function gpsMark(input: {
   if (input.accuracy == null || input.accuracy <= 0) {
     return { flag: "nghi_ao" as GpsFlag, meters: null, label: "Nghi ảo" };
   }
+  if (input.accuracy > 2000) {
+    return { flag: "nghi_ao" as GpsFlag, meters: null, label: `Sai số ${Math.round(input.accuracy)} m` };
+  }
   if (input.previous && input.at != null) {
     const gap = input.at - input.previous.at;
     const jumped = metersBetween(input.previous.lat, input.previous.lng, input.lat, input.lng);

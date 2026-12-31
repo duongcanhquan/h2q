@@ -42,6 +42,8 @@ test("máy chủ chặn lần chấm thiếu vị trí trước khi ghi và lưu
   // Ghi thường, không upsert: nhân viên tự ghi lỗi của mình mà không cần quyền đọc.
   assert.match(api, /from\("staff_gps_fails"\)\.insert\(/);
   assert.match(api, /from\("staff_punches"\)\.delete\(/);
+  assert.match(api, /clockAccuracyOk\(/);
+  assert.match(api, /sai_so/);
 });
 
 test("màn chấm chỉ dùng vị trí mới, cho thử lại và gửi yêu cầu", () => {
@@ -58,6 +60,7 @@ test("tổng kết tháng hiện lỗi vị trí cho superadmin", () => {
   const api = read("app/api/attendance/month/route.ts");
   assert.match(api, /seeGps[\s\S]*staff_gps_fails/);
   assert.match(read("components/manage/MonthClock.tsx"), /Lỗi vị trí khi chấm/);
+  assert.match(read("components/manage/MonthClock.tsx"), /gpsAccuracy/);
 });
 
 test("file SQL lỗi vị trí chỉ cho admin đọc và có bản dán", () => {
@@ -71,6 +74,11 @@ test("file SQL lỗi vị trí chỉ cho admin đọc và có bản dán", () =>
   assert.match(text, /'tu_choi', 'het_gio', 'khong_bat', 'khong_ho_tro', 'khong_gui'/);
   assert.equal(run.slice(run.indexOf("create table")), text.slice(text.indexOf("create table")));
   assert.match(readFileSync(join(import.meta.dirname, "../../../../docs/HE_THONG.md"), "utf8"), /20261229121000_run_gps_fail\.sql/);
+  const accuracy = readFileSync(join(dir, "20261231100000_gps_accuracy.sql"), "utf8");
+  const accuracyRun = readFileSync(join(dir, "20261231101000_run_gps_accuracy.sql"), "utf8");
+  assert.match(accuracy, /sai_so/);
+  assert.match(accuracyRun, /Dán toàn bộ file này/);
+  assert.match(accuracyRun, /sai_so/);
 });
 
 test("giờ của yêu cầu sửa đổi không bị cộng vào làm thêm", () => {
