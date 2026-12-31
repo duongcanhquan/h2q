@@ -9,7 +9,7 @@ import { askConfirm } from "@/components/ui/ConfirmHost";
 import { claimPhotoHref } from "@/lib/construction/claim-photo";
 import { staffDaysOf } from "@/lib/construction/month-staff";
 
-type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsLat?: number | null; gpsLng?: number | null };
+type Punch = { id: string; kind: string; at: string; review: string; gpsLabel?: string; gpsFlag?: string; gpsMeters?: number | null; gpsAccuracy?: number | null; gpsLat?: number | null; gpsLng?: number | null };
 type Row = {
   id: string;
   group: "nhan_vien" | "cong_nhan";
@@ -633,8 +633,11 @@ function EditDay({ row, busy, onSave }: { row: Row; busy: boolean; onSave: (payl
 }
 
 function gpsNote(punch: Punch) {
-  if (punch.gpsMeters != null) return `Lệch ${punch.gpsMeters} m`;
-  return punch.gpsLabel || "";
+  const accuracy = punch.gpsAccuracy == null ? null : Math.round(Number(punch.gpsAccuracy));
+  const base = punch.gpsMeters != null ? `Lệch ${punch.gpsMeters} m` : punch.gpsLabel || "";
+  if (!base) return accuracy && accuracy > 0 ? `Sai số ${accuracy} m` : "";
+  if (accuracy && accuracy > 0 && !base.includes("Sai số")) return `${base} · sai số ${accuracy} m`;
+  return base;
 }
 
 function labelOf(kind: string) {

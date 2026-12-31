@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GPS_FAILS, GEO_STUCK, backupLeaveClaim, geoDeadline, mergeLeaveReport, todayBackup, clockFailClaim, clockFixOf, gpsFailHelp, gpsFailLabel, gpsFailOf, isGpsFail, takeClockFix } from "./clock-gate.ts";
+import { GPS_FAILS, GEO_STUCK, backupLeaveClaim, clockAccuracyOk, geoDeadline, mergeLeaveReport, todayBackup, clockFailClaim, clockFixOf, gpsFailHelp, gpsFailLabel, gpsFailOf, isGpsFail, takeClockFix } from "./clock-gate.ts";
 
 test("chỉ nhận tọa độ hợp lệ, giá trị trống không bị đổi thành 0", () => {
   assert.deepEqual(clockFixOf({ lat: 10.8, lng: 106.7, accuracy: 15 }), { lat: 10.8, lng: 106.7, accuracy: 15 });
@@ -32,6 +32,39 @@ test("hết giờ hoặc không bắt được sóng thì thử thêm một lầ
   }
 });
 
+test("sai số 50000 m là vị trí theo mạng, không dùng để chấm công", () => {
+  assert.equal(clockAccuracyOk(12), true);
+  assert.equal(clockAccuracyOk(350), true);
+  assert.equal(clockAccuracyOk(2000), true);
+  assert.equal(clockAccuracyOk(2001), false);
+  assert.equal(clockAccuracyOk(50000), false);
+  assert.equal(clockAccuracyOk(null), false);
+  assert.equal(clockAccuracyOk(0), false);
+});
+
+test("lần đọc đầu sai số 50000 thì đọc lại GPS, lấy được điểm chính xác thì dùng", async () => {
+  const calls: boolean[] = [];
+  const got = await takeClockFix(async (precise) => {
+    calls.push(precise);
+    if (calls.length === 1) return { ok: true, lat: 21.02, lng: 105.85, accuracy: 50000 };
+    return { ok: true, lat: 21.0079, lng: 105.6285, accuracy: 18 };
+  });
+  assert.deepEqual(calls, [true, true]);
+  assert.deepEqual(got, { ok: true, lat: 21.0079, lng: 105.6285, accuracy: 18 });
+});
+
+test("đọc lại vẫn sai số lớn thì chặn, không ghi điểm lệch", async () => {
+  const calls: boolean[] = [];
+  const got = await takeClockFix(async (precise) => {
+    calls.push(precise);
+    return { ok: true, lat: 21.02, lng: 105.85, accuracy: 50000 };
+  });
+  assert.deepEqual(calls, [true, true]);
+  assert.deepEqual(got, { ok: false, reason: "sai_so" });
+  assert.match(gpsFailLabel("sai_so"), /sai số/i);
+  assert.match(gpsFailHelp("sai_so", true).steps.join(" "), /Wi-Fi|vị trí chính xác/i);
+});
+
 test("thất bại trả về đúng lý do", async () => {
   let calls = 0;
   assert.deepEqual(await takeClockFix(async () => { calls += 1; return { ok: false, code: 1 }; }), { ok: false, reason: "tu_choi" });
@@ -43,7 +76,7 @@ test("thất bại trả về đúng lý do", async () => {
 });
 
 test("mỗi lý do có tên cho người xem và cách xử lý cho nhân viên", () => {
-  assert.equal(GPS_FAILS.length, 5);
+  assert.equal(GPS_FAILS.length, 6);
   for (const reason of GPS_FAILS) {
     assert.equal(isGpsFail(reason), true);
     assert.ok(gpsFailLabel(reason).length > 5, reason);
