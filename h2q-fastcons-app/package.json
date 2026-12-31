@@ -10,10 +10,12 @@
     "test": "node --experimental-strip-types --test src/lib/construction/*.test.ts src/lib/integration/*.test.ts src/lib/rules/*.test.ts src/lib/api/*.test.ts src/lib/storage/*.test.ts src/lib/data/*.test.ts src/lib/geo/*.test.ts"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^1.66.0",
     "next": "16.5.1",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "sharp": "^0.35.5",

@@ -3,6 +3,7 @@ import { jsonError, requireUser } from "@/lib/data/field";
 import { assignedIds, requireAnyDuty } from "@/lib/data/people";
 import { denyHiddenSiteWork } from "@/lib/data/site-access";
 import { assertScheduleSave, isCalendarDay, scheduleMark, todayInHoChiMinh } from "@/lib/construction/rules";
+import { ganttArrow, ganttCalendar, inclusiveDays, orderGanttTasks } from "@/lib/construction/schedule-gantt";
 import type { ProjectRecord, TaskRecord } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
@@ -47,28 +48,38 @@ export async function GET(_request: Request, { params }: Params) {
   if (tasks.error) return jsonError(tasks.error.message, 400);
 
   const today = todayInHoChiMinh();
-  const rows = ((tasks.data || []) as Pick<
+  const mapped = ((tasks.data || []) as Pick<
     TaskRecord,
     "id" | "code" | "subject" | "parent_id" | "is_group" | "planned_start" | "planned_end" | "actual_start" | "actual_end" | "delay_reason" | "recovery_note"
-  >[]).map((task) => {
-    const mark = scheduleMark({ plannedEnd: task.planned_end, actualEnd: task.actual_end }, today);
+  >[]).map((task) => ({
+    id: task.id,
+    code: task.code,
+    subject: task.subject,
+    parentId: task.parent_id,
+    isGroup: Boolean(task.is_group),
+    plannedStart: task.planned_start,
+    plannedEnd: task.planned_end,
+    actualStart: task.actual_start,
+    actualEnd: task.actual_end,
+    delayReason: task.delay_reason,
+    recoveryNote: task.recovery_note,
+  }));
+  const rows = orderGanttTasks(mapped).map((task) => {
+    const mark = scheduleMark({ plannedEnd: task.plannedEnd, actualEnd: task.actualEnd }, today);
+    const arrow = ganttArrow(task, today);
     return {
-      id: task.id,
-      code: task.code,
-      subject: task.subject,
-      parentId: task.parent_id,
-      isGroup: Boolean(task.is_group),
-      plannedStart: task.planned_start,
-      plannedEnd: task.planned_end,
-      actualStart: task.actual_start,
-      actualEnd: task.actual_end,
-      delayReason: task.delay_reason,
-      recoveryNote: task.recovery_note,
+      ...task,
+      days: inclusiveDays(task.plannedStart, task.plannedEnd),
       mark: mark.mark,
       lateDays: mark.lateDays,
+      arrowStart: arrow.start,
+      arrowEnd: arrow.end,
+      arrowColor: arrow.color,
+      incomplete: arrow.incomplete,
     };
   });
-  return NextResponse.json({ project: found.project, tasks: rows });
+  const calendar = ganttCalendar(mapped, today);
+  return NextResponse.json({ project: found.project, days: calendar.overflow.length ? [] : calendar.days, overflow: calendar.overflow, tasks: rows });
 }
 
 export async function PATCH(request: Request, { params }: Params) {

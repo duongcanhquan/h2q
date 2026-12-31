@@ -206,6 +206,7 @@ export function UserGuide() {
             <li><b>Thông tin & Tài liệu</b> giữ thông tin công trình, hạng mục và file. File nhận ảnh, video, PDF và Excel. Ảnh và video được nén. Word và file loại khác không nhận.</li>
             <li>Bảng dự toán hoặc báo giá chỉ hiện với người được báo giá, hoặc superadmin.</li>
             <li>Ngày kế hoạch sửa ở đường <b>Tiến độ</b> khi đang mở sổ. Hiện trường không sửa ngày kế hoạch.</li>
+            <li>Mở <b>Tiến độ</b>, chọn công trình, nhập ngày bắt đầu và ngày kết thúc. Đủ ngày thì mỗi hạng mục có một mũi tên theo đúng khoảng ngày. Mũi tên xanh dương là đúng hạn, xanh lá là xong, đỏ là trễ. Thiếu ngày thì dòng ghi <b>Chưa đủ ngày</b>. Bấm <b>Lưu tiến độ</b>. Bấm <b>Xuất PDF</b> để tải file khổ ngang.</li>
           </ol>
         </article>
 

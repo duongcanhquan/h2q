@@ -760,6 +760,59 @@ test("nhãn ô và đề mục dùng màu cam đậm", () => {
   assert.match(css, /#c2410c|#C2410C|#9a3412|#9A3412/);
 });
 
+test("hướng dẫn nói bảng tiến độ và xuất PDF", () => {
+  const guide = read("components/guide/UserGuide.tsx");
+  assert.match(guide, /Xuất PDF/);
+  assert.match(guide, /mũi tên/);
+});
+
+test("thêm hạng mục nhận cha và đánh dấu nhóm", () => {
+  const catalog = read("app/api/projects/[id]/catalog/route.ts");
+  assert.match(catalog, /parent_id/);
+  assert.match(catalog, /is_group/);
+  assert.match(catalog, /is_group: false/);
+  assert.match(catalog, /childrenToAttach/);
+});
+
+test("màn tiến độ hiện bảng Gantt và xuất PDF", () => {
+  const board = read("components/manage/ScheduleBoard.tsx");
+  assert.match(board, /TIẾN ĐỘ THI CÔNG/);
+  assert.match(board, /Xuất PDF/);
+  assert.match(board, /Số ngày/);
+  assert.match(board, /Chưa đủ ngày/);
+  assert.match(board, /schedule\/pdf/);
+  assert.match(board, /loadToken/);
+  assert.match(board, /shownProject/);
+  assert.match(board, /loadTasks\(project, token\)/);
+  assert.match(board, /setNotice\(""\)/);
+  assert.match(board, /disabled=\{!canPlan \|\| busy\}|disabled=\{busy\}/);
+  assert.match(board, /tasksReady/);
+  assert.match(board, /finally/);
+  assert.match(board, /max-w-\[/);
+  assert.match(board, /100cqw|sticky bottom/);
+  assert.equal(board.includes("min-w-max"), false);
+  assert.equal(board.includes("<select"), false);
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /wide/);
+  assert.match(shell, /\/schedule/);
+  assert.equal(shell.includes("wide: _wide = false"), false);
+});
+
+test("hiện trường không ghi ngày kế hoạch, trễ phải có lý do", () => {
+  const route = read("app/api/projects/[id]/schedule/route.ts");
+  assert.match(route, /fieldOnly/);
+  assert.match(route, /assertScheduleSave/);
+  assert.match(route, /actual_start: dates.actual_start/);
+});
+
+test("API tiến độ trả lịch ngày và mũi tên", () => {
+  const route = read("app/api/projects/[id]/schedule/route.ts");
+  assert.match(route, /orderGanttTasks/);
+  assert.match(route, /ganttCalendar/);
+  assert.match(route, /ganttArrow/);
+  assert.match(route, /inclusiveDays/);
+});
+
 test("xác nhận hiện popup giữa màn hình, không dùng hộp trình duyệt", () => {
   const files = walk(join(root, "components")).concat(walk(join(root, "app")));
   for (const path of files) {

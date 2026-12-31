@@ -216,7 +216,7 @@ export function AppShell({
   title,
   backHref,
   children,
-  wide: _wide = false,
+  wide = false,
 }: {
   title: string;
   backHref?: string;
@@ -563,7 +563,7 @@ export function AppShell({
         </header>
 
         <main
-          className={`w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:!pr-16 lg:pb-8 ${pathname === "/attendance" ? "pr-3" : "pr-12"}`}
+          className={`w-full min-w-0 flex-1 px-3 py-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] ${wide && pathname === "/schedule" ? "lg:px-4" : "lg:px-8"} lg:!pr-16 lg:pb-8 ${pathname === "/attendance" ? "pr-3" : "pr-12"}`}
         >
           {error ? (
             <div className="mb-4">
