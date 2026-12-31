@@ -81,7 +81,7 @@ export function UserGuide() {
           <p>Máy tính: đưa chuột vào chữ <b>Menu</b> ở mép trái. <b>Ghim menu</b> giữ menu đứng yên. <b>Thu menu</b> trả chỗ cho màn làm việc. Dưới logo là câu Honesty · Hardwork · Quality. Mục đầu menu là <b>Quy định nhà máy</b>, ai cũng mở được.</p>
           <p>Điện thoại có hàng nút dưới: <b>Ngày</b>, <b>Tổng</b>, <b>Quản lý</b>, <b>Tài khoản</b>, và <b>Thêm</b>. <b>Thêm</b> mở các mục còn lại.</p>
           <ol>
-            <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
+            <li><b>Thi công</b>: Báo cáo ngày, Thực địa, Quản lý công trình, Sổ công trình, Tiến độ, Chấm công, Hồ sơ vào cổng. Kỹ sư chỉ thấy công trình được giao. Hạng mục và nhật ký chỉ mở sau khi công trình đã chạy. Hồ sơ vào cổng dành cho admin hiện trường, nhân sự và quản lý.</li>
             <li><b>Quản lý</b>: Kho dữ liệu, Kho, Nhà cung cấp và Báo giá mua.</li>
             <li><b>Kế toán</b>: Sổ kế toán và Tiền. Trong Sổ kế toán có Ghi sổ, Xem sổ và Báo cáo. Kiểm soát nằm cuối Báo cáo, chỉ kế toán trưởng và superadmin. Trong Tiền có Sổ quỹ, Thanh toán và Tính lương tháng.</li>
             <li><b>Nhân sự</b>: Người dùng, Điều hành đội, Hồ Sơ Nhân Sự. Ô <b>Admin hiện trường và an toàn</b> mở Hồ sơ vào cổng, không mở lương.</li>

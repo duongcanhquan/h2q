@@ -766,6 +766,13 @@ test("hướng dẫn nói bảng tiến độ và xuất PDF", () => {
   assert.match(guide, /mũi tên/);
 });
 
+test("menu thi công có mục Tiến độ để mở bảng", () => {
+  const shell = read("components/layout/AppShell.tsx");
+  assert.match(shell, /label: "Thi công"[\s\S]*href: "\/manage", label: "Sổ công trình"[\s\S]*href: "\/schedule", label: "Tiến độ", icon:/);
+  const guide = read("components/guide/UserGuide.tsx");
+  assert.match(guide, /Sổ công trình, Tiến độ, Chấm công/);
+});
+
 test("thêm hạng mục nhận cha và đánh dấu nhóm", () => {
   const catalog = read("app/api/projects/[id]/catalog/route.ts");
   assert.match(catalog, /parent_id/);
