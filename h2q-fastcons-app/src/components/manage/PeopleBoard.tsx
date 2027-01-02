@@ -420,12 +420,24 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
         <>
           <a className="btn btn-secondary min-h-12 w-full" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
           {gpsFails.length ? <GpsFailList rows={gpsFails} /> : null}
-          <Area title="YÊU CẦU CHỜ DUYỆT">
+          <DeskTabs tabs={["Danh sách", "Chờ duyệt", ...(canCloseMonth && !monthClosed ? ["Nghỉ bù"] : [])]}>
+            <div className="clock-split">
+              <div className="clock-split-list">
+                <p className="mb-2 text-sm font-semibold text-[#9A3412]">Danh sách</p>
+                {monthGroups.length ? monthGroups.map((group) => (
+                  <KhoiBlock key={group.id || "none"} id={group.id} label={group.label} count={group.people.length} shut={Boolean(shut[`m-${group.id}`])} onToggle={() => toggleGroup(`m-${group.id}`)}>
+                    <MonthTable rows={group.people} onOpen={(id) => openPerson(id, "cong")} />
+                  </KhoiBlock>
+                )) : <p className="text-sm text-slate-500">Chưa có tổng kết chấm công tháng này.</p>}
+              </div>
+              <div className="clock-split-detail max-lg:hidden">
+                <p className="mb-2 text-sm font-semibold text-[#9A3412]">Thông tin</p>
+                <p className="rounded-2xl bg-white px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Chọn một người trong danh sách để mở thông tin tháng.</p>
+              </div>
+            </div>
             <ClaimTable claims={claims.filter((row) => row.status === "cho")} names={new Map(staffSummary.map((row) => [row.id, row.name]))} busy={busy} closed={monthClosed || !canCloseMonth} onReview={reviewClaim} />
-          </Area>
-          {canCloseMonth && !monthClosed ? (
-            <Area title="NGHỈ BÙ">
-              <div className="grid gap-2 lg:grid-cols-[1fr_10rem_10rem_auto]">
+            {canCloseMonth && !monthClosed ? (
+              <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 lg:grid-cols-[1fr_10rem_10rem_auto]">
                 <select className={field} value={restWorker} onChange={(event) => setRestWorker(event.target.value)} aria-label="Người nghỉ bù">
                   <option value="">Chọn người</option>
                   {staffSummary.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -434,13 +446,8 @@ export function PeopleBoard({ mode = "all" }: { mode?: "all" | "luong" }) {
                 <input type="date" className={field} value={sundayDate} onChange={(event) => setSundayDate(event.target.value)} aria-label="Chủ nhật đã làm" />
                 <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
               </div>
-            </Area>
-          ) : null}
-          {monthGroups.length ? monthGroups.map((group) => (
-            <KhoiBlock key={group.id || "none"} id={group.id} label={group.label} count={group.people.length} shut={Boolean(shut[`m-${group.id}`])} onToggle={() => toggleGroup(`m-${group.id}`)}>
-              <MonthTable rows={group.people} onOpen={(id) => openPerson(id, "cong")} />
-            </KhoiBlock>
-          )) : <p className="text-sm text-slate-500">Chưa có tổng kết chấm công tháng này.</p>}
+            ) : null}
+          </DeskTabs>
         </>
       ) : (
         <>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forgetGeoOk, geoAlreadyAllowed, geoDenied, geoRemembered, phoneScreen, preciseTimeoutMs, readClockFix, rememberGeoOk } from "./clock-geo.ts";
+import { forgetGeoOk, geoAlreadyAllowed, geoDenied, geoPermissionState, geoQuietReady, geoRemembered, phoneScreen, preciseTimeoutMs, readClockFix, rememberGeoOk } from "./clock-geo.ts";
 
 function memoryStore(start: Record<string, string> = {}) {
   const data = { ...start };
@@ -147,6 +147,18 @@ test("màn hẹp hơn 1024px được coi là điện thoại", () => {
   assert.deepEqual(calls, ["(max-width: 1023px)"]);
   assert.equal(phone, true);
   assert.equal(phoneScreen({ matchMedia: () => ({ matches: false }) }), false);
+});
+
+test("đã cho phép hoặc máy từng nhớ thì lần sau lấy vị trí không hỏi lại", async () => {
+  assert.equal(await geoPermissionState({ permissions: { query: async () => ({ state: "granted" }) } }), "granted");
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "granted" }) } }, memoryStore()), true);
+  const store = memoryStore();
+  rememberGeoOk(store);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => { throw new Error("unsupported"); } } }, store), true);
+  assert.equal(await geoQuietReady({}, store), true);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "denied" }) } }, store), false);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "prompt" }) } }, store), false);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => { throw new Error("unsupported"); } } }, memoryStore()), false);
 });
 
 test("bị thu hồi quyền thì xóa nhớ trên máy", () => {

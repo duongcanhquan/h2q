@@ -54,6 +54,16 @@ test("màn chấm chỉ dùng vị trí mới, cho thử lại và gửi yêu c�
   assert.doesNotMatch(read("hooks/useGeolocation.ts"), /!phoneScreen\(\)/);
 });
 
+test("màn chấm chỉ xin vị trí lần đầu, các lần sau không bảo bật định vị", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /Cho phép vị trí/);
+  assert.match(mine, /geoQuietReady\(/);
+  assert.match(mine, /gpsFailHelp\([^)]*geoReady/);
+  assert.equal(mine.includes("Máy hỏi thì bấm Cho phép."), false);
+  assert.match(read("hooks/useGeolocation.ts"), /geoQuietReady\(/);
+  assert.match(read("lib/geo/clock-geo.ts"), /export async function geoQuietReady/);
+});
+
 test("tổng kết tháng hiện lỗi vị trí cho superadmin", () => {
   const api = read("app/api/attendance/month/route.ts");
   assert.match(api, /seeGps[\s\S]*staff_gps_fails/);

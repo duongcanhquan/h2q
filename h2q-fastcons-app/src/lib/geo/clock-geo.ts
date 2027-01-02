@@ -46,14 +46,27 @@ export function geoRemembered(store: GeoStore) {
   }
 }
 
-export async function geoAlreadyAllowed(nav: GeoNav | undefined) {
+export async function geoPermissionState(nav: GeoNav | undefined) {
   try {
     const status = await nav?.permissions?.query({ name: "geolocation" });
-    return status?.state === "granted";
+    if (status?.state === "granted" || status?.state === "denied" || status?.state === "prompt") return status.state;
+    return "unknown";
   } catch {
-    // Safari can reject a geolocation permission query. Punch still asks.
-    return false;
+    // Safari can reject a geolocation permission query.
+    return "unknown";
   }
+}
+
+export async function geoAlreadyAllowed(nav: GeoNav | undefined) {
+  return (await geoPermissionState(nav)) === "granted";
+}
+
+// Đã cho phép, hoặc Safari không hỏi được quyền nhưng máy từng lấy vị trí thành công.
+export async function geoQuietReady(nav: GeoNav | undefined, store: GeoStore) {
+  const state = await geoPermissionState(nav);
+  if (state === "granted") return true;
+  if (state === "denied" || state === "prompt") return false;
+  return geoRemembered(store);
 }
 
 export function geoDenied(code: number) {

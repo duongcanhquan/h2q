@@ -522,6 +522,29 @@ a.text-blue-700,
   color: var(--on-accent);
 }
 
+.clock-split {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.clock-split-list,
+.clock-split-detail {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .clock-split {
+    grid-template-columns: minmax(16rem, 0.95fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+
+  .clock-split-list,
+  .clock-split-detail {
+    max-height: calc(100dvh - 16rem);
+    overflow-y: auto;
+  }
+}
+
 .ledger-tabs a,
 .ledger-tabs button {
   flex: 0 0 auto;

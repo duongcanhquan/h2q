@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { forgetGeoOk, geoAlreadyAllowed, geoDenied, phoneScreen, preciseTimeoutMs, rememberGeoOk, type ClockRead } from "@/lib/geo/clock-geo";
+import { forgetGeoOk, geoDenied, geoQuietReady, phoneScreen, preciseTimeoutMs, rememberGeoOk, type ClockRead } from "@/lib/geo/clock-geo";
 import { geoDeadline, takeClockFix, type ClockTake } from "@/lib/geo/clock-gate";
 
 export type GeoFix = {
@@ -71,7 +71,8 @@ export function useGeolocation() {
         const limit = precise ? preciseTimeoutMs(phoneScreen()) : 10_000;
         const read = readOnce(precise, limit);
         // Chưa cấp quyền thì chờ lâu hơn để người dùng kịp bấm Cho phép.
-        return geoDeadline(read, geoAlreadyAllowed(navigator).then((ok) => limit + (ok ? 5_000 : 45_000)));
+        const ready = typeof window === "undefined" ? Promise.resolve(false) : geoQuietReady(navigator, window.localStorage);
+        return geoDeadline(read, ready.then((ok) => limit + (ok ? 5_000 : 45_000)));
       });
     } catch {
       found = { ok: false, reason: "khong_bat" };

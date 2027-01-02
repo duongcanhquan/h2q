@@ -52,10 +52,18 @@ export async function takeClockFix(read: (precise: boolean) => Promise<ClockRead
   return { ok: true, lat: got.lat, lng: got.lng, accuracy: got.accuracy };
 }
 
-export function gpsFailHelp(reason: GpsFail, phone: boolean): { title: string; steps: string[] } {
-  const title = `${LABELS[reason]}.`;
+export function gpsFailHelp(reason: GpsFail, phone: boolean, ready = false): { title: string; steps: string[] } {
   const browser = "Đang mở trong Zalo hoặc Facebook thì chuyển sang Chrome hay Safari.";
   const retry = "Xong bấm Thử lại.";
+  if (ready && reason !== "khong_ho_tro" && reason !== "khong_gui") {
+    return {
+      title: reason === "tu_choi" ? "Máy vừa từ chối vị trí, dù trước đó đã cho phép." : "Máy đã được phép dùng vị trí. Chưa bắt được điểm lúc này.",
+      steps: phone
+        ? ["Ra chỗ thoáng hoặc gần cửa sổ rồi bấm Thử lại.", "Nếu máy hỏi lại, bấm Cho phép khi đang dùng ứng dụng.", browser]
+        : ["Kiểm tra mạng rồi bấm Thử lại.", "Nếu vẫn lỗi, hãy chấm bằng điện thoại."],
+    };
+  }
+  const title = `${LABELS[reason]}.`;
   if (reason === "khong_ho_tro") {
     return { title, steps: [phone ? "Mở trang chấm công bằng Chrome hoặc Safari." : "Mở trang chấm công bằng Chrome hoặc Edge bản mới.", retry] };
   }

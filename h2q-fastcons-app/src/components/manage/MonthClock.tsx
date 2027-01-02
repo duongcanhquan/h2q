@@ -167,21 +167,21 @@ export function MonthClock() {
   return (
     <div className="space-y-3">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
-      <div className="grid gap-2 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+      <div className="grid gap-2 lg:grid-cols-[11rem_minmax(0,1fr)_auto_auto]">
         <input type="month" className="field min-h-12" value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Tháng" />
         <input className="field min-h-12 text-base" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gõ tên người" aria-label="Tìm tên" />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi khách</button>
-          {(pack?.projects || []).slice(0, 4).map((site) => (
-            <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
-          ))}
-        </div>
         <a className="btn btn-secondary min-h-12 w-full" href={`/api/attendance/month/xlsx?period=${encodeURIComponent(period)}`}>Tải Excel</a>
         {pack?.closed ? <p className="self-center text-sm text-slate-600">Tháng này đã chốt.</p> : (
           <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => void closeMonth()}>Chốt tháng</button>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="phone-chips flex flex-wrap gap-2">
+        <button type="button" className={`btn min-h-12 ${!project ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject("")}>Mọi khách</button>
+        {(pack?.projects || []).slice(0, 4).map((site) => (
+          <button key={site.id} type="button" className={`btn min-h-12 ${project === site.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setProject(site.id)}>{site.name}</button>
+        ))}
+      </div>
+      <div className="phone-chips flex flex-wrap gap-2">
         {[
           ["", "Mọi tình trạng"],
           ["thieu", "Thiếu chấm"],
@@ -189,37 +189,31 @@ export function MonthClock() {
           ["phu_quyet", "Có phủ quyết"],
           ...(pack?.seeGps ? [["lech", "Lệch hoặc nghi ảo"] as const] : []),
         ].map(([id, label]) => (
-          <button key={id || "all"} type="button" className={`btn min-h-11 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
+          <button key={id || "all"} type="button" className={`btn min-h-12 ${status === id ? "btn-primary" : "btn-secondary"}`} onClick={() => setStatus(id)}>{label}</button>
         ))}
       </div>
       {pack ? (
-        <div className="grid gap-2 sm:grid-cols-5">
-          <Stat label="Người" value={pack.summary.people} />
-          <Stat label="Ngày công" value={pack.summary.days} />
-          <Stat label="Thiếu chấm" value={pack.summary.missing} />
-          <Stat label="Làm thêm" value={`${pack.summary.otHours} giờ`} />
-          <Stat label="Phủ quyết" value={pack.summary.vetoed} />
-        </div>
+        <p className="rounded-2xl bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
+          {pack.summary.people} người · {pack.summary.days} ngày công · thiếu {pack.summary.missing} · làm thêm {pack.summary.otHours} giờ · phủ quyết {pack.summary.vetoed}
+        </p>
       ) : null}
       {pack?.seeGps && pack.gpsFails?.length ? <GpsFailList rows={pack.gpsFails} /> : null}
-      <DeskTabs tabs={["Tổng hợp", "Nhân viên", "Công nhân", "Chờ duyệt"]}>
-        <div className="space-y-3">
-          <StaffSummaryTable rows={pack?.staffSummary || []} days={staffRows} seeGps={Boolean(pack?.seeGps)} />
-          {canEdit ? (
-            <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 lg:grid-cols-[1fr_10rem_10rem_auto]">
-              <select className="field min-h-11" value={restWorker} onChange={(event) => setRestWorker(event.target.value)} aria-label="Người nghỉ bù">
-                <option value="">Chọn người</option>
-                {(pack?.staffSummary || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-              </select>
-              <input type="date" className="field" value={restDate} onChange={(event) => setRestDate(event.target.value)} aria-label="Ngày nghỉ bù" />
-              <input type="date" className="field" value={sundayDate} onChange={(event) => setSundayDate(event.target.value)} aria-label="Chủ nhật đã làm" />
-              <button type="button" className="btn btn-primary min-h-11" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
-            </div>
-          ) : null}
-        </div>
+      <DeskTabs tabs={["Tổng hợp", "Nhân viên", "Công nhân", "Chờ duyệt", ...(canEdit ? ["Nghỉ bù"] : [])]}>
+        <StaffSummaryTable rows={pack?.staffSummary || []} days={staffRows} seeGps={Boolean(pack?.seeGps)} />
         <StaffTable rows={staffRows} seeGps={Boolean(pack?.seeGps)} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} />
         <WorkerTable rows={workerRows} canVeto={Boolean(pack?.canVeto) && !pack?.closed} canEdit={canEdit} busy={busy} onVeto={veto} />
         <ClaimTable claims={(pack?.claims || []).filter((row) => row.status === "cho")} names={new Map((pack?.staffSummary || []).map((row) => [row.id, row.name]))} busy={busy} closed={Boolean(pack?.closed)} onReview={reviewClaim} />
+        {canEdit ? (
+          <div className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200 lg:grid-cols-[1fr_10rem_10rem_auto]">
+            <select className="field min-h-11" value={restWorker} onChange={(event) => setRestWorker(event.target.value)} aria-label="Người nghỉ bù">
+              <option value="">Chọn người</option>
+              {(pack?.staffSummary || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <input type="date" className="field" value={restDate} onChange={(event) => setRestDate(event.target.value)} aria-label="Ngày nghỉ bù" />
+            <input type="date" className="field" value={sundayDate} onChange={(event) => setSundayDate(event.target.value)} aria-label="Chủ nhật đã làm" />
+            <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy || !restWorker} onClick={() => void markRest()}>Nghỉ bù</button>
+          </div>
+        ) : null}
       </DeskTabs>
     </div>
   );
@@ -253,31 +247,35 @@ function StaffSummaryTable({ rows, days, seeGps }: { rows: StaffSum[]; days: Row
   const person = rows.find((row) => row.id === picked) || null;
   const personDays = staffDaysOf(days, picked);
   return (
-    <div className="space-y-3">
-      {groups.map((group) => (
-        <section key={group.id || "none"} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-          <h2 className="border-b border-slate-100 px-3 py-2 text-sm font-semibold text-[#9A3412]">{group.label} · {group.people.length}</h2>
-          <ul>
-            {group.people.map((row) => (
-              <li key={row.id} className="border-b border-slate-100 last:border-0">
-                <button type="button" className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => setPicked(row.id)}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-slate-950">{row.name}{row.missingKhoi ? " · thiếu khối" : ""}</span>
-                    <span className="block text-xs text-slate-500">{isFixedPay(row.khoi) ? "Lương cố định" : `${row.workDays} công`}{row.missingDays ? ` · thiếu ${row.missingDays}` : ""}{row.pendingHours ? ` · chờ ${row.pendingHours} giờ` : ""}</span>
-                  </span>
-                  <span className="text-xs font-semibold text-[#9A3412]">Mở</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {person ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={person.name} onClick={() => setPicked("")}>
-          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="clock-split">
+      <div className={`clock-split-list ${person ? "max-lg:hidden" : ""}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Danh sách</p>
+        {groups.map((group) => (
+          <section key={group.id || "none"} className="mb-2 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            <h2 className="border-b border-slate-100 px-3 py-2 text-sm font-semibold text-[#9A3412]">{group.label} · {group.people.length}</h2>
+            <ul>
+              {group.people.map((row) => (
+                <li key={row.id} className="border-b border-slate-100 last:border-0">
+                  <button type="button" className={`flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left ${picked === row.id ? "bg-[#FFF7ED]" : ""}`} onClick={() => setPicked(row.id)}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-slate-950">{row.name}{row.missingKhoi ? " · thiếu khối" : ""}</span>
+                      <span className="block text-xs text-slate-500">{isFixedPay(row.khoi) ? "Lương cố định" : `${row.workDays} công`}{row.missingDays ? ` · thiếu ${row.missingDays}` : ""}{row.pendingHours ? ` · chờ ${row.pendingHours} giờ` : ""}</span>
+                    </span>
+                    <span className="text-xs font-semibold text-[#9A3412]">Mở</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <div className={`clock-split-detail ${person ? "" : "max-lg:hidden"}`} role="dialog" aria-label={person?.name || "Thông tin người"}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Thông tin</p>
+        {person ? (
+          <div className="max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="section-title">{person.name}</h2>
-              <button type="button" className="min-h-11 px-3 text-sm font-semibold text-[#9A3412]" onClick={() => setPicked("")}>Đóng</button>
+              <button type="button" className="min-h-12 px-3 text-sm font-semibold text-[#9A3412] lg:hidden" onClick={() => setPicked("")}>Quay lại danh sách</button>
             </div>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <p data-label="Khối">Khối <b>{khoiLabel(person.khoi)}</b></p>
@@ -293,7 +291,7 @@ function StaffSummaryTable({ rows, days, seeGps }: { rows: StaffSum[]; days: Row
               <p data-label="Nghỉ có lương">Nghỉ có lương <b>{person.paidLeave || 0}</b></p>
               <p data-label="Nghỉ không lương">Nghỉ không lương <b>{person.unpaidLeave || 0}</b></p>
             </div>
-            <h3 className="mt-4 mb-2 text-sm font-semibold text-[#9A3412]">Từng ngày</h3>
+            <h3 className="text-sm font-semibold text-[#9A3412]">Từng ngày</h3>
             {personDays.length ? (
               <ul className="space-y-2">
                 {personDays.map((day) => (
@@ -316,64 +314,70 @@ function StaffSummaryTable({ rows, days, seeGps }: { rows: StaffSum[]; days: Row
               <p className="text-sm text-slate-500">Chưa có lần tự chấm trong tháng, hoặc bộ lọc đang ẩn các ngày này.</p>
             )}
           </div>
-        </div>
-      ) : null}
+        ) : (
+          <p className="rounded-2xl bg-white px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Chọn một người trong danh sách.</p>
+        )}
+      </div>
     </div>
   );
 }
 
 function ClaimTable({ claims, names, busy, closed, onReview }: { claims: Claim[]; names: Map<string, string>; busy: boolean; closed: boolean; onReview: (id: string, status: "nhan" | "khong", extra?: Record<string, unknown>) => Promise<void> }) {
+  const [picked, setPicked] = useState("");
   if (!claims.length) return <p className="text-sm text-slate-500">Không còn yêu cầu chờ duyệt.</p>;
+  const row = claims.find((item) => item.id === picked) || null;
   return (
-    <div className="phone-table overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-            <th className="px-3 py-2">Người</th>
-            <th className="px-3 py-2">Ngày</th>
-            <th className="px-3 py-2">Loại</th>
-            <th className="px-3 py-2">Từ</th>
-            <th className="px-3 py-2">Đến</th>
-            <th className="px-3 py-2">Giờ</th>
-            <th className="px-3 py-2">Nội dung</th>
-            <th className="px-3 py-2">Duyệt</th>
-          </tr>
-        </thead>
-        <tbody>
-          {claims.map((row) => (
-            <tr key={`${row.id}|${row.time_from}|${row.time_to}`} className="border-b border-slate-100 align-top">
-              <td className="px-3 py-2 font-semibold" data-label="Người">{names.get(row.worker_id) || "Nhân viên"}</td>
-              <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{String(row.work_date).slice(0, 10)}</td>
-              <td className="px-3 py-2" data-label="Loại">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"}</td>
-              <td className="px-3 py-2" data-label="Từ"><input id={`from-${row.id}`} type="time" className="field" defaultValue={row.time_from || ""} disabled={closed} /></td>
-              <td className="px-3 py-2" data-label="Đến"><input id={`to-${row.id}`} type="time" className="field" defaultValue={row.time_to || ""} disabled={closed} /></td>
-              <td className="px-3 py-2" data-label="Giờ">{row.kind === "lam_them" ? <input id={`hours-${row.id}`} type="number" step="0.1" className="field" defaultValue={row.hours} disabled={closed} /> : "—"}</td>
-              <td className="px-3 py-2 text-slate-600" data-label="Nội dung">
-                <p>{row.note}</p>
-                {row.kind === "sua_ngay" && (!row.time_from || !row.time_to) ? <p className="mt-1 text-amber-800">Cần đủ giờ vào (Từ) và giờ ra (Đến) mới nhận được.</p> : null}
-                <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
-              </td>
-              <td className="px-3 py-2" data-label="Duyệt">
-                {closed ? null : (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => {
-                      const timeFrom = (document.getElementById(`from-${row.id}`) as HTMLInputElement | null)?.value || "";
-                      const timeTo = (document.getElementById(`to-${row.id}`) as HTMLInputElement | null)?.value || "";
-                      const hours = Number((document.getElementById(`hours-${row.id}`) as HTMLInputElement | null)?.value);
-                      const extra: Record<string, unknown> = { time_from: timeFrom, time_to: timeTo, hours };
-                      void onReview(row.id, "nhan", extra);
-                    }}>Nhận</button>
-                    <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => {
-                      const note = window.prompt("Lý do không nhận") || "";
-                      if (note.trim()) void onReview(row.id, "khong", { review_note: note });
-                    }}>Không nhận</button>
-                  </div>
-                )}
-              </td>
-            </tr>
+    <div className="clock-split">
+      <div className={`clock-split-list ${row ? "max-lg:hidden" : ""}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Danh sách</p>
+        <ul className="space-y-2">
+          {claims.map((item) => (
+            <li key={item.id}>
+              <button type="button" className={`flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ring-1 ring-slate-200 ${picked === item.id ? "bg-[#FFF7ED]" : "bg-white"}`} onClick={() => setPicked(item.id)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-slate-950">{names.get(item.worker_id) || "Nhân viên"}</span>
+                  <span className="block text-xs text-slate-500">{String(item.work_date).slice(0, 10)} · {item.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"}</span>
+                </span>
+                <span className="text-xs font-semibold text-[#9A3412]">Mở</span>
+              </button>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      </div>
+      <div className={`clock-split-detail ${row ? "" : "max-lg:hidden"}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Thông tin</p>
+        {row ? (
+          <div className="space-y-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <button type="button" className="min-h-12 text-sm font-semibold text-[#9A3412] lg:hidden" onClick={() => setPicked("")}>Quay lại danh sách</button>
+            <p className="font-semibold text-slate-950">{names.get(row.worker_id) || "Nhân viên"} · {String(row.work_date).slice(0, 10)}</p>
+            <p className="text-sm text-slate-600">{row.kind === "lam_them" ? "Làm thêm" : "Sửa đổi"} · {row.note}</p>
+            {row.kind === "sua_ngay" && (!row.time_from || !row.time_to) ? <p className="text-sm text-amber-800">Cần đủ giờ vào (Từ) và giờ ra (Đến) mới nhận được.</p> : null}
+            <ClaimPhotos photo1={row.photo_1} photo2={row.photo_2} />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block"><span className="field-label">Từ</span><input id={`from-${row.id}`} type="time" className="field mt-1" defaultValue={row.time_from || ""} disabled={closed} /></label>
+              <label className="block"><span className="field-label">Đến</span><input id={`to-${row.id}`} type="time" className="field mt-1" defaultValue={row.time_to || ""} disabled={closed} /></label>
+            </div>
+            {row.kind === "lam_them" ? <label className="block"><span className="field-label">Giờ</span><input id={`hours-${row.id}`} type="number" step="0.1" className="field mt-1" defaultValue={row.hours} disabled={closed} /></label> : null}
+            {closed ? null : (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy} onClick={() => {
+                  const timeFrom = (document.getElementById(`from-${row.id}`) as HTMLInputElement | null)?.value || "";
+                  const timeTo = (document.getElementById(`to-${row.id}`) as HTMLInputElement | null)?.value || "";
+                  const hours = Number((document.getElementById(`hours-${row.id}`) as HTMLInputElement | null)?.value);
+                  const extra: Record<string, unknown> = { time_from: timeFrom, time_to: timeTo, hours };
+                  void onReview(row.id, "nhan", extra);
+                }}>Nhận</button>
+                <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => {
+                  const note = window.prompt("Lý do không nhận") || "";
+                  if (note.trim()) void onReview(row.id, "khong", { review_note: note });
+                }}>Không nhận</button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-white px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Chọn một yêu cầu trong danh sách.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -388,15 +392,6 @@ function ClaimPhotos({ photo1, photo2 }: { photo1?: string | null; photo2?: stri
           <img src={url} alt="Ảnh minh chứng" className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200" />
         </a>
       ))}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-2xl bg-white px-3 py-3 ring-1 ring-slate-200">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="text-lg font-semibold text-slate-950">{value}</p>
     </div>
   );
 }
@@ -423,59 +418,56 @@ function LeaveTag({ row }: { row: Pick<Row, "leave" | "leaveClash"> }) {
 }
 
 function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Row[]; seeGps: boolean; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
+  const [picked, setPicked] = useState("");
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có nhân viên tự chấm trong tháng này.</p>;
+  const row = rows.find((item) => item.id === picked) || null;
   return (
-    <>
-      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-        <table className="w-full min-w-[52rem] text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">Người</th>
-              <th className="px-3 py-2">Ngày</th>
-              <th className="px-3 py-2">Khách</th>
-              <th className="px-3 py-2">Vào</th>
-              <th className="px-3 py-2">Ra</th>
-              <th className="px-3 py-2">Công</th>
-              <th className="px-3 py-2">Ghi chú</th>
-              <th className="px-3 py-2">Lần chấm</th>
-            </tr>
-          </thead>
-          <tbody className="list-rows">
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-slate-100 align-top">
-                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
-                <td className="px-3 py-2" data-label="Khách">{row.project_name || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || (row.leaveOnly ? "—" : "chưa tan ca")}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}{row.missing ? " · thiếu chấm" : ""}<LeaveTag row={row} /></td>
-                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
-                <td className="px-3 py-2" data-label="Lần chấm">
-                  <div className="space-y-2">
-                    {row.punches.map((punch) => (
-                      <div key={punch.id} className="flex flex-wrap items-center gap-2">
-                        <span>{labelOf(punch.kind)} {punch.at}</span>
-                        <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-                        {seeGps ? <span className="text-slate-600">{gpsNote(punch)}</span> : null}
-                        {canVeto ? (
-                          <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-                            {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-                          </button>
-                        ) : null}
-                      </div>
-                    ))}
-                    {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-                  </div>
-                </td>
+    <div className="clock-split">
+      <div className={`clock-split-list ${row ? "max-lg:hidden" : ""}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Danh sách</p>
+        <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Người</th>
+                <th className="px-3 py-2">Ngày</th>
+                <th className="px-3 py-2">Khách</th>
+                <th className="px-3 py-2">Vào</th>
+                <th className="px-3 py-2">Ra</th>
+                <th className="px-3 py-2">Công</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="list-rows">
+              {rows.map((item) => (
+                <tr key={item.id} className={`cursor-pointer border-b border-slate-100 ${picked === item.id ? "bg-[#FFF7ED]" : ""}`} onClick={() => setPicked(item.id)}>
+                  <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{item.worker_name}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{item.work_date}</td>
+                  <td className="px-3 py-2" data-label="Khách">{item.project_name || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{item.start || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{item.end || (item.leaveOnly ? "—" : "chưa tan ca")}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(item.status)}{item.missing ? " · thiếu chấm" : ""}<LeaveTag row={item} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul className="list-rows space-y-2 lg:hidden">
+          {rows.map((item) => (
+            <li key={item.id}>
+              <button type="button" className={`w-full rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 ${picked === item.id ? "bg-[#FFF7ED]" : "bg-white"}`} onClick={() => setPicked(item.id)}>
+                <p className="text-sm font-semibold text-slate-950">{item.worker_name} · {item.work_date}</p>
+                <p className="text-sm text-slate-600">{timeText(item)}{item.missing ? " · thiếu chấm" : ""}</p>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="list-rows space-y-2 lg:hidden">
-        {rows.map((row) => (
-          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
-            <p className="text-sm font-semibold text-slate-950">{row.worker_name} · {row.work_date}{row.project_name ? ` · ${row.project_name}` : ""}</p>
+      <div className={`clock-split-detail ${row ? "" : "max-lg:hidden"}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Thông tin</p>
+        {row ? (
+          <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+            <button type="button" className="min-h-12 text-sm font-semibold text-[#9A3412] lg:hidden" onClick={() => setPicked("")}>Quay lại danh sách</button>
+            <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date}{row.project_name ? ` · ${row.project_name}` : ""}</p>
             <p className="text-sm text-slate-600">{timeText(row)}{row.missing ? " · thiếu chấm" : ""}</p>
             <LeaveTag row={row} />
             {row.note ? <p className="text-sm text-slate-600">{row.note}</p> : null}
@@ -483,7 +475,7 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
               <div key={punch.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{labelOf(punch.kind)} {punch.at}</span>
                 <span>{punch.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-                {seeGps ? <span className="block w-full text-slate-600">{gpsNote(punch)}</span> : null}
+                {seeGps ? <span className="text-slate-600">{gpsNote(punch)}</span> : null}
                 {canVeto ? (
                   <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ punch_id: punch.id, review: punch.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
                     {punch.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
@@ -492,74 +484,79 @@ function StaffTable({ rows, seeGps, canVeto, canEdit, busy, onVeto }: { rows: Ro
               </div>
             ))}
             {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-          </li>
-        ))}
-      </ul>
-    </>
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-white px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Chọn một ngày trong danh sách.</p>
+        )}
+      </div>
+    </div>
   );
 }
 
 function WorkerTable({ rows, canVeto, canEdit, busy, onVeto }: { rows: Row[]; canVeto: boolean; canEdit: boolean; busy: boolean; onVeto: (payload: Record<string, string>) => Promise<void> }) {
+  const [picked, setPicked] = useState("");
   if (!rows.length) return <p className="text-sm text-slate-500">Chưa có công nhân được chấm trong tháng này.</p>;
+  const row = rows.find((item) => item.id === picked) || null;
   return (
-    <>
-      <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
-        <table className="w-full min-w-[48rem] text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">Người</th>
-              <th className="px-3 py-2">Ngày</th>
-              <th className="px-3 py-2">Khách</th>
-              <th className="px-3 py-2">Vào</th>
-              <th className="px-3 py-2">Ra</th>
-              <th className="px-3 py-2">Công</th>
-              <th className="px-3 py-2">Ghi chú</th>
-              <th className="px-3 py-2">Duyệt</th>
-            </tr>
-          </thead>
-          <tbody className="list-rows">
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-slate-100 align-top">
-                <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{row.worker_name}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{row.work_date}</td>
-                <td className="px-3 py-2" data-label="Khách">{row.project_name}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{row.start || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{row.end || "—"}</td>
-                <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(row.status)}</td>
-                <td className="px-3 py-2 text-slate-600" data-label="Ghi chú">{row.note || "—"}</td>
-                <td className="px-3 py-2" data-label="Duyệt">
-                  <div className="space-y-2">
-                    <span>{row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-                    {canVeto ? (
-                      <button type="button" className="btn btn-secondary min-h-12" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-                        {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-                      </button>
-                    ) : null}
-                    {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-                  </div>
-                </td>
+    <div className="clock-split">
+      <div className={`clock-split-list ${row ? "max-lg:hidden" : ""}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Danh sách</p>
+        <div className="phone-table hidden lg:block overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Người</th>
+                <th className="px-3 py-2">Ngày</th>
+                <th className="px-3 py-2">Khách</th>
+                <th className="px-3 py-2">Vào</th>
+                <th className="px-3 py-2">Ra</th>
+                <th className="px-3 py-2">Công</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="list-rows">
+              {rows.map((item) => (
+                <tr key={item.id} className={`cursor-pointer border-b border-slate-100 ${picked === item.id ? "bg-[#FFF7ED]" : ""}`} onClick={() => setPicked(item.id)}>
+                  <td className="px-3 py-2 font-semibold text-slate-950" data-label="Người">{item.worker_name}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Ngày">{item.work_date}</td>
+                  <td className="px-3 py-2" data-label="Khách">{item.project_name}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Vào">{item.start || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Ra">{item.end || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" data-label="Công">{statusLabel(item.status)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul className="list-rows space-y-2 lg:hidden">
+          {rows.map((item) => (
+            <li key={item.id}>
+              <button type="button" className={`w-full rounded-xl bg-white px-3 py-2 text-left text-sm ring-1 ring-slate-200 ${picked === item.id ? "bg-[#FFF7ED]" : ""}`} onClick={() => setPicked(item.id)}>
+                {item.worker_name} · {item.work_date} · {item.start || "—"}–{item.end || "—"} · {statusLabel(item.status)}
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="list-rows space-y-2 lg:hidden">
-        {rows.map((row) => (
-          <li key={row.id} className="space-y-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1">{row.worker_name} · {row.work_date} · {row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</span>
-              {canVeto ? (
-                <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
-                  {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
-                </button>
-              ) : null}
-            </div>
+      <div className={`clock-split-detail ${row ? "" : "max-lg:hidden"}`}>
+        <p className="mb-2 text-sm font-semibold text-[#9A3412]">Thông tin</p>
+        {row ? (
+          <div className="space-y-2 rounded-2xl bg-white p-3 text-sm ring-1 ring-slate-200">
+            <button type="button" className="min-h-12 text-sm font-semibold text-[#9A3412] lg:hidden" onClick={() => setPicked("")}>Quay lại danh sách</button>
+            <p className="font-semibold text-slate-950">{row.worker_name} · {row.work_date} · {row.project_name}</p>
+            <p>{row.start || "—"}–{row.end || "—"} · {statusLabel(row.status)} · {row.review === "phu_quyet" ? "Phủ quyết" : "Đồng ý"}</p>
             {row.note ? <p className="text-slate-600">{row.note}</p> : null}
+            {canVeto ? (
+              <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={busy} onClick={() => void onVeto({ attendance_id: row.attendance_id || row.id, review: row.review === "phu_quyet" ? "dong_y" : "phu_quyet" })}>
+                {row.review === "phu_quyet" ? "Đồng ý lại" : "Phủ quyết"}
+              </button>
+            ) : null}
             {canEdit && !row.leaveOnly ? <EditDay row={row} busy={busy} onSave={onVeto} /> : null}
-          </li>
-        ))}
-      </ul>
-    </>
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-white px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Chọn một ngày trong danh sách.</p>
+        )}
+      </div>
+    </div>
   );
 }
 

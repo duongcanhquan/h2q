@@ -44,6 +44,7 @@ export function LeaveBoard() {
   const [reason, setReason] = useState("phep_nam");
   const [note, setNote] = useState("");
   const [sunday, setSunday] = useState("");
+  const [pane, setPane] = useState<"lich" | "cho" | "nhap" | "nhan">("lich");
 
   async function load(force = false) {
     const entry = await getJson("/api/attendance/leave", force);
@@ -139,8 +140,14 @@ export function LeaveBoard() {
   return (
     <div className="space-y-4">
       {message ? <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{message}</p> : null}
+      <div className="clock-tabs">
+        <button type="button" className={pane === "lich" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("lich")}>Lịch nghỉ</button>
+        <button type="button" className={pane === "cho" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("cho")}>Chờ duyệt</button>
+        <button type="button" className={pane === "nhap" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("nhap")}>Nhập hộ</button>
+        <button type="button" className={pane === "nhan" ? "clock-tab is-on" : "clock-tab"} onClick={() => setPane("nhan")}>Đã nhận</button>
+      </div>
 
-      <section className="space-y-2">
+      {pane === "lich" ? <section className="space-y-2">
         <div className="phone-chips flex flex-wrap gap-2">
           {RANGES.map((item) => (
             <button key={item.id} type="button" aria-pressed={range === item.id} className={`btn min-h-12 ${range === item.id ? "btn-primary" : "btn-secondary"}`} onClick={() => setRange(item.id)}>{item.label}</button>
@@ -166,9 +173,9 @@ export function LeaveBoard() {
             ))}
           </div>
         )}
-      </section>
+      </section> : null}
 
-      <section className="space-y-2">
+      {pane === "cho" ? <section className="space-y-2">
         <h2 className="section-title">Chờ duyệt · {pending.length}</h2>
         {pending.length === 0 ? <p className="text-sm text-slate-500">Không còn đơn nghỉ chờ duyệt.</p> : (
           <ul className="space-y-2">
@@ -191,9 +198,9 @@ export function LeaveBoard() {
             ))}
           </ul>
         )}
-      </section>
+      </section> : null}
 
-      <section className="space-y-3 rounded-2xl bg-white px-3 py-3 ring-1 ring-slate-200">
+      {pane === "nhap" ? <section className="space-y-3 rounded-2xl bg-white px-3 py-3 ring-1 ring-slate-200">
         <h2 className="section-title">Nhập hộ</h2>
         <p className="text-sm text-slate-600">Ghi đơn cho người không tự gửi được. Lưu là nhận luôn.</p>
         {picked ? (
@@ -256,9 +263,9 @@ export function LeaveBoard() {
           {enterTotal > 0 ? `Nghỉ ${dayCount(enterTotal)} ngày làm việc` : "Ngày đã chọn không phải ngày làm việc."}
         </p>
         <button type="button" className="btn btn-primary min-h-12 w-full" disabled={busy || !who || enterTotal <= 0} onClick={() => void enter()}>Lưu đơn nghỉ</button>
-      </section>
+      </section> : null}
 
-      <section className="space-y-2">
+      {pane === "nhan" ? <section className="space-y-2">
         <h2 className="section-title">Đã nhận tháng này · {taken.length}</h2>
         {taken.length === 0 ? <p className="text-sm text-slate-500">Chưa có đơn nghỉ đã nhận trong tháng.</p> : (
           <ul className="space-y-2">
@@ -273,7 +280,7 @@ export function LeaveBoard() {
             ))}
           </ul>
         )}
-      </section>
+      </section> : null}
     </div>
   );
 }

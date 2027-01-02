@@ -54,6 +54,20 @@ test("mỗi lý do có tên cho người xem và cách xử lý cho nhân viên"
   assert.match(gpsFailHelp("tu_choi", true).steps.join(" "), /iPhone[\s\S]*Android/);
 });
 
+test("đã cho phép vị trí rồi thì lỗi sau đó không bảo bật định vị", () => {
+  const later = gpsFailHelp("het_gio", true, true);
+  const blocked = gpsFailHelp("khong_bat", true, true);
+  const denied = gpsFailHelp("tu_choi", true, true);
+  for (const help of [later, blocked, denied]) {
+    assert.equal(/bật định vị|Dịch vụ định vị|bật Vị trí/.test(help.steps.join(" ")), false, help.title);
+    assert.ok(help.steps.length >= 2);
+  }
+  assert.match(later.title, /đã được phép/);
+  assert.match(blocked.title, /đã được phép/);
+  assert.match(gpsFailHelp("tu_choi", true).steps.join(" "), /iPhone[\s\S]*Android/);
+  assert.match(gpsFailHelp("het_gio", true).steps.join(" "), /bật định vị/);
+});
+
 test("yêu cầu thay cho lần chấm lỗi vị trí điền sẵn lý do và giờ", () => {
   const vao = clockFailClaim({ kind: "vao", at: "07:28", reason: "het_gio" });
   assert.equal(vao.from, "07:28");

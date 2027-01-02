@@ -6,7 +6,7 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
-import { phoneScreen } from "@/lib/geo/clock-geo";
+import { geoQuietReady, phoneScreen } from "@/lib/geo/clock-geo";
 import { backupLeaveClaim, clockFailClaim, todayBackup, gpsFailHelp, type GpsFail } from "@/lib/geo/clock-gate";
 import { claimPhotoDay, claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
 import { compressImageFile } from "@/lib/media/compress";
@@ -35,6 +35,7 @@ function statusLabel(status: string) {
 export function MineClock() {
   const { loading: gpsLoading, captureClock } = useGeolocation();
   const [gpsFail, setGpsFail] = useState<{ reason: GpsFail; at: string; phone: boolean } | null>(null);
+  const [geoReady, setGeoReady] = useState(false);
   const [sites, setSites] = useState<Site[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [query, setQuery] = useState("");
@@ -79,7 +80,7 @@ export function MineClock() {
     return sites.filter((site) => foldSearch(site.name).includes(needle));
   }, [query, sites]);
   const choosing = picking || !picked;
-  const gpsHelp = gpsFail ? gpsFailHelp(gpsFail.reason, gpsFail.phone) : null;
+  const gpsHelp = gpsFail ? gpsFailHelp(gpsFail.reason, gpsFail.phone, geoReady) : null;
   // Hộp ngày chỉ mở ở màn Chấm khi gửi chấm bù.
   const fromFail = pane === "cham" && Boolean(pickedDay);
   const askNote = main === "tan" && noteOffered(now, marks);
@@ -170,6 +171,7 @@ export function MineClock() {
   useEffect(() => {
     const boot = window.setTimeout(() => {
       void load();
+      void geoQuietReady(navigator, window.localStorage).then(setGeoReady).catch(() => setGeoReady(false));
     }, 0);
     const timer = window.setInterval(() => setNow(clockNowHoChiMinh()), 1_000);
     return () => {
@@ -183,6 +185,23 @@ export function MineClock() {
     setPicking(false);
     setQuery("");
     window.localStorage.setItem(STORE, id);
+  }
+
+  async function allowGeo() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const fresh = await captureClock();
+      if (!fresh.ok) {
+        if (fresh.reason === "tu_choi") setGeoReady(false);
+        setGpsFail({ reason: fresh.reason, at: clockNowHoChiMinh(), phone: phoneScreen() });
+        return;
+      }
+      setGeoReady(true);
+      setGpsFail(null);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function askPunch(kind: string) {
@@ -216,6 +235,7 @@ export function MineClock() {
       const device = phone ? "dien_thoai" : "may_tinh";
       const fresh = await captureClock();
       if (!fresh.ok) {
+        if (fresh.reason === "tu_choi") setGeoReady(false);
         setGpsFail((old) => ({ reason: fresh.reason, at: old?.at || clockNowHoChiMinh(), phone }));
         void fetch("/api/attendance/mine", {
           method: "POST",
@@ -226,6 +246,7 @@ export function MineClock() {
         return;
       }
       setGpsFail(null);
+      setGeoReady(true);
       const response = await fetch("/api/attendance/mine", {
         method: "POST",
         credentials: "include",
@@ -403,6 +424,23 @@ export function MineClock() {
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)]">
           <div className="space-y-4">
             <p className="text-center text-5xl font-semibold tracking-tight text-slate-950">{now}</p>
+            {!geoReady ? (
+              <div className="space-y-3">
+                <button type="button" disabled={busy} onClick={() => void allowGeo()} className="btn btn-primary min-h-24 w-full text-3xl">
+                  {busy ? "Đang lấy vị trí…" : "Cho phép vị trí"}
+                </button>
+                {gpsHelp && !pendingKind ? (
+                  <div role="alert" className="space-y-2 rounded-2xl bg-amber-50 px-3 py-3 text-base text-amber-900 ring-1 ring-amber-300">
+                    <p className="text-lg font-semibold">{gpsHelp.title}</p>
+                    <ol className="list-decimal space-y-1 pl-5">
+                      {gpsHelp.steps.map((step) => <li key={step}>{step}</li>)}
+                    </ol>
+                  </div>
+                ) : (
+                  <p className="text-center text-lg text-slate-700">Bấm một lần. Các lần sau máy tự lấy vị trí.</p>
+                )}
+              </div>
+            ) : null}
             {choosing ? (
               <section className="space-y-3">
                 <p className="text-xl font-semibold text-slate-950">Địa điểm làm việc</p>
@@ -430,7 +468,7 @@ export function MineClock() {
                 <span className="text-lg font-semibold text-[#9A3412]">Đổi địa điểm</span>
               </button>
             )}
-            <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p>
+            {geoReady ? null : <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p>}
             {!choosing ? (
               <>
                 {askNote ? (
@@ -451,11 +489,10 @@ export function MineClock() {
                     ) : (
                       <>
                         <p className="text-2xl font-semibold text-slate-950">{clockCheer(pendingKind, fullName, now)}</p>
-                        <p className="text-base text-slate-700">Cần có vị trí để chấm công. Máy hỏi thì bấm Cho phép.</p>
                         {backup ? <p className="text-base text-amber-900">Máy sẽ ghi giờ vào là {now}. Muốn giữ giờ {backup.from} đã báo thì phải chờ người duyệt chấp nhận.</p> : null}
                       </>
                     )}
-                    <button type="button" disabled={busy || closed} onClick={() => void punch(pendingKind)} className="btn btn-primary min-h-20 w-full text-2xl">
+                    <button type="button" disabled={busy || closed || (!geoReady && !gpsHelp)} onClick={() => void punch(pendingKind)} className="btn btn-primary min-h-24 w-full text-3xl">
                       {busy ? (gpsLoading ? "Đang lấy vị trí…" : "Đang chấm…") : gpsHelp ? "Thử lại" : "Xác nhận"}
                     </button>
                     {gpsHelp ? (
@@ -473,7 +510,7 @@ export function MineClock() {
                     <p className="text-lg text-slate-800">Vào {backup.from}{backup.to ? ` · Ra ${backup.to}` : " · Chưa báo giờ ra"}</p>
                     {backup.to ? null : (
                       <>
-                        <button type="button" disabled={busy || closed} onClick={() => openBackup("", "", backupLeaveClaim(backup.from, clockNowHoChiMinh()))} className="btn btn-primary min-h-20 w-full text-2xl">
+                        <button type="button" disabled={busy || closed} onClick={() => openBackup("", "", backupLeaveClaim(backup.from, clockNowHoChiMinh()))} className="btn btn-primary min-h-24 w-full text-3xl">
                           Báo giờ tan ca
                         </button>
                         <p className="text-base text-slate-700">Bấm khi hết ca để gửi đủ giờ vào và giờ ra cho người duyệt.</p>
@@ -484,7 +521,7 @@ export function MineClock() {
                     )}
                   </div>
                 ) : main ? (
-                  <button type="button" disabled={busy || closed} onClick={() => askPunch(main)} className="btn btn-primary min-h-20 w-full text-2xl">
+                  <button type="button" disabled={busy || closed || !geoReady} onClick={() => askPunch(main)} className="btn btn-primary min-h-24 w-full text-3xl">
                     {LABELS[main]}
                   </button>
                 ) : (
@@ -506,7 +543,7 @@ export function MineClock() {
                     <button type="button" className="btn btn-secondary min-h-12 w-full text-lg" disabled={busy} onClick={() => setTodayOtOpen(false)}>Quay lại</button>
                   </div>
                 ) : (
-                  <button type="button" disabled={busy} onClick={() => { setClaimNote(""); setClaimFrom("17:00"); setClaimTo("19:00"); setTodayOtOpen(true); }} className={`btn w-full ${main ? "btn-secondary min-h-16 text-xl" : "btn-primary min-h-20 text-2xl"}`}>
+                  <button type="button" disabled={busy} onClick={() => { setClaimNote(""); setClaimFrom("17:00"); setClaimTo("19:00"); setTodayOtOpen(true); }} className={`btn w-full ${main ? "btn-secondary min-h-16 text-xl" : "btn-primary min-h-24 text-3xl"}`}>
                     Đăng ký làm thêm hôm nay
                   </button>
                 )}

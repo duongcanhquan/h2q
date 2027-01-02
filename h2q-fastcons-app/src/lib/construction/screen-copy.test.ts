@@ -514,7 +514,7 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   assert.match(mine, /Không tải được yêu cầu làm thêm/);
   assert.match(mine, /claimsReady/);
   assert.match(mine, /finally \{\s*setBusy\(false\);/);
-  assert.match(mine, /main \? "btn-secondary min-h-16 text-xl" : "btn-primary min-h-20 text-2xl"/);
+  assert.match(mine, /main \? "btn-secondary min-h-16 text-xl" : "btn-primary min-h-24 text-3xl"/);
   assert.match(mine, /todayInHoChiMinh\(\)\.slice\(0, 7\)/);
   assert.match(mine, /monthSeq\.current \+= 1/);
   assert.match(mine, /claim-photo/);
@@ -740,6 +740,29 @@ test("cài đặt lương và tổng kết tháng thu gọn thành danh sách, m
   const month = read("components/manage/MonthClock.tsx");
   assert.match(month, /khoiLabel|Khối quản trị/);
   assert.match(month, /role="dialog"/);
+});
+
+test("màn chấm điện thoại nút to, ít chữ, lần chấm gọn", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /min-h-24/);
+  assert.match(mine, /text-3xl/);
+  assert.match(mine, /Cho phép vị trí/);
+  assert.equal(mine.includes("Máy hỏi thì bấm Cho phép."), false);
+});
+
+test("tổng kết tháng và ngày nghỉ chia danh sách với thông tin", () => {
+  const month = read("components/manage/MonthClock.tsx");
+  assert.match(month, /clock-split/);
+  assert.match(month, /Danh sách/);
+  assert.match(month, /Thông tin/);
+  assert.match(month, /Quay lại danh sách/);
+  const leave = read("components/manage/LeaveBoard.tsx");
+  assert.match(leave, /clock-tabs/);
+  assert.match(leave, /Lịch nghỉ/);
+  const people = read("components/manage/PeopleBoard.tsx");
+  assert.match(people, /clock-split|DeskTabs|clock-tabs/);
+  const css = read("app/globals.css");
+  assert.match(css, /\.clock-split/);
 });
 
 test("cửa sổ một người hiện từng ngày, giờ từng lần chấm và định vị", () => {

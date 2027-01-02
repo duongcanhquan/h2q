@@ -147,7 +147,7 @@ export function UserGuide() {
           <p>Người công ty tự chấm trên điện thoại. Kỹ sư chấm công nhân mình quản lý. Không ghi việc trong ngày.</p>
           <ol>
             <li>Mở <b>Chấm công</b>, tab <b>Của tôi</b>. Chọn <b>Địa điểm làm việc</b>. Bấm nút lớn <b>Vào ca</b>, rồi <b>Tan ca</b>.</li>
-            <li>Phải có vị trí mới chấm được. Bật định vị và cho phép trình duyệt dùng vị trí. Chưa lấy được thì làm theo hướng dẫn trên màn rồi bấm <b>Thử lại</b>. Vẫn lỗi thì bấm <b>Gửi yêu cầu chấm bù</b>, kèm ảnh, để người duyệt công xử lý. Đã gửi lúc vào ca thì cuối ngày bấm <b>Báo giờ tan ca</b>. Superadmin xem lý do lỗi ở <b>Tổng kết tháng</b>.</li>
+            <li>Phải có vị trí mới chấm được. Lần đầu bấm <b>Cho phép vị trí</b>; các lần sau máy tự lấy vị trí. Chưa lấy được thì làm theo hướng dẫn trên màn rồi bấm <b>Thử lại</b>. Vẫn lỗi thì bấm <b>Gửi yêu cầu chấm bù</b>, kèm ảnh, để người duyệt công xử lý. Đã gửi lúc vào ca thì cuối ngày bấm <b>Báo giờ tan ca</b>. Superadmin xem lý do lỗi ở <b>Tổng kết tháng</b>.</li>
             <li>Làm thêm hôm nay: bấm <b>Đăng ký làm thêm hôm nay</b> ngay màn Chấm, ghi việc làm và giờ từ-đến. Người duyệt công chấp nhận thì giờ mới vào lương.</li>
             <li>Tab <b>Tháng của tôi</b>: bấm một ngày cũ. <b>Đăng ký làm thêm</b> hoặc <b>Yêu cầu sửa đổi</b>. Ô <b>Ảnh minh chứng</b> có khi xin sửa đổi, kể cả hôm nay, và khi xin làm thêm cho ngày trước hôm nay.</li>
             <li>Nếu quên chấm hoặc sai giờ, bấm ngày đó rồi <b>Yêu cầu sửa đổi</b>, ghi lý do và giờ đúng nếu biết.</li>
