@@ -472,6 +472,8 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   assert.match(login, /\/attendance/);
   assert.match(home, /\/attendance/);
   assert.match(proxy, /\/attendance/);
+  assert.match(proxy, /set\("next", "\/attendance"\)/);
+  assert.equal(proxy.includes('pathname === "/" ? "/attendance" : pathname'), false);
   const manifest = readFileSync(join(root, "../public/manifest.webmanifest"), "utf8");
   assert.match(manifest, /"start_url":\s*"\/attendance"/);
   assert.equal(manifest.includes("/overview"), false);
@@ -494,8 +496,9 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   assert.match(directory, /capture\(true\)/);
   assert.match(mine, /hidden[^"]*lg:block/);
   assert.equal(mine.includes("void load();\n      void capture(true);"), false);
-  assert.match(login, /safeNext/);
-  assert.match(login, /get\("next"\)/);
+  assert.match(login, /afterLoginPath/);
+  assert.match(login, /\/attendance/);
+  assert.equal(login.includes('router.replace(safeNext(next))'), false);
   assert.match(desk, /clock-tabs/);
   assert.match(desk, /clock-tab/);
   assert.match(mine, /clock-tab/);

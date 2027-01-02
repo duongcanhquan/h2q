@@ -36,7 +36,7 @@ export async function proxy(request: NextRequest) {
       });
       return denied;
     }
-    const redirect = redirectToLogin(request, pathname);
+    const redirect = redirectToLogin(request);
     response.cookies.getAll().forEach((cookie) => {
       redirect.cookies.set(cookie);
     });
@@ -45,9 +45,9 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-function redirectToLogin(request: NextRequest, pathname = request.nextUrl.pathname) {
+function redirectToLogin(request: NextRequest) {
   const login = new URL("/login", request.url);
-  login.searchParams.set("next", pathname === "/" ? "/attendance" : pathname);
+  login.searchParams.set("next", "/attendance");
   return NextResponse.redirect(login);
 }
 

@@ -9,17 +9,11 @@ import { warm } from "@/lib/api/cache";
 import { ApiError } from "@/lib/api/errors";
 import { BrandSlogan } from "@/components/brand/BrandSlogan";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { afterLoginPath } from "@/lib/auth/login-next";
 
 function loginError(err: unknown) {
   if (err instanceof ApiError && err.message.trim()) return err.message;
   return "Đăng nhập thất bại. Thử lại.";
-}
-
-function safeNext(raw: string | null) {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
-    return "/attendance";
-  }
-  return raw;
 }
 
 export function LoginForm() {
@@ -37,8 +31,7 @@ export function LoginForm() {
       await login(usr.trim(), pwd);
       warm("/api/auth/session");
       warm("/api/attendance/mine");
-      const next = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
-      router.replace(safeNext(next));
+      router.replace(afterLoginPath());
     } catch (err) {
       setError(loginError(err));
     } finally {
