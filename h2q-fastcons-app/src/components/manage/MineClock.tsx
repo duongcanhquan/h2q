@@ -6,7 +6,8 @@ import { todayInHoChiMinh } from "@/lib/construction/rules";
 import { foldSearch } from "@/lib/construction/supplier-catalog";
 import { getJson, invalidateAfterMutation } from "@/lib/api/cache";
 import { useGeolocation } from "@/hooks/useGeolocation";
-import { geoQuietReady, phoneScreen } from "@/lib/geo/clock-geo";
+import { geoQuietReady, geoRemembered, phoneScreen } from "@/lib/geo/clock-geo";
+import { armClockAudio, playClockThanks } from "@/lib/geo/clock-audio";
 import { backupLeaveClaim, clockFailClaim, todayBackup, gpsFailHelp, type GpsFail } from "@/lib/geo/clock-gate";
 import { claimPhotoDay, claimPhotoHref, dayOtTaken, pastClaimDay, todayOtPending } from "@/lib/construction/claim-photo";
 import { compressImageFile } from "@/lib/media/compress";
@@ -36,6 +37,8 @@ export function MineClock() {
   const { loading: gpsLoading, captureClock } = useGeolocation();
   const [gpsFail, setGpsFail] = useState<{ reason: GpsFail; at: string; phone: boolean } | null>(null);
   const [geoReady, setGeoReady] = useState(false);
+  const [geoChecked, setGeoChecked] = useState(false);
+  const thankAudio = useRef<HTMLAudioElement | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [query, setQuery] = useState("");
@@ -171,7 +174,19 @@ export function MineClock() {
   useEffect(() => {
     const boot = window.setTimeout(() => {
       void load();
-      void geoQuietReady(navigator, window.localStorage).then(setGeoReady).catch(() => setGeoReady(false));
+      const remembered = geoRemembered(window.localStorage);
+      if (remembered) {
+        setGeoReady(true);
+        void warmClock();
+      }
+      void geoQuietReady(navigator, window.localStorage).then((ok) => {
+        setGeoReady(ok);
+        setGeoChecked(true);
+        if (ok && !remembered) void warmClock();
+      }).catch(() => {
+        setGeoReady(false);
+        setGeoChecked(true);
+      });
     }, 0);
     const timer = window.setInterval(() => setNow(clockNowHoChiMinh()), 1_000);
     return () => {
@@ -187,6 +202,19 @@ export function MineClock() {
     window.localStorage.setItem(STORE, id);
   }
 
+  async function warmClock() {
+    const fresh = await captureClock();
+    if (fresh.ok) {
+      setGeoReady(true);
+      setGpsFail(null);
+      return;
+    }
+    if (fresh.reason === "tu_choi") {
+      setGeoReady(false);
+      setGpsFail({ reason: fresh.reason, at: clockNowHoChiMinh(), phone: phoneScreen() });
+    }
+  }
+
   async function allowGeo() {
     setBusy(true);
     setMessage("");
@@ -198,6 +226,7 @@ export function MineClock() {
         return;
       }
       setGeoReady(true);
+      setGeoChecked(true);
       setGpsFail(null);
     } finally {
       setBusy(false);
@@ -230,6 +259,7 @@ export function MineClock() {
       return;
     }
     setBusy(true);
+    armClockAudio(thankAudio);
     try {
       const phone = phoneScreen();
       const device = phone ? "dien_thoai" : "may_tinh";
@@ -267,6 +297,7 @@ export function MineClock() {
         setMessage(body.message || "Không chấm được.");
         return;
       }
+      playClockThanks(kind, thankAudio);
       setNote("");
       setPendingKind("");
       setMessage("");
@@ -424,7 +455,7 @@ export function MineClock() {
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)]">
           <div className="space-y-4">
             <p className="text-center text-5xl font-semibold tracking-tight text-slate-950">{now}</p>
-            {!geoReady ? (
+            {geoChecked && !geoReady ? (
               <div className="space-y-3">
                 <button type="button" disabled={busy} onClick={() => void allowGeo()} className="btn btn-primary min-h-24 w-full text-3xl">
                   {busy ? "Đang lấy vị trí…" : "Cho phép vị trí"}
@@ -468,7 +499,7 @@ export function MineClock() {
                 <span className="text-lg font-semibold text-[#9A3412]">Đổi địa điểm</span>
               </button>
             )}
-            {geoReady ? null : <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p>}
+            {geoChecked && !geoReady ? <p className="hidden text-base text-slate-600 lg:block">Máy tính: bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt.</p> : null}
             {!choosing ? (
               <>
                 {askNote ? (

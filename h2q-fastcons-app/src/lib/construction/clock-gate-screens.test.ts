@@ -64,6 +64,31 @@ test("màn chấm chỉ xin vị trí lần đầu, các lần sau không bảo 
   assert.match(read("lib/geo/clock-geo.ts"), /export async function geoQuietReady/);
 });
 
+test("mở lại sau đăng nhập thì tự lấy vị trí nếu máy đã cho phép", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /geoRemembered\([\s\S]*void warmClock\(\)/);
+  assert.match(mine, /if \(ok && !remembered\) void warmClock\(\)/);
+  assert.match(mine, /async function warmClock/);
+  assert.match(mine, /const fresh = await captureClock\(\)/);
+  assert.match(mine, /lat: fresh\.lat,/);
+});
+
+test("nút cho phép vị trí chỉ hiện khi máy chưa có phép", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /geoRemembered\(/);
+  assert.match(mine, /geoChecked/);
+  assert.match(mine, /geoChecked && !geoReady/);
+  assert.equal(mine.includes("{!geoReady ? ("), false);
+});
+
+test("chấm vào ca hoặc tan ca thành công thì phát câu cảm ơn", () => {
+  const mine = read("components/manage/MineClock.tsx");
+  assert.match(mine, /armClockAudio\(/);
+  assert.match(mine, /playClockThanks\(/);
+  assert.match(mine, /if \(!response\.ok\)[\s\S]*playClockThanks\(kind/);
+  assert.equal(read("components/manage/TimeBoard.tsx").includes("playClockThanks"), false);
+});
+
 test("tổng kết tháng hiện lỗi vị trí cho superadmin", () => {
   const api = read("app/api/attendance/month/route.ts");
   assert.match(api, /seeGps[\s\S]*staff_gps_fails/);

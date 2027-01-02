@@ -478,7 +478,9 @@ test("chấm công điện thoại vào sẵn, tab rõ, tháng bấm ngày để
   const rules = read("components/rules/RulesBoard.tsx");
   assert.match(rules, /href="\/attendance"[^>]*>Vào hệ thống/);
   assert.equal(rules.includes('href="/overview"'), false);
-  assert.doesNotMatch(mine, /if \(ok\) void captureClock\(\)/);
+  assert.match(mine, /if \(ok && !remembered\) void warmClock\(\)/);
+  assert.match(mine, /geoChecked && !geoReady/);
+  assert.match(mine, /playClockThanks\(kind/);
   assert.match(mine, /const fresh = await captureClock\(\);\s*if \(!fresh\.ok\)/);
   assert.match(mine, /lat: fresh\.lat,/);
   assert.match(mine, /bật Vị trí trong cài đặt máy, rồi Cho phép trình duyệt/);

@@ -52,5 +52,5 @@ function redirectToLogin(request: NextRequest, pathname = request.nextUrl.pathna
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|pdf|xlsx)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|pdf|xlsx|m4a)$).*)"],
 };

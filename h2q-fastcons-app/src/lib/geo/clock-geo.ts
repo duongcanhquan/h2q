@@ -48,7 +48,15 @@ export function geoRemembered(store: GeoStore) {
 
 export async function geoPermissionState(nav: GeoNav | undefined) {
   try {
-    const status = await nav?.permissions?.query({ name: "geolocation" });
+    const query = nav?.permissions?.query({ name: "geolocation" });
+    if (!query) return "unknown";
+    // Safari đôi khi không trả lời câu hỏi quyền, nên không chờ mãi.
+    const status = await Promise.race([
+      query,
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), 800);
+      }),
+    ]);
     if (status?.state === "granted" || status?.state === "denied" || status?.state === "prompt") return status.state;
     return "unknown";
   } catch {
@@ -61,11 +69,11 @@ export async function geoAlreadyAllowed(nav: GeoNav | undefined) {
   return (await geoPermissionState(nav)) === "granted";
 }
 
-// Đã cho phép, hoặc Safari không hỏi được quyền nhưng máy từng lấy vị trí thành công.
+// Đã cho phép, hoặc máy từng lấy vị trí thành công. Safari sau khi tải lại trang hay báo "prompt" dù đã cho phép.
 export async function geoQuietReady(nav: GeoNav | undefined, store: GeoStore) {
   const state = await geoPermissionState(nav);
+  if (state === "denied") return false;
   if (state === "granted") return true;
-  if (state === "denied" || state === "prompt") return false;
   return geoRemembered(store);
 }
 

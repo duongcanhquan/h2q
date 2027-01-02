@@ -157,8 +157,30 @@ test("đã cho phép hoặc máy từng nhớ thì lần sau lấy vị trí kh�
   assert.equal(await geoQuietReady({ permissions: { query: async () => { throw new Error("unsupported"); } } }, store), true);
   assert.equal(await geoQuietReady({}, store), true);
   assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "denied" }) } }, store), false);
-  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "prompt" }) } }, store), false);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "prompt" }) } }, store), true);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "prompt" }) } }, memoryStore()), false);
   assert.equal(await geoQuietReady({ permissions: { query: async () => { throw new Error("unsupported"); } } }, memoryStore()), false);
+});
+
+test("đăng nhập lại mà máy đã nhớ quyền thì vẫn lấy vị trí, dù trình duyệt báo hỏi lại", async () => {
+  const store = memoryStore();
+  rememberGeoOk(store);
+  assert.equal(await geoQuietReady({ permissions: { query: async () => ({ state: "prompt" }) } }, store), true);
+});
+
+test("trình duyệt hỏi quyền mà không trả lời thì coi như chưa rõ", { timeout: 2000 }, async () => {
+  const state = await geoPermissionState({
+    permissions: { query: () => new Promise(() => {}) },
+  });
+  assert.equal(state, "unknown");
+});
+
+test("trình duyệt hỏi quyền bị treo mà máy đã nhớ thì vẫn lấy vị trí", { timeout: 2000 }, async () => {
+  const store = memoryStore();
+  rememberGeoOk(store);
+  assert.equal(await geoQuietReady({
+    permissions: { query: () => new Promise(() => {}) },
+  }, store), true);
 });
 
 test("bị thu hồi quyền thì xóa nhớ trên máy", () => {
